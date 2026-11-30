@@ -3,7 +3,7 @@
 Daygo 配套静态宣传网页（独立于桌面应用的 `frontend/`），使用 Vite 构建并部署到 GitHub Pages（默认地址：`https://jwz-git.github.io/Daygo/`）。
 
 - **上游来源与自维护部分**：同步自 [AwayC/daygo-website](https://github.com/AwayC/daygo-website)（`712b864`，2026-10-12），保留视觉设计（见 [DESIGN.md](DESIGN.md)）、中英双语切换（首次访问默认英文并本机记忆，不扩展九语种）以及滚动天空、时间线、日报、周报和对话静态演示。本仓库额外维护：GitHub Release 动态下载链接（`src/downloads.js` 及单测）、隐私安全文案（「截图仅发送给你配置的 AI」）与页尾 Dayflow 致谢。
-- **演示边界**：页面内的时间线、计划与对话均为静态匿名演示，不连接本地应用、真实录制或 AI Provider；对话预览不改变 `chat` 模块在 v1 不交付的范围。
+- **演示边界**：页面内的时间线、计划与对话均为静态匿名演示，不连接本地应用、真实录制或 AI Provider；对话预览不代表 `chat` 模块的实现或验证状态。
 
 ## 本地开发与构建
 

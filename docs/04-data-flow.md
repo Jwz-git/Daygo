@@ -51,7 +51,7 @@ pending 对账、`screenshots` 提交、HEVC 直接追加、分段收尾、Media
 
 ### 4.1.2 只截一块显示器：系统主显示器
 
-**每次只捕获一个显示器**，v1 取调用时的系统主显示器（macOS 为 `CGMainDisplayID()`，
+**每次只捕获一个显示器**，当前取调用时的系统主显示器（macOS 为 `CGMainDisplayID()`，
 Windows 为 `MONITORINFOF_PRIMARY`）。调用方不传显示器 ID，适配层也不跨调用缓存：
 用户在系统设置里换了主显示器，下一次捕获自然跟随。
 
@@ -61,7 +61,7 @@ DXGI 为主路径。无论哪条原生路径，Go 侧都只接收一个 `Capture
 
 这样做的理由是**保持截图原语无状态**。跟随光标需要显示器枚举、边缘滞后和跨调用的“当前
 显示器”，而那正是 [单次调用契约](decisions/recording-screen-capture.md#1-决定) 要从原生层
-移除的东西。代价是多显示器用户在 v1 只会记录到主显示器。
+移除的东西。代价是多显示器用户目前只会记录到主显示器。
 
 如果产品决定恢复“跟随光标”（[01 §1.7](01-product-requirements.md#17-待决的产品问题) 的待决项），
 **选择逻辑归 Go**，适配层只接受一个显示器 ID，并且必须带上滞后处理，否则光标擦过边缘就会
@@ -156,7 +156,7 @@ flowchart TD
     end
     subgraph R["读取路径"]
         BIND["绑定读方法"]
-        CLI["daygo CLI（只读连接，v1.1）"]
+        CLI["daygo CLI（只读连接）"]
     end
     W --> R
     M --> W

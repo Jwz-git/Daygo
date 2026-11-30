@@ -44,8 +44,7 @@
 和退出行为保留；此变更仅移除设置页入口，验证见下方记录。
 
 2026-10-13 审查补充：停止录制后的跨重启意图尚无设置持久化，行为与键名须先由
-recording 明确（AUD-04）。Chat 导航 / 路由未受 v1 交付门禁控制（AUD-05），应与 delivery
-协调生产范围。`GetCapabilities.appVersion` 固定为 `0.0.0`（AUD-06），能力接口版本来源
+recording 明确（AUD-04）。`GetCapabilities.appVersion` 固定为 `0.0.0`（AUD-06），能力接口版本来源
 尚未接入构建信息；`apiRevision` 的生产检查仍待定。后续分别补重启读回、生产入口与版本一致性夹具。
 
 审查范围、优先级、完成标准和已运行命令统一见
@@ -201,7 +200,7 @@ db-core 未就绪可推进纯设置和 wrapper fixture；G-host 不阻止维护�
 前端 267 项单测 / typecheck / build、文档检查通过，`gofmt -l .` 无输出；Windows
 安装器夹具 6 项通过、10 项因需 Windows 主机跳过。构建仍有原有 macOS 目标版本警告。
 本次属于 preferences 布局 / chat 设置入口迁移；真实 Wails 开关操作、重启读回和对话
-写入闭环未复验，不扩大 G-host / G-native 或 v1 交付范围。回退：撤销本次提交，
+写入闭环未复验，不扩大 G-host / G-native 验收范围。回退：撤销本次提交，
 无数据库迁移或权限值改写。
 
 2026-10-13（`test`，基于 `108f03e` 工作树，macOS arm64）：移除「通用与外观」中的

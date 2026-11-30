@@ -372,7 +372,7 @@ let image = try await SCScreenshotManager.captureImage(
 不用 `captureSampleBuffer`，因为本层不再拥有分段编码器；不用 `SCStream`，因为它是持续捕获会话，
 会引入本设计明确排除的 start/stop/首帧状态。
 
-v1 固定捕获系统主显示器。macOS 上它是 `CGMainDisplayID()` 指向的显示器，通常是承载菜单栏的
+当前固定捕获系统主显示器。macOS 上它是 `CGMainDisplayID()` 指向的显示器，通常是承载菜单栏的
 显示器，不随鼠标位置改变。用户在系统设置中更改主显示器后，下一次调用重新解析，因此不保留
 显示器 ID 或跨调用缓存。
 

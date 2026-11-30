@@ -29,8 +29,8 @@ flowchart TD
             ANALYSIS["analysis — 分批、流水线、空闲判定"]
             AIM["ai — provider 注册表、路由、重试"]
             INSIGHT["insight — 时间线、每日、每周"]
-            CHAT["chat — 应用内对话式 agent：问答与沙箱内受控编辑（已部分实现，v1 不交付）"]
-            AGENT["agent — CLI 只读查询 / agentbridge 写入通道 / MCP 工具面（基础实现，v1 不交付）"]
+            CHAT["chat — 应用内对话式 agent：问答与沙箱内受控编辑（已部分实现）"]
+            AGENT["agent — CLI 只读查询 / agentbridge 写入通道 / MCP 工具面（基础实现）"]
         end
         subgraph FOUND["foundation"]
             direction TB
@@ -144,14 +144,14 @@ Daygo/
 │   ├── analysis/                    ★ 两阶段分析流水线：分批、提示词、schema、空闲判定、重处理
 │   ├── insight/                     ★ 卡片派生的只读视图：weekly / weekly_detail / standup
 │   ├── favicon/                     ★ 网站图标获取与本地缓存；主机名来自 LLM 输出按不可信处理（SSRF 防护）
-│   ├── chat/                        ★ 应用内对话 agent：回合状态机、工具沙箱与预算（v1 不交付；契约见 05 §5.12）
+│   ├── chat/                        ★ 应用内对话 agent：回合状态机、工具沙箱与预算（契约见 05 §5.12）
 │   ├── recorder/                    ★ 常驻录制：四状态机、定时捕获、staging 提交与对账
 │   ├── recordinglocation/           ★ 迁移录制目录并保持分段相对路径有效；不自行打开业务库
 │   ├── media/                       ☐ 已解码帧的有界 LRU（字节，不是图像对象）
-│   ├── agentread/                   ★ 外部只读接口：只读组装与绑定同形的 timeline/card/daily/weekly JSON（CLI 与 mcp 共用，v1 不交付）
-│   ├── agentcli/                    ★ 主二进制 CLI 子命令（读库只读；写经 socket，v1 不交付）
-│   ├── agentbridge/                 ★ 0600 socket、服务端写门禁与来源审计（v1 不交付）
-│   ├── mcp/                         ★ stdio 五读六写工具面（v1 不交付，见 05 §5.9.3）
+│   ├── agentread/                   ★ 外部只读接口：只读组装与绑定同形的 timeline/card/daily/weekly JSON（CLI 与 mcp 共用）
+│   ├── agentcli/                    ★ 主二进制 CLI 子命令（读库只读；写经 socket）
+│   ├── agentbridge/                 ★ 0600 socket、服务端写门禁与来源审计
+│   ├── mcp/                         ★ stdio 五读六写工具面（见 05 §5.9.3）
 │   └── telemetry/                   ☐
 │
 ├── native/                          ★ 原生实现，两平台共用一份 C ABI

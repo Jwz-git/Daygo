@@ -55,7 +55,7 @@ flowchart TD
 | B3 | services ↔ foundation | Go 接口，纯值语义 | 已定 | §5.6 |
 | B4 | Go ↔ `platform` | Go 接口 + channel | 已定 | §5.7 |
 | B5 | 适配层 ↔ 系统能力 | — | **待定设计** | §5.8 |
-| B6 | 外部 ↔ Daygo | CLI JSON / NDJSON socket / MCP 工具面 | 推迟到 v1.1 | §5.9 |
+| B6 | 外部 ↔ Daygo | CLI JSON / NDJSON socket / MCP 工具面 | 已定，部分实现 | §5.9 |
 
 ### 5.2.1 按功能能力的可用性
 
@@ -1422,7 +1422,7 @@ type ReplaceResult struct {
 
 1. `internal/ai` 暴露统一 `Generate(ctx, Request)`：`Request.Parts` 是有序文本 / 内存图片，
    可附带 JSON Schema；媒体由流水线经 `platform.Media` 准备，provider 不读路径或自行解码。
-   首期图片仅接受 JPEG / PNG / WebP，最多 5 张、单张 5 MiB、原始总量 20 MiB。
+   目前图片仅接受 JPEG / PNG / WebP，最多 5 张、单张 5 MiB、原始总量 20 MiB。
    Chat Completions 的正数 `MaxOutputTokens` 映射到 `max_completion_tokens`（包含推理
    tokens），0 时不发送该字段；不发送已弃用且不兼容 o 系列的 `max_tokens`。
    兼容端若拒绝该参数，按 `invalid_request` 返回；不猜模型别名、不额外重发或移除输出上限。
@@ -1785,15 +1785,14 @@ Media 的文件实现（非 fake，读取录制目录的真实 JPEG）在
 
 ---
 
-## 5.9 B6：对外接口（推迟到 v1.1）
+## 5.9 B6：对外接口
 
-2026-10-13 范围复核：本节与 §5.12 的 v1 不交付约定尚未通过生产入口门禁落实；
-`cmd/daygo/main.go` 直接分派 CLI / MCP，宿主已有 socket，Chat 导航 / 路由始终包含。
-写权限保护与交付范围是不同约束，不能据此表认定这些入口已经从默认生产构建排除。
-后续由 delivery 协调导航、绑定、命令与 socket 的收口，见
+2026-11-30 范围约定：项目按渐进式开发，不以版本号分期划定交付范围，本节与 §5.12 的入口
+同样只按实现与验证状态描述。`cmd/daygo/main.go` 直接分派 CLI / MCP，宿主持有 socket，Chat 导航 / 路由始终包含；
+外部写入仍受服务端 `agentEditsEnabled`（默认关闭）门禁保护。原范围差异随之关闭，见
 [09 AUD-05](09-roadmap.md#912-当前不足与改进清单)；本次不增加或删除绑定、不改变接口版本。
 
-v1 不交付这些接口，但形状先定，避免 v1 的数据模型在补做时被迫改动。**尚未发布，因此
+接口形状先于全部实现确定，避免补做时被迫改动数据模型。**尚未发布，因此
 现在仍可修改**；首个公开版本发布后按 §5.10.2 的流程处理。
 
 ### 5.9.1 daygo CLI
@@ -1949,7 +1948,6 @@ CGO_ENABLED=0 go build ./... && CGO_ENABLED=0 go test ./internal/...
 | 时钟串解析失败的提示与处置体验（禁止静默丢弃） | timeline 产品 | 失败交互实现前；SkippedCards 必须被消费 |
 | 统一重试策略后的用户可观察行为 | timeline 产品，providers 协作 | 重试策略与入口接入前 |
 | `apiRevision` 是否在生产中真正校验 | preferences 工程 | 前后端版本不一致处理接入前 |
-| 已实现的 Chat 是否纳入 v1.1 | delivery / 范围 | v1 发布后；当前 v1 明确不交付 |
 | Chat 消息留存与审计来源标记（§5.12 待定表） | chat 产品 + 工程 | 相应能力实现前 |
 
 ---
@@ -1960,7 +1958,7 @@ Chat 让用户在应用内用自然语言查询时间线 / 日报 / 周报 / 分
 完成增删改查。它**不属于 B6 对外接口**：不经 CLI、`agent.sock` 或 MCP，是宿主内功能
 （B1 绑定 + `internal/chat` 服务直接调用与绑定层同源的服务路径）。但工具面与 B6 **同源**：
 读面等于 §5.9.1 的读命令语义，写面不超出 §5.9.2 的十一个操作——三条通道共享一套查询与
-写入语义，不出现第四套。v1 不交付；执行册见 [modules/chat](modules/chat.md)。
+写入语义，不出现第四套。执行册见 [modules/chat](modules/chat.md)。
 
 **实现状态**见 [09 §9.1](09-roadmap.md#91-模块总表) chat 行与
 [modules/chat](modules/chat.md)；表内标注「已实现 / 缓后」仅区分当前约束与目标约束。

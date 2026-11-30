@@ -3,6 +3,7 @@
 > 用户功能模块是设计、开发和验收单位。各模块可同时推进，接入顺序由**具体能力**决定，
 > 不要求先完成某个完整模块。公共规范仍以 01–08 为准，字段级契约以 05 为准。
 > 历史 M0–M5 编号不再用于排期、能力可用性或决策截止点。
+> 2026-11-30 起项目按渐进式开发：不以版本号分期划定交付范围，各能力只按实现与验证状态描述。
 
 ## 9.1 模块总表
 
@@ -49,11 +50,11 @@ Windows 录制目录迁移已落盘：可选择空目录并复制历史录制，
 | [weekly 每周复盘](modules/weekly.md) | 周时长、专注时长和分类占比 | 部分实现：真实只读聚合与 `GetWeeklyDashboard` 绑定（周边界周一 4 点对齐已定，含按日明细与洞察 DTO）、Dayflow 原版六张周报图（10-02 起替代原有概览 / 分类 / 节奏 / 洞察面板；10-07 清理无消费者的旧前端计算）、开发专用匿名样例、10-02 新增末尾 Token 用量图（10-03 起按 `llm.showTokenUsage` 决定是否渲染，默认关） | Go 周边界 / 聚合与前端夹具有历史记录；真实卡片周、六张周报图、Token 图 / 开关与后续图表增量、九语言 Wails 和日期 / 跨周长期观察于 10-13 用户确认已验收（无逐项记录） |
 | [data 数据管理与诊断](modules/data.md) | 数据库基础、锁、维护、磁盘限制、诊断和遥测开关 | 部分实现：db-core、settings-store、diagnostics、checkpoint、备份 / 损坏恢复、磁盘上限消费与分段文件清理；存储设置页已接入；10-07 存储 observer 与维护信号接通本进程诊断计数 | macOS DB-1–8 / IT-13 及匿名维护夹具有历史记录；维护 / 整段清理、Windows DB-8 / 目录迁移、诊断增量、真实宿主与长期观察于 10-13 用户确认已验收（无逐项记录）；遥测消费者未实现 |
 | [preferences 应用偏好](modules/preferences.md) | 外观、语言、设置容器、通用设置与前端接入 | 部分实现：外壳、路由、九语言 i18n、后端偏好接入、UI 可见性与隐藏媒体暂停；10-13 移除 Dock 开关入口，保留后台偏好策略；10-13 增量：两处修改权限说明包含合并，九语言同步 | Go / 前端 / 原生夹具有历史记录；九语言、偏好重启、Dock / 隐藏媒体、模型试用与目录迁移入口、DTO 接入和后续界面增量于 10-13 用户确认已验收（无逐项记录）；统一错误模型与遥测消费者未完成；本次合并增量自动化记录见对应执行册，真实客户端 / Wails 闭环未运行 |
-| [delivery 安装与更新](modules/delivery.md) | 身份和分发实验、首次引导、安装、升级、安全重启 | 部分实现：10-20 首次引导与 AI 服务共用 ChatGPT 订阅 / API Key 入口；GitHub Actions 安装器 / 签名 appcast、Sparkle / WinSparkle、安装前收尾、固定自签名身份与九语言 NSIS / 安装防护；完整核心 CI、v1 入口收口与能力接口构建版本接线未完成（§9.1.2） | Go / 前端 / appcast / NSIS 夹具有历史记录；已实现安装升级、两平台更新增量、CI / feed / 网页部署与原待验收 G-native 身份于 10-13 用户确认已验收（无逐项记录）；证书 / 公证 / CI 配置本轮未独立核验，见 §9.1.1 |
+| [delivery 安装与更新](modules/delivery.md) | 身份和分发实验、首次引导、安装、升级、安全重启 | 部分实现：10-20 首次引导与 AI 服务共用 ChatGPT 订阅 / API Key 入口；GitHub Actions 安装器 / 签名 appcast、Sparkle / WinSparkle、安装前收尾、固定自签名身份与九语言 NSIS / 安装防护；完整核心 CI 与能力接口构建版本接线未完成（§9.1.2） | Go / 前端 / appcast / NSIS 夹具有历史记录；已实现安装升级、两平台更新增量、CI / feed / 网页部署与原待验收 G-native 身份于 10-13 用户确认已验收（无逐项记录）；证书 / 公证 / CI 配置本轮未独立核验，见 §9.1.1 |
 | [plan 计划与提醒](modules/plan.md) | 计划时间块、完成标记、开始 / 分心系统通知、CLI / MCP / chat 读写 | 部分实现（基础提交 `4dac8b7`，已合入 `test`）：v20 `plan_blocks`、日内 `HH:mm` 换算、派生分钟、四个绑定与 `plan:updated`、四个外部写操作与 `plan` 读、提醒对账循环、macOS `UNUserNotificationCenter` 投递、10-09 Windows 同端口投递、检查器面板与时间栏标记；10-07 派生分钟随时间线 / 目标刷新、隔离迟到周请求 | Go / fake / 前端夹具有历史记录；真实 Wails 计划写入 / 日周展示 / 派生分钟、两平台通知授权与投递、CLI / MCP / socket / chat 往返于 10-13 用户确认已验收（无逐项记录）；点击唤回仍在范围外 |
-| [agent 对外程序化接口](modules/agent.md) | CLI 查询、agent.sock 受控写入、MCP 工具面 | 部分实现：CLI 读 / write 子命令、stdio MCP 六读十一写（计划读写随 plan 加入，10-13 新增合并）、宿主 socket 与共享执行器、来源审计、MCP 配置 / CLI 示例；search 与 Windows 终端 CLI 未实现；v1 不交付；10-13 增量：`card_merge` 受控卡片合并 | Go 协议 / socket / 宿主与前端夹具有历史记录；已实现 CLI / socket / MCP 及新增计划读写的真实客户端闭环于 10-13 用户确认已验收（无逐项记录）；未实现入口不在范围，v1 不交付；本次合并增量自动化记录见对应执行册，真实客户端 / Wails 闭环未运行 |
-| [chat 应用内对话](modules/chat.md) | 自然语言问答与沙箱内受控增删改查 | 部分实现：多会话纯对话、会话级 Provider / 模型、16 个封闭工具（含计划五项）的 agent 循环、只读 / 只读实例双门禁、调用预算 / 取消、`llm_calls` 审计元数据和工具消息 UI；10-13 增量：`card_merge` 受控卡片合并 | Go 回合 / 参数 / 门禁 / 预算 / 取消与前端夹具有历史记录；已实现问答 / 编辑及新增计划工具的真实 Provider / Wails 闭环于 10-13 用户确认已验收（无逐项记录）；search / status / 独立写入审计 / 诊断计数未实现，v1 不交付；本次合并增量自动化记录见对应执行册，真实客户端 / Wails 闭环未运行 |
-| [play 拼岛小游戏](modules/play.md) | 由当日 / 当周卡片生成方块的益智休闲小游戏：每日任务、每周一岛与图册 | 未开始：仅策划案（2026-10-13），玩法选型为提议、待用户确认；是否进 v1 待决 | 未运行 |
+| [agent 对外程序化接口](modules/agent.md) | CLI 查询、agent.sock 受控写入、MCP 工具面 | 部分实现：CLI 读 / write 子命令、stdio MCP 六读十一写（计划读写随 plan 加入，10-13 新增合并）、宿主 socket 与共享执行器、来源审计、MCP 配置 / CLI 示例；search 与 Windows 终端 CLI 未实现；10-13 增量：`card_merge` 受控卡片合并 | Go 协议 / socket / 宿主与前端夹具有历史记录；已实现 CLI / socket / MCP 及新增计划读写的真实客户端闭环于 10-13 用户确认已验收（无逐项记录）；未实现入口不在范围；本次合并增量自动化记录见对应执行册，真实客户端 / Wails 闭环未运行 |
+| [chat 应用内对话](modules/chat.md) | 自然语言问答与沙箱内受控增删改查 | 部分实现：多会话纯对话、会话级 Provider / 模型、16 个封闭工具（含计划五项）的 agent 循环、只读 / 只读实例双门禁、调用预算 / 取消、`llm_calls` 审计元数据和工具消息 UI；10-13 增量：`card_merge` 受控卡片合并 | Go 回合 / 参数 / 门禁 / 预算 / 取消与前端夹具有历史记录；已实现问答 / 编辑及新增计划工具的真实 Provider / Wails 闭环于 10-13 用户确认已验收（无逐项记录）；search / status / 独立写入审计 / 诊断计数未实现；本次合并增量自动化记录见对应执行册，真实客户端 / Wails 闭环未运行 |
+| [play 拼岛小游戏](modules/play.md) | 由当日 / 当周卡片生成方块的益智休闲小游戏：每日任务、每周一岛与图册 | 未开始：仅策划案（2026-10-13），玩法选型为提议、待用户确认；是否随应用提供待决 | 未运行 |
 
 ### 9.1.1 本轮验收记录与证据边界
 
@@ -69,7 +70,7 @@ Windows 录制目录迁移已落盘：可选择空目录并复制历史录制，
 | recording / data / preferences | Windows 录制目录迁移的跨盘、拔盘、重启恢复、长时录制与真实 Wails 设置交互；既有捕获 / 隐私 / 分段恢复与生命周期、诊断和偏好增量 |
 | providers / timeline | 模型测试与试用、模型候选与手填、User-Agent、三协议地址 / Schema / 完成状态 / 用量处理、卡片提示词 / 默认预算 / token 终止、失败批次恢复、人工输入保护与退出取消的已实现闭环 |
 | daily / weekly | 日报 / 周报图表、Token 用量与持久化开关、后续界面增量及真实 Wails / Provider 闭环 |
-| plan / agent / chat | 计划新增 / 编辑 / 完成 / 跳过 / 删除、派生分钟、日 / 周时间线、CLI / socket / MCP / chat 已实现计划读写与真实客户端往返；agent / chat 仍不进入 v1 交付范围 |
+| plan / agent / chat | 计划新增 / 编辑 / 完成 / 跳过 / 删除、派生分钟、日 / 周时间线、CLI / socket / MCP / chat 已实现计划读写与真实客户端往返 |
 | daily / plan 原生通知 | macOS 授权与投递；Windows 桌面身份、排程 / 替换 / 取消、系统禁用 / 恢复、关窗 / 退出 / 重启 / 升级及既有卸载清理行为；不补齐尚未实现的点击唤回 |
 | delivery | 现有身份下安装 / 升级、macOS 延后收尾、Windows 安装交接与取消 / 失败恢复、九语言安装器、CI / feed / 配套网页部署与下载链路 |
 | G-host / G-native / G-data / G-loop / G-stability | 此前仍待验收的已实现能力及增量均按用户确认已验收；G-core 仍是每次变更必须维持的持续门禁 |
@@ -101,7 +102,7 @@ Windows 录制目录迁移已落盘：可选择空目录并复制历史录制，
 
 2026-10-13 / `test`、`1b54e24` / macOS arm64：本次代码与文档审查区分已确认的实现缺口、
 未复现的失效风险和产品能力缺口。下列建议是后续工作项，**本次只同步文档，不表示已经修复、
-完成设计决策或扩大 v1 范围**。§9.1.1 的用户确认验收保持有效；不把证据粒度不足改写为未验收。
+完成设计决策或扩大范围**。§9.1.1 的用户确认验收保持有效；不把证据粒度不足改写为未验收。
 
 | ID / 优先级 | 模块 / 能力 | 当前观察与边界 | 下一步与完成标准 |
 |---|---|---|---|
@@ -109,7 +110,7 @@ Windows 录制目录迁移已落盘：可选择空目录并复制历史录制，
 | AUD-02 / 高 | recording / 捕获健康；data / 诊断 | 已返回的错误经 LastError / 状态事件可见且持续重试；缺独立的长时间无新帧监控，`recording:warning` 无生产发送方。适配调用卡住且不返回错误的风险本轮未复现 | 先用阻塞 Capture 夹具固定告警 / 恢复 / 取消预期，再实现独立看门狗；沿 C-2 的 `interval × 5` 目标验证，无需等调用返回即可暴露缺帧；目标平台原生故障回归另记 |
 | AUD-03 / 高 | delivery / 工程门禁 | 仓库现有工作流为安装器、通知、更新器、发布与网站专项，未发现常规 push / PR 完整核心门禁；`gate.sh` 的 `gofmt -l .` 后无条件打印 clean，不能自动拒绝未格式化代码 | 先固定未格式化文件的失败夹具，再让门禁失败；接入常规 CI，干净检出执行前端引导、Go / 前端 / 文档检查及 Linux 核心测试；交叉构建与目标平台运行分别记录 |
 | AUD-04 / 中 | recording / 启动与停止意图；preferences / 设置 | `maybeAutoStartRecording` 仅检查所有权、授权和路由 Provider；手动停止不跨重启保存，条件满足会重新启动。现行行为是已接受的初版行为，停止持久化尚未实现 | 先明确手动停止、暂停、自启及更新重启的产品语义；新增持久化行为前补契约 / 迁移夹具，再验证停止→真退出→重启及系统事件不覆盖用户意图 |
-| AUD-05 / 中 | delivery / v1 范围；preferences / 导航；agent / chat / 入口 | v1 文档不交付 agent / chat，但默认生产代码无相应交付门禁：Chat 导航 / 路由始终包含，主程序直接分派 CLI / MCP；测试工具开关不控制它们。本轮未生成安装包 | 保持 v1 范围约定；后续使生产导航、绑定、命令入口与宿主 socket 范围一致，补生产构建 / 入口夹具，开发能力保留。扩大范围须另作明确决定 |
+| AUD-05 / 已关闭 | delivery / 范围；preferences / 导航；agent / chat / 入口 | 原差异：文档按版本分期不交付 agent / chat，而生产代码无对应门禁（Chat 导航 / 路由始终包含，主程序直接分派 CLI / MCP）。2026-11-30 用户决定按渐进式开发、不以版本号分期划定范围，文档改为与代码一致，差异不再成立 | 无代码改动；agent / chat 按各自实现与验证状态维护，外部写入仍受服务端 `agentEditsEnabled`（默认关闭）门禁 |
 | AUD-06 / 中 | delivery / 构建版本；preferences / 能力接口 | `GetCapabilities.appVersion` 返回 `internal/app/backend.go` 的固定常量 `0.0.0`；没有注入构建版本，不能据此识别实际安装包版本 | 统一构建版本来源，验证能力接口、包元数据与诊断来源一致；开发版本与正式版本分别测试，不改变 `apiRevision` 的独立含义 |
 | AUD-07 / 中 | timeline / 搜索；daily / 触发；daily / plan / 点击唤回；recording / Linux；agent / Windows CLI | 搜索、录制后即时日报、通知点击唤回及 Windows 终端 CLI 未实现；Linux Capture 返回 unsupported、System 为 nil，不能形成录制闭环。通知投递已实现并验收，不属于该缺口 | macOS 主线优先补搜索的查询 / 分页 / 匿名数据夹具与真实绑定；即时触发、点击唤回和 Linux 原生能力按各自决策与门禁推进，不顺手扩大 plan 非目标 |
 | AUD-08 / 中 | timeline / 识别质量；daily / 摘要；weekly / 派生统计；providers / 用量；data / 证据 | 自动化主要证明协议、结构、时间和存储正确；用户确认未附逐项环境 / 测量值，缺可引用的识别准确率、摘要事实错误率、统计偏差和单位时间调用量。不能据测试通过推断这些指标 | 设计小规模匿名人工标注集与固定场景，对模型 / 提示词变更比较分类错误、时间偏差、遗漏及调用量 / 已知 token 用量；先固定指标和期望，不要求 LLM 文本完全相同，不采集真实用户 payload |
@@ -122,7 +123,7 @@ Windows 录制目录迁移已落盘：可选择空目录并复制历史录制，
 [Linux System 桩](../internal/platform/factory/system_unavailable.go)。
 
 建议顺序：先补可独立验证的格式门禁与版本来源，再推进空闲采样、捕获看门狗和停止意图；
-v1 范围收口由 delivery 协调，搜索等产品增量随后推进。先落盘相关未决设计，不把建议当作已决定方案。
+搜索等产品增量随后推进。先落盘相关未决设计，不把建议当作已决定方案。
 
 审查基线验证：同一 `1b54e24` 工作树上 `CGO_ENABLED=0 go test -count=1 ./internal/...`、
 `CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...` 通过；前端 `test:unit`
@@ -149,7 +150,7 @@ v1 范围收口由 delivery 协调，搜索等产品增量随后推进。先落�
 | P1-10 图标和钥匙串 | 合并应用身份在途请求，修复 macOS C 分配释放，Windows 图标缓存有上限，macOS Provider 列表只查并短期缓存条目存在状态。Favicon 有跨主机并发、磁盘淘汰、负缓存时限与取消保护。 [preferences](modules/preferences.md) [recording](modules/recording.md) [providers](modules/providers.md) | Windows 枚举仍会抽取图标；macOS 首次未缓存图标仍需原生解析。验收需量出真实枚举与首次渲染时间。 |
 | P1-11 包体积与刷新 | 缩小标题栏和大图标，模型试用样图移出 JS，首次引导懒加载；周报按变动日期刷新，日报合并后台失效。 [preferences](modules/preferences.md) [weekly](modules/weekly.md) [daily](modules/daily.md) | 当前日报时间线变更仍会补读整页。需先用已安装 WebView 测可感知影响。 |
 | P2 后台 / HTTP | 日报补生成跳过空白日，计划复盘复用已解析分心区间，结构化输出复用编译后的 Schema。 [daily](modules/daily.md) [plan](modules/plan.md) [providers](modules/providers.md) | HTTP 错误体 / SSE 提前返回的连接复用、原生隐私查询和低频计时需要目标平台及真实网络追踪。 |
-| P2 Agent / MCP / Chat | Agent 连接和处理时间上限，MCP 单行上限，删对话取消在途回合，Chat 提示预算和页面订阅释放。 [agent](modules/agent.md) [chat](modules/chat.md) | MCP 同步标准输入的进程退出边界待验证；v1 范围按原决策。 |
+| P2 Agent / MCP / Chat | Agent 连接和处理时间上限，MCP 单行上限，删对话取消在途回合，Chat 提示预算和页面订阅释放。 [agent](modules/agent.md) [chat](modules/chat.md) | MCP 同步标准输入的进程退出边界待验证。 |
 | P2 前端细节 | 周图复用日期格式化和标尺，Chat 高亮语言一次注册，折射滤镜随生命周期清理，大 DTO 浅响应，隐私应用按页呈现和加载图标。 [preferences](modules/preferences.md) [weekly](modules/weekly.md) | 玻璃模糊在各宿主 GPU 上的耗时和新分页布局需实测。 |
 
 ### 当前代码证据
@@ -242,7 +243,7 @@ Provider、通知送达、安装升级或长期观察，不提升 G-host / G-loo
 （2026-10-17 `test`，见 [delivery 验证记录](modules/delivery.md#验证记录)），真机授权 / 重启与升级路径未实测，不能视为已验收。
 `batch:progress` / `recording:warning` 保留为尚无发送方的契约；`appVersion` 当前仍为
 未注入构建信息的 `0.0.0`，版本字段与 `apiRevision` 未有前端消费者。已实现的 agent / chat
-保留，v1 交付范围不因清理改写；正式签名与真实通知投递仍受既有门禁约束。
+保留；正式签名与真实通知投递仍受既有门禁约束。
 
 **2026-10-07 配套网页替换**：`web/` 导入 AwayC/daygo-website 的固定源码、匿名交互演示与
 本地素材；按用户要求不扩展多语种。2026-11-07 Pages 改为仅手动部署。
@@ -547,19 +548,19 @@ H-1（UI 范围）归每个界面模块；各模块承担自身的 i18n、空态
 | 11 | 解析失败的提示与处置体验 | timeline / 产品 | 时间线失败交互实现前；禁止静默丢弃已是硬约束 |
 | 12 | 统一重试后的用户可观察行为 | timeline / 产品，providers 协作 | 重试入口与策略接入前 |
 | 13 | 每周丰富图表与 DTO 子模型 | weekly / 产品 + 设计 | 热力图、应用关系或流向图进入范围前；现有聚合首屏不扩 DTO，见 05 §5.11 |
-| 14 | 导出与批量删除入口 | data / 产品 | 新入口实现前；不据此自动扩大 v1 范围 |
+| 14 | 导出与批量删除入口 | data / 产品 | 新入口实现前；不据此自动扩大范围 |
 | 15 | llm_calls 与卡片留存上限 | data / 产品 | 相关留存策略实现前；07 §7.6 |
-| 16 | 已实现的 Chat 是否进入 v1.1 | delivery / 范围 | v1 明确不交付；v1 发布后评估后续范围，实现与验证状态见 [modules/chat](modules/chat.md) |
+| 16 | 已实现的 Chat 是否单独分期交付 | delivery / 范围 | **已决定（2026-11-30）**：不以版本号分期划定交付范围，Chat 与其他模块一样按实现与验证状态描述，见 [modules/chat](modules/chat.md) |
 | 17 | apiRevision 的生产检查 | preferences / 工程 | 前后端版本不一致处理接入前；05 §5.10 |
 | 18 | Windows 发布范围 | delivery / 范围，recording 提供证据 | 已实现 DXGI/WGC、通知区 / 系统事件、锁、NSIS、通知、目录迁移与安装升级及原待验收身份于 10-13 用户确认已验收（无逐项记录）；Authenticode 材料本轮未独立核验，发布授权仍须用户明确给出。[WC](08-testing-strategy.md#863-wc真实-windows-捕获矩阵)、[WD](08-testing-strategy.md#864-wd真实-windows-分发矩阵)与 DB-8 保留为可复核矩阵，不倒填命令结果 |
 | 19 | 每日摘要 / 日记 summary 的生成触发、刷新与失败交互 | daily / 产品 + 工程 | 生成切片实现前；若新增绑定先补 05 与双侧契约，不假定现有查询方法就是生成入口 |
 | 20 | 多显示器是否恢复"跟随光标的活跃显示器" | recording / 产品 + 工程 | 多显示器支持进入范围前；当前冻结为系统主显示器（[04 §4.1.2](04-data-flow.md#412-只截一块显示器系统主显示器)），改动会给端口加字段和跨调用状态 |
-| 21 | Windows 截图是否合成鼠标指针 | recording / 工程 | **已决定**：ABI 将 `ShowsCursor` 定为平台尽力而为；Windows v1 不合成指针（Desktop Duplication 不含指针），置位记为 no-op 且文档化，指针合成留作后续可选增强。见 [Windows 决策记录 §3](decisions/recording-screen-capture-windows.md#3-与-macos-的差异四条不能忽略) |
-| 22 | MCP 传输与进程模型（stdio 子进程 vs 宿主内 HTTP；工具粒度与审计来源标记随之一并定） | agent / 工程，delivery 协作 | **已决定并实现**：stdio `daygo mcp`，五读六写，读走只读 DB、写走 socket；来源封闭为 `agent.sock` / `cli` / `mcp`，只为审计标签。见 [决策](decisions/agent-mcp-transport.md)与 [05 §5.9.3](05-interface-contract.md#593-mcp-服务器)。已实现面与真实客户端闭环于 09-26 用户确认已验收（无客户端版本 / 逐项记录）；search 与 Windows 终端 CLI 未实现，v1 不交付 |
+| 21 | Windows 截图是否合成鼠标指针 | recording / 工程 | **已决定**：ABI 将 `ShowsCursor` 定为平台尽力而为；Windows 当前不合成指针（Desktop Duplication 不含指针），置位记为 no-op 且文档化，指针合成留作后续可选增强。见 [Windows 决策记录 §3](decisions/recording-screen-capture-windows.md#3-与-macos-的差异四条不能忽略) |
+| 22 | MCP 传输与进程模型（stdio 子进程 vs 宿主内 HTTP；工具粒度与审计来源标记随之一并定） | agent / 工程，delivery 协作 | **已决定并实现**：stdio `daygo mcp`，五读六写，读走只读 DB、写走 socket；来源封闭为 `agent.sock` / `cli` / `mcp`，只为审计标签。见 [决策](decisions/agent-mcp-transport.md)与 [05 §5.9.3](05-interface-contract.md#593-mcp-服务器)。已实现面与真实客户端闭环于 09-26 用户确认已验收（无客户端版本 / 逐项记录）；search 与 Windows 终端 CLI 未实现 |
 | 23 | Chat 会话模型、流式输出、消息留存与 provider 路由 | chat / 产品 + 工程 | **会话模型、流式、provider 路由已决定**：多会话、原子消息、会话级 provider 选择（必选，新会话默认路由链首位，不回退），见 [decisions/chat-session-model.md](decisions/chat-session-model.md)；消息留存与审计来源标记仍待定，与 #15 / #22 一并定 |
 | 24 | Linux 适配器形态 | recording / 工程，delivery 协作 | **已排期**。Linux 桌面壳与构建入口已有初级适配；Secrets 已决定使用 Secret Service / `secret-tool`，见 [Secret Service 决策](decisions/providers-secrets-linux.md)。Capture / System / 状态栏与发布包形态见 [Linux 截图决策](decisions/recording-screen-capture-linux.md)（X11 vs Wayland、Portal 接口及 deb / rpm / AppImage 取舍，逐项决策中）|
 | 25 | Windows 终端 CLI 入口（发布构建为 `-H windowsgui` GUI 子系统，终端无输出；候选：随安装包附带控制台子系统的 `daygo-cli.exe`，或维持仅 MCP） | agent / 工程，delivery 协作 | **待定设计**（2026-09-25 用户确认暂缓）。当前 Windows 设置页只提供 MCP 配置、不展示 CLI；决策前不改安装包内容。见 [agent 执行册](modules/agent.md) |
-| 26 | play 小游戏范围：玩法选型、是否进 v1、`play.enabled` 默认值与二期「今日拼图」 | delivery / 范围，play 协作 | **提议，待用户确认**。候选与调研见 [决策记录](decisions/play-game-style.md)，策划案见 [play 执行册](modules/play.md)；确认前不实现代码、迁移或绑定 |
+| 26 | play 小游戏范围：玩法选型、是否随应用提供、`play.enabled` 默认值与可选扩展「今日拼图」 | delivery / 范围，play 协作 | **提议，待用户确认**。候选与调研见 [决策记录](decisions/play-game-style.md)，策划案见 [play 执行册](modules/play.md)；确认前不实现代码、迁移或绑定 |
 
 决定写入 `docs/decisions/<module>-<topic>.md`，记录候选、实验、结果、边界与回退，
 同步相应公共规范。无证据不标为已决定。捕获旧文档路径仅保留历史跳转。

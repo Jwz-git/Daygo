@@ -10,7 +10,7 @@
 
 | # | 文档 | 覆盖内容 |
 |---|---|---|
-| 01 | [产品需求](01-product-requirements.md) | 目标用户、核心问题、v1 交付范围与非目标 |
+| 01 | [产品需求](01-product-requirements.md) | 目标用户、核心问题、能力范围与非目标 |
 | 02 | [架构设计](02-architecture.md) | 分层架构、依赖方向与目录边界 |
 | 03 | [数据模型](03-data-model.md) | SQLite 表结构、4 点逻辑日、分段存储与设置项 |
 | 04 | [数据流](04-data-flow.md) | 捕获 → 存储 → 分析 → 呈现的端到端流程与常量 |
@@ -27,19 +27,19 @@
 
 开始任务前，先在 [模块总表](09-roadmap.md#91-模块总表) 确认目标能力与门禁，再阅读对应执行册和公共规格。新增执行册沿用 [执行册模板](modules/_template.md)。
 
-| 模块 | 职责与用户结果 | 交付说明 |
+| 模块 | 职责与用户结果 | 状态 |
 |---|---|---|
-| [recording](modules/recording.md) | 常驻录制、授权、暂停、系统事件、隐私屏蔽与分段恢复 | v1 核心（部分实现） |
-| [providers](modules/providers.md) | AI 服务配置（API Key / ChatGPT 订阅）、密钥、回退链与模型试用 | v1 核心（部分实现） |
-| [timeline](modules/timeline.md) | 自动时间线、分类、原始帧回放、编辑、重处理与卡片合并 | v1 核心（部分实现） |
-| [daily](modules/daily.md) | 每日工作流、站会摘要、日记、目标与日记提醒通知 | v1 核心（部分实现） |
-| [weekly](modules/weekly.md) | 周工作流、热力图、分类占比、时间流向与 Token 图表 | v1 核心（部分实现） |
-| [data](modules/data.md) | 数据库基础、实例锁、备份恢复、磁盘上限清理与诊断 | v1 核心（部分实现） |
-| [preferences](modules/preferences.md) | 外观、九语言 i18n、通用设置容器与前端基础接入 | v1 核心（部分实现） |
-| [delivery](modules/delivery.md) | 签名身份、首次引导、安装包与 Sparkle / WinSparkle 自动更新 | v1 核心（部分实现） |
+| [recording](modules/recording.md) | 常驻录制、授权、暂停、系统事件、隐私屏蔽与分段恢复 | 部分实现 |
+| [providers](modules/providers.md) | AI 服务配置（API Key / ChatGPT 订阅）、密钥、回退链与模型试用 | 部分实现 |
+| [timeline](modules/timeline.md) | 自动时间线、分类、原始帧回放、编辑、重处理与卡片合并 | 部分实现 |
+| [daily](modules/daily.md) | 每日工作流、站会摘要、日记、目标与日记提醒通知 | 部分实现 |
+| [weekly](modules/weekly.md) | 周工作流、热力图、分类占比、时间流向与 Token 图表 | 部分实现 |
+| [data](modules/data.md) | 数据库基础、实例锁、备份恢复、磁盘上限清理与诊断 | 部分实现 |
+| [preferences](modules/preferences.md) | 外观、九语言 i18n、通用设置容器与前端基础接入 | 部分实现 |
+| [delivery](modules/delivery.md) | 签名身份、首次引导、安装包与 Sparkle / WinSparkle 自动更新 | 部分实现 |
 | [plan](modules/plan.md) | 今日计划时间块、完成标记与开始 / 分心系统通知 | 部分实现（基础已合入 `test`） |
-| [agent](modules/agent.md) | CLI 查询、`agent.sock` 受控写入与 stdio MCP | 部分实现（v1 不交付） |
-| [chat](modules/chat.md) | 应用内自然语言问答与沙箱内受控编辑 | 部分实现（v1 不交付） |
+| [agent](modules/agent.md) | CLI 查询、`agent.sock` 受控写入与 stdio MCP | 部分实现 |
+| [chat](modules/chat.md) | 应用内自然语言问答与沙箱内受控编辑 | 部分实现 |
 | [play](modules/play.md) | 由当日 / 当周卡片生成的拼岛休闲小游戏 | 仅策划案，未开始 |
 
 ---
@@ -137,20 +137,22 @@ internal/platform           Capture / Media / System / Secrets / Updater / Notif
 
 Go 拥有全部可移植业务逻辑与唯一的 SQLite 写连接；平台适配层严格实现 [06](06-native-integration.md) 冻结的端口契约。
 
-### 1.3 v1 范围
+### 1.3 能力范围
 
-| 能力 | v1 交付 | 说明 |
+项目按渐进式开发：不以版本号分期划定交付范围，各能力只按实现与验证状态描述。
+
+| 能力 | 状态 | 说明 |
 |---|:--:|---|
-| 自动时间线（日 / 周视图、帧回放、编辑与重处理） | ✅ | 主界面 |
-| 每日回顾（工作流、站会摘要、日记、目标与提醒） | ✅ | |
-| 每周回顾（周图表、专注分析与分类占比） | ✅ | |
-| 设置（外观、九语言、AI Provider、存储、隐私与更新） | ✅ | |
-| 计划时间块与开始 / 分心提醒 | ✅ | 随 `plan` 接入时间线检查器 |
-| 自然语言问答（Chat） | ❌ | 已部分实现，v1 明确不交付 |
-| 导出 Markdown | ❌ | 推迟到 v1.1 |
-| CLI / MCP / `agent.sock` 写入通道 | ❌ | 基础实现已落盘（[05 §5.9](05-interface-contract.md#59-b6对外接口推迟到-v11)），交付推迟到后续版本 |
+| 自动时间线（日 / 周视图、帧回放、编辑与重处理） | 部分实现 | 主界面 |
+| 每日回顾（工作流、站会摘要、日记、目标与提醒） | 部分实现 | |
+| 每周回顾（周图表、专注分析与分类占比） | 部分实现 | |
+| 设置（外观、九语言、AI Provider、存储、隐私与更新） | 部分实现 | |
+| 计划时间块与开始 / 分心提醒 | 部分实现 | 随 `plan` 接入时间线检查器 |
+| 自然语言问答（Chat） | 部分实现 | 多会话问答与沙箱内受控编辑，见 [modules/chat](modules/chat.md) |
+| 导出 Markdown | 未实现 | 尚未排期 |
+| CLI / MCP / `agent.sock` 写入通道 | 部分实现 | 基础实现已落盘，见 [05 §5.9](05-interface-contract.md#59-b6对外接口) |
 
-推迟项的接口形状提前定义在 [05](05-interface-contract.md)，确保后续补做时不破坏 v1 数据模型。
+未实现能力的接口形状提前定义在 [05](05-interface-contract.md)，确保后续补做时不破坏现有数据模型。
 
 ### 1.4 关键设计决策
 

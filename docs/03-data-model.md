@@ -37,7 +37,7 @@ Windows 可通过设置迁移 `recordings/` 整棵目录；SQLite、备份和锁
 ├── recordings/segments/          活跃帧段与已收尾不可变段             ★
 ├── timelapses/<yyyy-MM-dd>/      每张卡片的时间压缩视频（目标，未实现）
 ├── backups/daygo-<UTC>-<seq>.db  每日数据库副本，保留 7 份           ★
-├── agent.sock                    外部写入通道，0600（v1 不交付）      ★
+├── agent.sock                    外部写入通道，0600                   ★
 └── agent-writes.log              外部成功写入来源审计，0600           ★
 ```
 

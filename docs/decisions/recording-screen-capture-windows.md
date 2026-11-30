@@ -88,7 +88,7 @@ GDI 兼容层只在屏蔽名单为空时被使用，且不会被用来伪造窗�
 build 26100 以下仍是 `privacy_unsupported` 且不产出图片。
 
 第四行的处置**已决定**（[09 §9.8 #21](../09-roadmap.md#98-待定设计清单)）：ABI 将 `ShowsCursor`
-定为**平台尽力而为**，Windows v1 不合成指针（Desktop Duplication 不含指针），置位记为 no-op 且不报错——
+定为**平台尽力而为**，Windows 当前不合成指针（Desktop Duplication 不含指针），置位记为 no-op 且不报错——
 因此**不要假定 Windows 截图包含光标**。合成 `DXGI_OUTDUPL_FRAME_INFO.PointerPosition` 指针留作后续
 可选增强，落地前不改变该语义，也不阻塞 §9.8 #18 的发布推进。
 

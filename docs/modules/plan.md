@@ -23,7 +23,7 @@
 2026-10-13 审查补充：两平台通知投递已实现并验收，点击唤回仍是本切片非目标
 （AUD-07），不能把该缺口写成通知尚未投递。计划派生分钟与分心提醒依赖已分析卡片，
 上游空闲采样和模型识别的误差不由聚合夹具消除（AUD-01 / 08）。计划 CLI / MCP / chat
-通路已有实现，但不据此扩大 agent / chat 的 v1 范围（AUD-05）；生产入口由 delivery 统一收口。
+通路已有实现，随 agent / chat 一起按实现与验证状态维护。
 
 审查范围、优先级、完成标准和已运行命令统一见
 [09 §9.1.2](../09-roadmap.md#912-当前不足与改进清单)；本条不表示修复或新一轮真实验收。
@@ -42,7 +42,7 @@
 - 绑定：`GetPlanDay` / `SavePlanBlock` / `SetPlanBlockStatus` / `DeletePlanBlock`，事件 `plan:updated`
   （[05 §5.5.1](../05-interface-contract.md#551-绑定方法目录)）。
 - 外部：CLI `daygo plan [day]`；`agent.sock` / MCP / chat 写操作 `plan_add` `plan_update`
-  `plan_complete` `plan_delete`，MCP / chat 读工具 `plan`（[05 §5.9](../05-interface-contract.md#59-b6对外接口推迟到-v11)）。
+  `plan_complete` `plan_delete`，MCP / chat 读工具 `plan`（[05 §5.9](../05-interface-contract.md#59-b6对外接口)）。
 - 提醒：`internal/app/plan_reminder.go`，读写实例上运行的对账循环（2 分钟 + 写入后立即唤醒）。
 - 能力：`GetCapabilities.features` 的 `notifications` 区分实现与授权；不可用时禁用提醒编辑、
   新计划默认不提醒，已有提醒偏好保留，九语言说明复用设置文案。
