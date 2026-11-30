@@ -110,10 +110,10 @@ Windows 录制目录迁移已落盘：可选择空目录并复制历史录制，
 | AUD-01 / 高 | recording / 空闲采样；timeline / 空闲短路；providers / 调用量 | recorder 的分段与 legacy 路径均给 `CaptureStore.Begin` 传 nil；`DetectIdle` 因样本不可用返回 false，生产空闲短路不生效。调用量及统计误差未量化 | 先落定采样端口与平台决策；用离席、静态阅读、视频观看及采样不可用输入验证，记录真实样本可用率、判定与 LLM 调用次数；不可用仍保持 NULL |
 | AUD-02 / 高 | recording / 捕获健康；data / 诊断 | 已返回的错误经 LastError / 状态事件可见且持续重试；缺独立的长时间无新帧监控，`recording:warning` 无生产发送方。适配调用卡住且不返回错误的风险本轮未复现 | 先用阻塞 Capture 夹具固定告警 / 恢复 / 取消预期，再实现独立看门狗；沿 C-2 的 `interval × 5` 目标验证，无需等调用返回即可暴露缺帧；目标平台原生故障回归另记 |
 | AUD-03 / 高 | delivery / 工程门禁 | 仓库现有工作流为安装器、通知、更新器、发布与网站专项，未发现常规 push / PR 完整核心门禁；`gate.sh` 的 `gofmt -l .` 后无条件打印 clean，不能自动拒绝未格式化代码 | 先固定未格式化文件的失败夹具，再让门禁失败；接入常规 CI，干净检出执行前端引导、Go / 前端 / 文档检查及 Linux 核心测试；交叉构建与目标平台运行分别记录 |
-| AUD-04 / 中 | recording / 启动与停止意图；preferences / 设置 | `maybeAutoStartRecording` 仅检查所有权、授权和路由 Provider；手动停止不跨重启保存，条件满足会重新启动。现行行为是已接受的初版行为，停止持久化尚未实现 | 先明确手动停止、暂停、自启及更新重启的产品语义；新增持久化行为前补契约 / 迁移夹具，再验证停止→真退出→重启及系统事件不覆盖用户意图 |
+| AUD-04 / 已关闭 | recording / 启动与停止意图；preferences / 设置 | `maybeAutoStartRecording` 仅检查所有权、授权和路由 Provider；手动停止不跨重启保存，条件满足会重新启动。2026-11-30 用户决定保持该行为，不新增停止持久化 | 无代码改动。以后若改变停止语义须重新决策，先补契约 / 迁移夹具并验证停止→真退出→重启；系统事件仍不得把 `idle` 变为 `capturing` |
 | AUD-05 / 已关闭 | delivery / 范围；preferences / 导航；agent / chat / 入口 | 原差异：文档按版本分期不交付 agent / chat，而生产代码无对应门禁（Chat 导航 / 路由始终包含，主程序直接分派 CLI / MCP）。2026-11-30 用户决定按渐进式开发、不以版本号分期划定范围，文档改为与代码一致，差异不再成立 | 无代码改动；agent / chat 按各自实现与验证状态维护，外部写入仍受服务端 `agentEditsEnabled`（默认关闭）门禁 |
 | AUD-06 / 中 | delivery / 构建版本；preferences / 能力接口 | `GetCapabilities.appVersion` 返回 `internal/app/backend.go` 的固定常量 `0.0.0`；没有注入构建版本，不能据此识别实际安装包版本 | 统一构建版本来源，验证能力接口、包元数据与诊断来源一致；开发版本与正式版本分别测试，不改变 `apiRevision` 的独立含义 |
-| AUD-07 / 中 | timeline / 搜索；daily / 触发；daily / plan / 点击唤回；recording / Linux；agent / Windows CLI | 搜索、录制后即时日报、通知点击唤回及 Windows 终端 CLI 未实现；Linux Capture 返回 unsupported、System 为 nil，不能形成录制闭环。通知投递已实现并验收，不属于该缺口 | macOS 主线优先补搜索的查询 / 分页 / 匿名数据夹具与真实绑定；即时触发、点击唤回和 Linux 原生能力按各自决策与门禁推进，不顺手扩大 plan 非目标 |
+| AUD-07 / 中 | timeline / 搜索；daily / 触发；daily / plan / 点击唤回；recording / Linux；agent / Windows CLI | 搜索、录制后即时日报、通知点击唤回及 Windows 终端 CLI 未实现；Linux Capture 返回 unsupported、System 为 nil，不能形成录制闭环。通知投递已实现并验收，不属于该缺口 | 2026-11-30 用户决定：搜索为下一项优先推进的产品能力，先在 `docs/decisions/` 落定匹配字段与语义，再补查询 / 分页 / 匿名数据夹具与真实绑定；录制后即时日报、通知点击唤回与 Windows 终端 CLI 暂缓；Linux 原生能力按各自决策与门禁推进，不顺手扩大 plan 非目标 |
 | AUD-08 / 中 | timeline / 识别质量；daily / 摘要；weekly / 派生统计；providers / 用量；data / 证据 | 自动化主要证明协议、结构、时间和存储正确；用户确认未附逐项环境 / 测量值，缺可引用的识别准确率、摘要事实错误率、统计偏差和单位时间调用量。不能据测试通过推断这些指标 | 设计小规模匿名人工标注集与固定场景，对模型 / 提示词变更比较分类错误、时间偏差、遗漏及调用量 / 已知 token 用量；先固定指标和期望，不要求 LLM 文本完全相同，不采集真实用户 payload |
 
 源码复核入口：[`recorder`](../internal/recorder/recorder.go)、[`DetectIdle`](../internal/analysis/idle.go)、
@@ -123,8 +123,8 @@ Windows 录制目录迁移已落盘：可选择空目录并复制历史录制，
 [命令入口](../cmd/daygo/main.go)、[Linux Capture 桩](../internal/platform/factory/capture_unavailable.go)、
 [Linux System 桩](../internal/platform/factory/system_unavailable.go)。
 
-建议顺序：先补可独立验证的格式门禁与版本来源，再推进空闲采样、捕获看门狗和停止意图；
-搜索等产品增量随后推进。先落盘相关未决设计，不把建议当作已决定方案。
+建议顺序：先补可独立验证的格式门禁与版本来源，再推进空闲采样和捕获看门狗；
+产品增量中搜索优先（AUD-07），其余暂缓项不排期。先落盘相关未决设计，不把建议当作已决定方案。
 
 审查基线验证：同一 `1b54e24` 工作树上 `CGO_ENABLED=0 go test -count=1 ./internal/...`、
 `CGO_ENABLED=0 go build ./...`、`CGO_ENABLED=0 go vet ./...` 通过；前端 `test:unit`
