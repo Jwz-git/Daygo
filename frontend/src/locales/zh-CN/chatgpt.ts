@@ -1,6 +1,6 @@
 export default {
   "subscription": "ChatGPT 订阅",
-  "apiKey": "配置API Key",
+  "apiKey": "配置 API Key",
   "description": "使用符合条件的 ChatGPT Plus / Pro 订阅。分析时会将截图发送给 OpenAI，并消耗现有套餐额度。",
   "reauthorize": "重新授权",
   "waiting": "请在浏览器中完成授权…",

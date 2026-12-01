@@ -85,6 +85,7 @@ const languageOptions = computed<DgSelectOption<LanguagePreference>[]>(() =>
 
 <template>
   <SettingRow
+    data-setting-id="theme"
     :title="t('settings.appearance.theme')"
     :hint="appearance.persistence === 'unavailable' ? t('settings.appearance.persistenceUnavailable') : t('settings.appearance.themeDescription')"
   >
@@ -99,6 +100,7 @@ const languageOptions = computed<DgSelectOption<LanguagePreference>[]>(() =>
   </SettingRow>
 
   <SettingRow
+    data-setting-id="interface-language"
     :title="t('settings.language.interface')"
     :hint="t('settings.language.interfaceDescription')"
   >
@@ -113,6 +115,7 @@ const languageOptions = computed<DgSelectOption<LanguagePreference>[]>(() =>
   </SettingRow>
 
   <SettingRow
+    data-setting-id="launch-at-login"
     :title="t('settings.general.launchAtLogin')"
     :hint="t('settings.general.launchAtLoginHint')"
   >
@@ -126,6 +129,7 @@ const languageOptions = computed<DgSelectOption<LanguagePreference>[]>(() =>
   <p v-if="systemWriteFailed" class="write-error" role="alert">{{ t('settings.general.writeError') }}</p>
 
   <SettingRow
+    data-setting-id="journal-reminder"
     :title="t('settings.general.journalReminder')"
     :hint="capabilities.notificationsAvailable ? t('settings.general.journalReminderHint') : t('settings.general.notificationsUnavailable')"
   >
@@ -149,7 +153,7 @@ const languageOptions = computed<DgSelectOption<LanguagePreference>[]>(() =>
   </SettingRow>
 
   <template v-if="testToolsConfigurable">
-    <SettingRow :title="t('settings.general.testTools')" :hint="t('settings.general.testToolsHint')">
+    <SettingRow data-setting-id="test-tools" :title="t('settings.general.testTools')" :hint="t('settings.general.testToolsHint')">
       <SwitchControl
         :checked="testTools.enabled"
         :disabled="!testTools.loaded"

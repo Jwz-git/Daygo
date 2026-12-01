@@ -75,18 +75,19 @@ async function confirmRemove(id: string): Promise<void> {
 </script>
 
 <template>
-  <header class="head">
+  <header class="head" data-setting-id="ai-services">
     <div class="head__text">
       <h2 class="head__title">{{ t('settings.providers.title') }}</h2>
       <p class="head__hint">{{ t('settings.providers.description') }}</p>
     </div>
     <div class="head__actions">
-      <RouterLink class="dg-button dg-button--sm head__link" :to="{ name: 'model-playground' }">
+      <RouterLink class="dg-button dg-button--sm head__link" data-setting-id="model-playground" :to="{ name: 'model-playground' }">
         {{ t('modelPlayground.title') }}
       </RouterLink>
       <button
         type="button"
         class="dg-button dg-button--primary dg-button--sm"
+        data-setting-id="add-ai-service"
         :disabled="editing === 'new'"
         @click="editing = 'new'"
       >
@@ -202,7 +203,7 @@ async function confirmRemove(id: string): Promise<void> {
 
   <ProviderRoutingChain v-if="!store.isEmpty" />
 
-  <SettingRow :title="t('settings.providers.chatEditsTitle')" :hint="t('settings.providers.chatEditsHint')">
+  <SettingRow data-setting-id="chat-edits" :title="t('settings.providers.chatEditsTitle')" :hint="t('settings.providers.chatEditsHint')">
     <SwitchControl
       :checked="chatEdits"
       :disabled="state !== 'ready'"
@@ -215,6 +216,7 @@ async function confirmRemove(id: string): Promise<void> {
   <!-- How the models' usage is shown, not which models are called: hiding the
        card never stops GetTokenUsage from being read. -->
   <SettingRow
+    data-setting-id="token-usage"
     :title="t('settings.providers.showTokenUsage')"
     :hint="t('settings.providers.showTokenUsageHint')"
   >

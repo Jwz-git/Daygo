@@ -70,8 +70,12 @@ export const glyphs = {
   refresh: vector({ d: 'M20 12a8 8 0 1 1-2.34-5.66L20 8.5' }, { d: 'M20 3.5v5h-5' }),
   expand: vector({ d: 'M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5' }),
 
-  // Actions — xmark, plus, minus, checkmark, square.and.pencil, paperplane.fill.
+  // Actions — xmark, plus, minus, checkmark, magnifyingglass, square.and.pencil, paperplane.fill.
   close: vector({ d: 'M6 6l12 12M18 6 6 18' }),
+  search: vector(
+    { d: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Z' },
+    { d: 'M15.3 15.3 20 20' },
+  ),
   plus: vector({ d: 'M12 4.5v15M4.5 12h15' }),
   minus: vector({ d: 'M4.5 12h15' }),
   check: vector({ d: 'M4.5 12.5 9.5 17.5 19.5 6.5' }),

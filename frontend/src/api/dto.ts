@@ -26,6 +26,8 @@ type Nullable<T, K extends keyof ViewDTO<T>> = Omit<ViewDTO<T>, K> & {
 /** Runtime wrappers validate closed strings; every other field derives from Go. */
 export const APP_THEMES = ['system', 'light', 'dark'] as const
 export type AppTheme = (typeof APP_THEMES)[number]
+export const SETTINGS_SECTIONS = ['general', 'recording', 'providers', 'storage', 'agentAccess'] as const
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 export const CAPTURE_INTERVAL_SECONDS = [1, 5, 10, 20, 30, 60] as const
 export const CAPTURE_HEIGHTS = [720, 1080] as const
 export const PROVIDER_PROTOCOLS = ['openai', 'openai_responses', 'anthropic', 'gemini', 'chatgpt'] as const
@@ -56,6 +58,11 @@ export type SettingsPatch = Replace<Omit<Partial<NonNullFields<ViewDTO<app.Setti
   theme?: AppTheme
   language?: LanguagePreference
   chatEditMode?: 'readonly' | 'edits'
+}>
+export type SettingsSearchItemDTO = Replace<ViewDTO<app.SettingsSearchItemDTO>, {
+  section: SettingsSection
+  hintKey: string
+  keywordKeys: string[]
 }>
 
 export type ProviderDTO = Replace<ViewDTO<app.ProviderDTO>, { protocol: ProviderProtocol }>

@@ -166,10 +166,12 @@ function onLimitChange(event: Event): void {
 
 <template>
   <SettingGroup
+    data-setting-id="recording-quality"
     :title="t('settings.storage.qualityTitle')"
     :hint="t('settings.storage.qualityHint')"
   >
   <SettingRow
+    data-setting-id="capture-interval"
     :title="t('settings.storage.interval')"
     :hint="t('settings.storage.intervalHint')"
   >
@@ -184,6 +186,7 @@ function onLimitChange(event: Event): void {
   </SettingRow>
 
   <SettingRow
+    data-setting-id="capture-height"
     :title="t('settings.storage.height')"
     :hint="t('settings.storage.heightHint')"
   >
@@ -198,21 +201,26 @@ function onLimitChange(event: Event): void {
   </SettingRow>
   </SettingGroup>
 
-  <SettingGroup :title="t('settings.nav.storage')">
-  <SettingRow :title="t('settings.storage.usage')">
+  <SettingGroup data-setting-id="recording-storage" :title="t('settings.nav.storage')">
+  <SettingRow data-setting-id="storage-usage" :title="t('settings.storage.usage')">
     <div class="usage">
       <span class="usage__value">
-        {{ t('settings.storage.usageValue', {
-          used: (recordingsBytes / BYTES_PER_GB).toFixed(2),
-          percent: usagePercent,
-        }) }}
+        {{ unlimited
+          ? t('settings.storage.usageValueUnlimited', {
+            used: (recordingsBytes / BYTES_PER_GB).toFixed(2),
+          })
+          : t('settings.storage.usageValue', {
+            used: (recordingsBytes / BYTES_PER_GB).toFixed(2),
+            percent: usagePercent,
+          }) }}
       </span>
-      <div class="usage__bar dg-meter" role="presentation">
+      <div v-if="!unlimited" class="usage__bar dg-meter" role="presentation">
         <div v-if="usagePercent > 0" class="dg-meter__fill usage__fill" :style="{ width: usagePercent + '%' }" />
       </div>
     </div>
   </SettingRow>
   <SettingRow
+    data-setting-id="storage-limit"
     :title="t('settings.storage.limit')"
     :hint="t('settings.storage.limitHint')"
   >
@@ -244,10 +252,10 @@ function onLimitChange(event: Event): void {
   </SettingGroup>
 
   <SettingGroup :title="t('settings.storage.directory')">
-    <SettingRow :title="t('settings.storage.directoryPath')">
+    <SettingRow data-setting-id="recording-directory" :title="t('settings.storage.directoryPath')">
       <code class="directory">{{ recordingDirectory || t('settings.storage.directoryUnavailable') }}</code>
     </SettingRow>
-    <SettingRow v-if="isWindows" :title="t('settings.storage.moveTitle')" :hint="t('settings.storage.moveHint')">
+    <SettingRow v-if="isWindows" data-setting-id="move-recording-directory" :title="t('settings.storage.moveTitle')" :hint="t('settings.storage.moveHint')">
       <button v-if="!moving" type="button" class="dg-button" :disabled="state !== 'ready'" @click="chooseDirectory">{{ t('settings.storage.moveButton') }}</button>
       <button v-else type="button" class="dg-button" @click="cancelMove">{{ t('settings.storage.moveCancel') }}</button>
     </SettingRow>
@@ -262,7 +270,7 @@ function onLimitChange(event: Event): void {
     <strong>{{ t('settings.storage.diagnostics.recovered') }}</strong>
     {{ t('settings.storage.diagnostics.recoveredDetail', { backup: diagnostics.recoveredFromBackup }) }}
   </p>
-  <details class="diagnostics">
+  <details class="diagnostics" data-setting-id="diagnostics">
     <summary class="diagnostics__summary">
       <DgIcon class="diagnostics__chevron" name="chevronRight" :size="16" />
       <span class="diagnostics__heading">
@@ -277,19 +285,20 @@ function onLimitChange(event: Event): void {
           {{ t('settings.storage.diagnostics.refresh') }}
         </button>
       </div>
-      <SettingRow :title="t('settings.storage.diagnostics.dbStatus')">
+      <SettingRow data-setting-id="database-status" :title="t('settings.storage.diagnostics.dbStatus')">
         <span class="diag-value">{{ dbStatusLabel }}</span>
       </SettingRow>
-      <SettingRow :title="t('settings.storage.diagnostics.nativeState')">
+      <SettingRow data-setting-id="native-service" :title="t('settings.storage.diagnostics.nativeState')">
         <span class="diag-value">{{ nativeStateLabel }}</span>
       </SettingRow>
-      <SettingRow :title="t('settings.storage.diagnostics.captureOwner')">
+      <SettingRow data-setting-id="capture-owner" :title="t('settings.storage.diagnostics.captureOwner')">
         <span class="diag-value">{{ captureOwnerLabel }}</span>
       </SettingRow>
-      <SettingRow :title="t('settings.storage.diagnostics.lastCapture')">
+      <SettingRow data-setting-id="last-capture" :title="t('settings.storage.diagnostics.lastCapture')">
         <span class="diag-value">{{ lastCaptureLabel }}</span>
       </SettingRow>
       <SettingRow
+        data-setting-id="skipped-cards"
         :title="t('settings.storage.diagnostics.skippedCardsToday')"
         :hint="t('settings.storage.diagnostics.skippedCardsHint')"
       >
@@ -297,27 +306,27 @@ function onLimitChange(event: Event): void {
           {{ diagnostics ? diagnostics.skippedCardsToday : '—' }}
         </span>
       </SettingRow>
-      <SettingRow :title="t('settings.storage.diagnostics.pendingBatches')">
+      <SettingRow data-setting-id="pending-batches" :title="t('settings.storage.diagnostics.pendingBatches')">
         <span class="diag-value">{{ isUnavailable('pendingBatches') ? t('settings.storage.diagnostics.unavailable') : (diagnostics?.pendingBatches ?? '—') }}</span>
       </SettingRow>
-      <SettingRow :title="t('settings.storage.diagnostics.failedBatches')">
+      <SettingRow data-setting-id="failed-batches" :title="t('settings.storage.diagnostics.failedBatches')">
         <span class="diag-value" :class="{ 'diag-value--warn': !isUnavailable('failedBatches') && (diagnostics?.failedBatches ?? 0) > 0 }">
           {{ isUnavailable('failedBatches') ? t('settings.storage.diagnostics.unavailable') : (diagnostics?.failedBatches ?? '—') }}
         </span>
       </SettingRow>
-      <SettingRow :title="t('settings.storage.diagnostics.databaseSize')">
+      <SettingRow data-setting-id="database-size" :title="t('settings.storage.diagnostics.databaseSize')">
         <span class="diag-value">{{ databaseSizeLabel }}</span>
       </SettingRow>
-      <SettingRow :title="t('settings.storage.diagnostics.slowQueries')" :hint="t('settings.storage.diagnostics.counterHint')">
+      <SettingRow data-setting-id="slow-queries" :title="t('settings.storage.diagnostics.slowQueries')" :hint="t('settings.storage.diagnostics.counterHint')">
         <span class="diag-value">{{ diagnostics?.storageHealth?.slowQueries ?? t('settings.storage.diagnostics.unavailable') }}</span>
       </SettingRow>
-      <SettingRow :title="t('settings.storage.diagnostics.queryErrors')">
+      <SettingRow data-setting-id="query-errors" :title="t('settings.storage.diagnostics.queryErrors')">
         <span class="diag-value">{{ diagnostics?.storageHealth?.queryErrors ?? t('settings.storage.diagnostics.unavailable') }}</span>
       </SettingRow>
-      <SettingRow :title="t('settings.storage.diagnostics.busyErrors')">
+      <SettingRow data-setting-id="busy-errors" :title="t('settings.storage.diagnostics.busyErrors')">
         <span class="diag-value">{{ diagnostics?.storageHealth?.busyErrors ?? t('settings.storage.diagnostics.unavailable') }}</span>
       </SettingRow>
-      <SettingRow :title="t('settings.storage.diagnostics.maintenanceErrors')">
+      <SettingRow data-setting-id="maintenance-errors" :title="t('settings.storage.diagnostics.maintenanceErrors')">
         <span class="diag-value">{{ diagnostics?.storageHealth?.maintenanceErrors ?? t('settings.storage.diagnostics.unavailable') }}</span>
       </SettingRow>
     </div>

@@ -87,7 +87,7 @@ function mount(provider: ProviderDTO | null = null, begin?: () => Promise<string
 test('new provider starts with exactly the two requested choices and no expanded form', () => {
   const view = mount()
   try {
-    assert.deepEqual(view.buttons(), ['ChatGPT 订阅', '配置API Key'])
+    assert.deepEqual(view.buttons(), ['ChatGPT 订阅', '配置 API Key'])
     assert.equal(all(view.root).some((element) => element.kind === 'form'), false)
     assert.equal(all(view.root).some((element) => element.kind === 'a'), false)
   } finally { view.dispose() }
@@ -101,15 +101,15 @@ test('subscription choice starts authorization once without continue or usage li
     assert.ok(text(view.root).includes('请在浏览器中完成授权'))
     assert.equal(text(view.root).includes('继续'), false)
     assert.equal(all(view.root).some((element) => element.kind === 'a'), false)
-    assert.equal(text(view.root).includes('配置API Key'), false)
+    assert.equal(text(view.root).includes('配置 API Key'), false)
     await view.click('返回')
     assert.deepEqual(view.canceled, ['fixture'])
-    assert.deepEqual(view.buttons(), ['ChatGPT 订阅', '配置API Key'])
-    await view.click('配置API Key')
+    assert.deepEqual(view.buttons(), ['ChatGPT 订阅', '配置 API Key'])
+    await view.click('配置 API Key')
     assert.ok(text(view.root).includes('接口类型'))
     assert.equal(view.starts(), 1)
     await view.click('返回')
-    assert.deepEqual(view.buttons(), ['ChatGPT 订阅', '配置API Key'])
+    assert.deepEqual(view.buttons(), ['ChatGPT 订阅', '配置 API Key'])
   } finally { view.dispose() }
 })
 
@@ -137,7 +137,7 @@ test('back during authorization startup cancels a late attempt without polling i
     await settle()
     assert.deepEqual(view.canceled, ['late'])
     assert.deepEqual(view.reads, [])
-    assert.deepEqual(view.buttons(), ['ChatGPT 订阅', '配置API Key'])
+    assert.deepEqual(view.buttons(), ['ChatGPT 订阅', '配置 API Key'])
   } finally { view.dispose() }
 })
 
@@ -157,7 +157,7 @@ test('editing an API key provider opens its existing form directly', () => {
   try {
     assert.ok(all(view.root).some((element) => element.kind === 'form'))
     assert.equal(view.buttons().includes('ChatGPT 订阅'), false)
-    assert.equal(view.buttons().includes('配置API Key'), false)
+    assert.equal(view.buttons().includes('配置 API Key'), false)
   } finally { view.dispose() }
 })
 
@@ -167,7 +167,7 @@ test('onboarding lists both choices straight away when no service exists, even w
     await settle()
     const labels = view.buttons().map((label) => label.trim())
     assert.ok(labels.includes('ChatGPT 订阅'))
-    assert.ok(labels.includes('配置API Key'))
+    assert.ok(labels.includes('配置 API Key'))
     assert.equal(labels.some((label) => label.startsWith('+')), false)
   } finally { view.dispose() }
 })
@@ -182,7 +182,7 @@ test('onboarding preview starts as a first run even when services already exist'
     await settle()
     const labels = view.buttons().map((label) => label.trim())
     assert.ok(labels.includes('ChatGPT 订阅'))
-    assert.ok(labels.includes('配置API Key'))
+    assert.ok(labels.includes('配置 API Key'))
     assert.equal(text(view.root).includes('Anonymous saved'), false)
   } finally { view.dispose() }
 })

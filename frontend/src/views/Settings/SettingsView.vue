@@ -3,19 +3,27 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
+import type { SettingsSearchItemDTO } from '@/api/dto'
 import DgIcon from '@/components/DgIcon.vue'
-import type { IconName } from '@/components/icons/glyphs'
 import LiquidGlassSurface from '@/components/LiquidGlassSurface.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useProvidersStore } from '@/stores/providers'
 
 import AgentAccessSection from './AgentAccessSection.vue'
 import AppearanceSection from './AppearanceSection.vue'
 import PrivacySection from './PrivacySection.vue'
 import ProvidersSection from './ProvidersSection.vue'
+import SettingsSearch from './SettingsSearch.vue'
 import StorageSection from './StorageSection.vue'
 import SupportSection from './SupportSection.vue'
 import UpdateSection from './UpdateSection.vue'
-import { SETTINGS_SECTIONS, settingsSectionFromQuery, type SettingsSection } from './navigation'
+import {
+  SETTINGS_SECTION_ICONS,
+  SETTINGS_SECTIONS,
+  settingsSectionFromQuery,
+  type SettingsSection,
+} from './navigation'
+import { expandAncestorDetails, findSettingAnchor } from './settingsSearch'
 
 const { t } = useI18n()
 
@@ -29,23 +37,130 @@ const { t } = useI18n()
  */
 const sections = SETTINGS_SECTIONS
 
-const SECTION_ICONS: Record<SettingsSection, IconName> = {
-  general: 'settings',
-  recording: 'lock',
-  providers: 'sparkle',
-  storage: 'layers',
-  agentAccess: 'link',
-}
-
 const route = useRoute()
 const router = useRouter()
+const providers = useProvidersStore()
 
 const active = ref<SettingsSection>(settingsSectionFromQuery(route.query.section))
-watch(() => route.query.section, (value) => { active.value = settingsSectionFromQuery(value) })
+watch(() => route.query.section, (value) => {
+  const section = settingsSectionFromQuery(value)
+  if (section === active.value) return
+  cancelLocate()
+  active.value = section
+})
 
-function selectSection(section: SettingsSection): void {
+const contentEl = ref<HTMLElement | null>(null)
+const paneEl = ref<HTMLElement | null>(null)
+
+const HIGHLIGHT_DURATION_MS = 1800
+
+let locateToken = 0
+let pendingLocate: { id: string; section: SettingsSection; token: number } | null = null
+let highlightedEl: HTMLElement | null = null
+let highlightTimer: ReturnType<typeof setTimeout> | null = null
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function scrollBehavior(): ScrollBehavior {
+  return prefersReducedMotion() ? 'auto' : 'smooth'
+}
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve())
+    else resolve()
+  })
+}
+
+function clearHighlight(): void {
+  if (highlightTimer !== null) {
+    clearTimeout(highlightTimer)
+    highlightTimer = null
+  }
+  if (highlightedEl !== null) {
+    highlightedEl.removeAttribute('data-search-highlight')
+    highlightedEl = null
+  }
+}
+
+function cancelLocate(): void {
+  locateToken += 1
+  pendingLocate = null
+  clearHighlight()
+}
+
+function highlightElement(element: HTMLElement, token: number): void {
+  clearHighlight()
+  if (token !== locateToken || !element.isConnected) return
+  // Restart the pulse animation cleanly if the user selects the same item again.
+  element.removeAttribute('data-search-highlight')
+  void element.offsetWidth
+  element.setAttribute('data-search-highlight', 'true')
+  highlightedEl = element
+  highlightTimer = setTimeout(() => {
+    if (highlightedEl === element) clearHighlight()
+  }, HIGHLIGHT_DURATION_MS)
+}
+
+async function focusResolvedAnchor(element: Element, token: number): Promise<void> {
+  if (!(element instanceof HTMLElement)) return
+  const expanded = expandAncestorDetails(element)
+  if (expanded) {
+    await nextTick()
+    await nextFrame()
+  }
+  if (token !== locateToken || !element.isConnected) return
+  element.scrollIntoView({ behavior: scrollBehavior(), block: 'center', inline: 'nearest' })
+  highlightElement(element, token)
+}
+
+async function locateInPane(pane: HTMLElement, id: string, token: number): Promise<void> {
+  if (id === 'model-order') await providers.hydrate()
+  await nextTick()
+  if (token !== locateToken || !pane.isConnected) return
+  const resolved = findSettingAnchor(pane, id)
+  if (resolved !== null) {
+    await focusResolvedAnchor(resolved.element, token)
+    return
+  }
+  clearHighlight()
+  contentEl.value?.scrollTo({ top: 0, behavior: scrollBehavior() })
+}
+
+function navigateToSection(section: SettingsSection): void {
   active.value = section
   void router.replace({ query: { ...route.query, section } })
+}
+
+function selectSection(section: SettingsSection): void {
+  cancelLocate()
+  navigateToSection(section)
+}
+
+function onSelectSearchResult(item: SettingsSearchItemDTO): void {
+  cancelLocate()
+  const token = locateToken
+  const alreadyMounted = active.value === item.section && paneEl.value?.dataset.settingsSection === item.section
+  navigateToSection(item.section)
+  if (alreadyMounted && paneEl.value !== null) {
+    void locateInPane(paneEl.value, item.id, token)
+    return
+  }
+  pendingLocate = { id: item.id, section: item.section, token }
+}
+
+function onPaneEnter(el: Element): void {
+  if (pendingLocate === null) return
+  const target = pendingLocate
+  if (target.section !== active.value || target.token !== locateToken) return
+  pendingLocate = null
+  if (el instanceof HTMLElement) {
+    void locateInPane(el, target.id, target.token)
+  }
 }
 
 /*
@@ -92,7 +207,11 @@ onMounted(() => {
   navObserver = new ResizeObserver(() => measurePill())
   if (navListEl.value) navObserver.observe(navListEl.value)
 })
-onBeforeUnmount(() => { navObserver?.disconnect(); navObserver = null })
+onBeforeUnmount(() => {
+  navObserver?.disconnect()
+  navObserver = null
+  cancelLocate()
+})
 watch(active, () => void nextTick(measurePill))
 </script>
 
@@ -101,40 +220,45 @@ watch(active, () => void nextTick(measurePill))
     <PageHeader :title="t('settings.title')" />
 
     <div class="body">
-      <LiquidGlassSurface intensity="glass" as="nav" class="nav" :aria-label="t('settings.title')">
-        <ul ref="navListEl">
-          <span
-            class="nav__pill"
-            aria-hidden="true"
-            :class="{ 'nav__pill--armed': pillArmed }"
-            :style="{
-              transform: `translate(${pill.x}px, ${pill.y}px)`,
-              width: `${pill.w}px`,
-              height: `${pill.h}px`,
-            }"
-          />
-          <li v-for="section in sections" :key="section">
-            <button
-              :ref="(el) => setItemRef(section, el)"
-              type="button"
-              class="nav__item"
-              :class="{ 'is-active': active === section }"
-              :aria-current="active === section ? 'page' : undefined"
-              @click="selectSection(section)"
-            >
-              <DgIcon :name="SECTION_ICONS[section]" :size="15" class="nav__icon" />
-              <span>{{ t(`settings.nav.${section}`) }}</span>
-            </button>
-          </li>
-        </ul>
-      </LiquidGlassSurface>
+      <div class="section-nav">
+        <SettingsSearch @select="onSelectSearchResult" />
+        <LiquidGlassSurface intensity="glass" as="nav" class="nav" :aria-label="t('settings.title')">
+          <ul ref="navListEl">
+            <span
+              class="nav__pill"
+              aria-hidden="true"
+              :class="{ 'nav__pill--armed': pillArmed }"
+              :style="{
+                transform: `translate(${pill.x}px, ${pill.y}px)`,
+                width: `${pill.w}px`,
+                height: `${pill.h}px`,
+              }"
+            />
+            <li v-for="section in sections" :key="section">
+              <button
+                :ref="(el) => setItemRef(section, el)"
+                type="button"
+                class="nav__item"
+                :class="{ 'is-active': active === section }"
+                :aria-current="active === section ? 'page' : undefined"
+                @click="selectSection(section)"
+              >
+                <DgIcon :name="SETTINGS_SECTION_ICONS[section]" :size="15" class="nav__icon" />
+                <span>{{ t(`settings.nav.${section}`) }}</span>
+              </button>
+            </li>
+          </ul>
+        </LiquidGlassSurface>
+      </div>
 
-      <div class="content dg-scroll">
+      <div ref="contentEl" class="content dg-scroll">
         <div class="content__inner">
-          <Transition name="pane" mode="out-in">
-            <div class="pane" :key="active">
+          <Transition name="pane" mode="out-in" @enter="onPaneEnter">
+            <div ref="paneEl" class="pane" :key="active" :data-settings-section="active">
               <template v-if="active === 'general'">
-                <AppearanceSection />
+                <div class="pane__group" data-setting-id="general-settings">
+                  <AppearanceSection />
+                </div>
                 <UpdateSection />
                 <SupportSection />
               </template>
@@ -166,8 +290,17 @@ watch(active, () => void nextTick(measurePill))
   padding: 0 var(--dg-page-padding) var(--dg-page-padding);
 }
 
-.nav {
+.section-nav {
+  position: relative;
+  z-index: 1;
+  display: grid;
   align-self: start;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.nav {
   /* The glass level's 24px radius reads bulbous on a tall narrow nav; keep
      the panel radius this view was designed with. */
   border-radius: var(--dg-panel-radius);
@@ -266,6 +399,66 @@ watch(active, () => void nextTick(measurePill))
   gap: 14px;
 }
 
+.pane__group {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Brief accent wash on the setting targeted by global search. The outward
+   box-shadow cushions flush rows and groups without shifting layout; buttons
+   keep their own fill and show a crisp outer ring instead. */
+.pane :deep([data-search-highlight='true']:not(.dg-button)) {
+  border-radius: 10px;
+  background-color: var(--dg-accent-bg);
+  box-shadow:
+    0 0 0 6px var(--dg-accent-bg),
+    0 0 0 7.5px color-mix(in srgb, var(--dg-accent) 42%, transparent);
+  animation: settings-target-wash 1.8s var(--dg-ease-out) both;
+}
+
+.pane :deep(.dg-button[data-search-highlight='true']) {
+  box-shadow:
+    0 0 0 2.5px var(--dg-surface),
+    0 0 0 5px var(--dg-accent);
+  animation: settings-target-ring 1.8s var(--dg-ease-out) both;
+}
+
+@keyframes settings-target-wash {
+  0% {
+    background-color: var(--dg-accent-bg);
+    box-shadow:
+      0 0 0 6px var(--dg-accent-bg),
+      0 0 0 7.5px color-mix(in srgb, var(--dg-accent) 62%, transparent);
+  }
+  25% {
+    background-color: var(--dg-accent-bg);
+    box-shadow:
+      0 0 0 6px var(--dg-accent-bg),
+      0 0 0 7.5px color-mix(in srgb, var(--dg-accent) 48%, transparent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow:
+      0 0 0 6px transparent,
+      0 0 0 7.5px transparent;
+  }
+}
+
+@keyframes settings-target-ring {
+  0%,
+  30% {
+    box-shadow:
+      0 0 0 2.5px var(--dg-surface),
+      0 0 0 5px var(--dg-accent);
+  }
+  100% {
+    box-shadow:
+      0 0 0 2.5px transparent,
+      0 0 0 5px transparent;
+  }
+}
+
 .pane-enter-active,
 .pane-leave-active {
   transition:
@@ -288,12 +481,13 @@ watch(active, () => void nextTick(measurePill))
 
 .content__inner {
   max-width: var(--dg-settings-content-max);
-  padding: 2px 4px 12px 0;
+  padding: 6px 8px 16px 8px;
 }
 
 @media (max-width: 860px) {
   .body {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     gap: 14px;
   }
 
@@ -327,9 +521,22 @@ watch(active, () => void nextTick(measurePill))
   .pane-leave-active {
     transition: none;
   }
+
+  .pane :deep([data-search-highlight='true']:not(.dg-button)),
+  .pane :deep(.dg-button[data-search-highlight='true']) {
+    animation: none;
+  }
 }
 
 @media (forced-colors: active) {
+  .pane :deep([data-search-highlight='true']) {
+    outline: 2px solid Highlight;
+    outline-offset: 4px;
+    background-color: transparent;
+    box-shadow: none;
+    animation: none;
+  }
+
   .nav {
     border-color: CanvasText;
     background: Canvas;

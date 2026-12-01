@@ -75,7 +75,7 @@ async function copy(id: SnippetId, text: string): Promise<void> {
 
 <template>
   <div class="agent">
-    <SettingGroup :title="t('settings.agentAccess.connectTitle')" :hint="t('settings.agentAccess.connectHint')">
+    <SettingGroup data-setting-id="local-tools" :title="t('settings.agentAccess.connectTitle')" :hint="t('settings.agentAccess.connectHint')">
       <div class="agent__bar">
         <div v-if="cliAvailable" class="segmented" role="tablist">
           <button
@@ -150,7 +150,7 @@ async function copy(id: SnippetId, text: string): Promise<void> {
     </SettingGroup>
 
     <div>
-      <SettingRow :title="t('settings.agentAccess.editsTitle')" :hint="t('settings.agentAccess.editsHint')">
+      <SettingRow data-setting-id="external-edits" :title="t('settings.agentAccess.editsTitle')" :hint="t('settings.agentAccess.editsHint')">
         <SwitchControl
           :checked="enabled"
           :disabled="state !== 'ready'"

@@ -97,7 +97,7 @@ function onAddChange(value: string): void {
 </script>
 
 <template>
-  <section class="routing">
+  <section class="routing" data-setting-id="model-order">
     <div class="routing__head">
       <h3 class="routing__title">{{ t('settings.providers.routing.title') }}</h3>
       <p class="routing__hint">{{ t('settings.providers.routing.description') }}</p>

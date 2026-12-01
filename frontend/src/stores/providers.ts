@@ -199,7 +199,7 @@ export const useProvidersStore = defineStore('providers', () => {
   const providers = ref<ProviderDTO[]>([])
   const routing = ref<ProviderRoutingDTO>({ chain: [] })
 
-  const hydrated = ref(false)
+  let hydration: Promise<void> | null = null
   /** Set when hydrate ran but bindings are unavailable (plain browser). */
   const unavailable = ref(false)
 
@@ -268,11 +268,13 @@ export const useProvidersStore = defineStore('providers', () => {
     routing.value = chain
   }
 
-  async function hydrate(): Promise<void> {
-    // The settings section mounts on every visit; the read happens once.
-    if (hydrated.value) return
-    hydrated.value = true
+  function hydrate(): Promise<void> {
+    // The section and search can both await the same first load.
+    hydration ??= loadProviders()
+    return hydration
+  }
 
+  async function loadProviders(): Promise<void> {
     try {
       const existing = await listProviders()
       if (existing.length === 0) await migrateLegacyRecord()

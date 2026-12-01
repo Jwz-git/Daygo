@@ -1,8 +1,8 @@
 import type * as app from '../../bindings/github.com/Jwz-git/Daygo/internal/app/models'
-import { APP_THEMES, CATEGORY_ARCHETYPES, PROVIDER_PROTOCOLS } from '@/api/dto'
+import { APP_THEMES, CATEGORY_ARCHETYPES, PROVIDER_PROTOCOLS, SETTINGS_SECTIONS } from '@/api/dto'
 import type {
   AppSitesDTO, DayGoalDTO, ChatMessageDTO, DailyRecapDTO, JournalDayDTO, PlanDayDTO,
-  ProviderDTO, SettingsDTO, TimelineDayDTO, WeeklyDashboardDTO, WireDTO,
+  ProviderDTO, SettingsDTO, SettingsSearchItemDTO, TimelineDayDTO, WeeklyDashboardDTO, WireDTO,
 } from '@/api/dto'
 import { SUPPORTED_LOCALES } from '@/i18n/locales'
 
@@ -23,6 +23,16 @@ export function normalizeSettings(value: WireDTO<app.SettingsDTO>): SettingsDTO 
       language: oneOf(value.appearance.language, ['', ...SUPPORTED_LOCALES], 'language'),
     },
     chat: { ...value.chat, editMode: oneOf(value.chat.editMode, ['readonly', 'edits'], 'editMode') },
+  }
+}
+
+export function normalizeSettingsSearchItem(value: WireDTO<app.SettingsSearchItemDTO>): SettingsSearchItemDTO {
+  return {
+    id: value.id,
+    section: oneOf(value.section, SETTINGS_SECTIONS, 'section'),
+    titleKey: value.titleKey,
+    hintKey: value.hintKey ?? '',
+    keywordKeys: value.keywordKeys ?? [],
   }
 }
 

@@ -12,7 +12,7 @@ function onSupportClick(event: MouseEvent): void {
 </script>
 
 <template>
-  <SettingGroup :title="t('settings.support.title')" :hint="t('settings.support.hint')">
+  <SettingGroup data-setting-id="support-daygo" :title="t('settings.support.title')" :hint="t('settings.support.hint')">
     <a
       class="dg-button support-link"
       :href="PROJECT_SUPPORT_URL"

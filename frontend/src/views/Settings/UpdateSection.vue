@@ -9,6 +9,7 @@ import {
   setAutomaticUpdateChecks,
   type UpdaterState,
 } from '@/api/update'
+import SettingGroup from './SettingGroup.vue'
 import SettingRow from './SettingRow.vue'
 import SwitchControl from './SwitchControl.vue'
 
@@ -81,9 +82,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <SettingGroup :title="t('settings.update.title')" :hint="t('settings.update.hint')">
+  <SettingGroup data-setting-id="software-update" :title="t('settings.update.title')" :hint="t('settings.update.hint')">
     <template v-if="!unavailable">
-      <SettingRow :title="t('settings.update.automatic')" :hint="t('settings.update.automaticHint')">
+      <SettingRow data-setting-id="automatic-updates" :title="t('settings.update.automatic')" :hint="t('settings.update.automaticHint')">
         <SwitchControl
           :checked="state?.automatic ?? false"
           :disabled="loading"
@@ -91,7 +92,7 @@ onBeforeUnmount(() => {
           @toggle="setAutomatic"
         />
       </SettingRow>
-      <SettingRow :title="t('settings.update.check')" :hint="t('settings.update.lastChecked', { value: lastChecked })">
+      <SettingRow data-setting-id="check-updates" :title="t('settings.update.check')" :hint="t('settings.update.lastChecked', { value: lastChecked })">
         <button class="dg-button" type="button" :disabled="loading || checking || state?.checking" @click="check">
           {{ checking || state?.checking ? t('settings.update.checking') : t('settings.update.check') }}
         </button>

@@ -150,7 +150,7 @@ function labelOf(application: ApplicationDTO): string {
 
 <template>
   <section class="privacy">
-    <div class="privacy__text">
+    <div class="privacy__text" data-setting-id="screen-privacy">
       <h2 class="privacy__title">{{ t('settings.privacy.blockedTitle') }}</h2>
       <p class="privacy__hint">{{ t('settings.privacy.blockedHint') }}</p>
     </div>
@@ -175,145 +175,149 @@ function labelOf(application: ApplicationDTO): string {
     </div>
 
     <!-- Search all installed applications; each visible tile toggles its entry. -->
-    <div class="privacy__search">
-      <input
-        v-model="query"
-        class="dg-input"
-        type="search"
-        :placeholder="t('settings.privacy.searchPlaceholder')"
-        :aria-label="t('settings.privacy.searchPlaceholder')"
-      >
-    </div>
+    <div class="privacy__group" data-setting-id="installed-apps">
+      <div class="privacy__search">
+        <input
+          v-model="query"
+          class="dg-input"
+          type="search"
+          :placeholder="t('settings.privacy.searchPlaceholder')"
+          :aria-label="t('settings.privacy.searchPlaceholder')"
+        >
+      </div>
 
-    <div class="privacy__section-head">
-      <h3 class="privacy__section-title">{{ t('settings.privacy.installedTitle') }}</h3>
-      <span v-if="installedState === 'ready'" class="privacy__section-count">
-        {{ t('settings.privacy.installedCount', { count: total }) }}
-      </span>
-    </div>
-
-    <p v-if="installedState === 'loading'" class="privacy__note">
-      {{ t('settings.privacy.loading') }}
-    </p>
-    <div v-else-if="installedState === 'unavailable'" class="privacy__note">
-      <p>{{ t('settings.privacy.installedUnavailable') }}</p>
-      <button
-        type="button"
-        class="dg-button"
-        :disabled="!canEdit || selecting"
-        @click="onChoose"
-      >
-        {{ selecting ? t('settings.privacy.selecting') : t('settings.privacy.choose') }}
-      </button>
-    </div>
-    <p v-else-if="total === 0" class="privacy__note">
-      {{ t('settings.privacy.searchEmpty') }}
-    </p>
-    <div v-else ref="installedPanel" class="privacy__panel dg-scroll" role="group" :aria-label="t('settings.privacy.installedTitle')">
-      <button
-        v-for="application in shown"
-        :key="application.id"
-        type="button"
-        class="app-tile"
-        :class="{ 'app-tile--blocked': blockedIdSet.has(application.id) }"
-        :aria-pressed="blockedIdSet.has(application.id)"
-        :disabled="!canEdit"
-        :title="blockedIdSet.has(application.id)
-          ? t('settings.privacy.remove', { name: labelOf(application) })
-          : t('settings.privacy.add', { name: labelOf(application) })"
-        :aria-label="blockedIdSet.has(application.id)
-          ? t('settings.privacy.remove', { name: labelOf(application) })
-          : t('settings.privacy.add', { name: labelOf(application) })"
-        @click="onToggle(application.id)"
-      >
-        <span class="app-tile__frame">
-          <img
-            v-if="application.iconDataUrl !== ''"
-            class="app-tile__icon"
-            :src="application.iconDataUrl"
-            alt=""
-            width="44"
-            height="44"
-          >
-          <span v-else class="app-tile__icon app-tile__icon--fallback" aria-hidden="true">
-            {{ labelOf(application).slice(0, 1).toUpperCase() }}
-          </span>
-          <span v-if="blockedIdSet.has(application.id)" class="app-tile__badge" aria-hidden="true">
-            <DgIcon name="lock" :size="8" />
-          </span>
+      <div class="privacy__section-head">
+        <h3 class="privacy__section-title">{{ t('settings.privacy.installedTitle') }}</h3>
+        <span v-if="installedState === 'ready'" class="privacy__section-count">
+          {{ t('settings.privacy.installedCount', { count: total }) }}
         </span>
-        <span class="app-tile__name">{{ labelOf(application) }}</span>
-      </button>
-    </div>
+      </div>
 
-    <div v-if="installedState === 'ready' && pageCount > 1" class="privacy__navigation">
-      <button type="button" class="dg-button" :disabled="page === 0" @click="navigate(-1)">
-        {{ t('common.action.previous') }}
-      </button>
-      <span class="privacy__section-count" aria-live="polite">{{ page + 1 }} / {{ pageCount }}</span>
-      <button type="button" class="dg-button" :disabled="page + 1 === pageCount" @click="navigate(1)">
-        {{ t('common.action.next') }}
-      </button>
-    </div>
-
-    <div class="privacy__section-head">
-      <h3 class="privacy__section-title">
-        {{ t('settings.privacy.blockedApplicationsTitle') }}
-        <span class="privacy__section-count">
-          {{ t('settings.privacy.blockedCount', { count: blockedIds.length }) }}
-        </span>
-      </h3>
-      <button
-        type="button"
-        class="dg-button"
-        :disabled="!canEdit || blockedIds.length === 0"
-        @click="onClear"
-      >
-        {{ t('settings.privacy.clear') }}
-      </button>
-    </div>
-
-    <p v-if="listState === 'loading'" class="privacy__note">
-      {{ t('settings.privacy.loading') }}
-    </p>
-    <p v-else-if="listState === 'unavailable'" class="privacy__note">
-      {{ t('settings.privacy.unavailable') }}
-    </p>
-    <div
-      v-else-if="applications.length > 0"
-      class="privacy__panel privacy__panel--blocked dg-scroll"
-      :aria-label="t('settings.privacy.blockedApplicationsTitle')"
-    >
-      <button
-        v-for="application in applications"
-        :key="application.id"
-        type="button"
-        class="app-tile"
-        :disabled="!canEdit"
-        :aria-label="t('settings.privacy.remove', { name: labelOf(application) })"
-        :title="t('settings.privacy.remove', { name: labelOf(application) })"
-        @click="onRemove(application.id)"
-      >
-        <span class="app-tile__frame">
-          <img
-            v-if="application.iconDataUrl !== ''"
-            class="app-tile__icon"
-            :src="application.iconDataUrl"
-            alt=""
-            width="44"
-            height="44"
-          >
-          <span v-else class="app-tile__icon app-tile__icon--fallback" aria-hidden="true">
-            {{ labelOf(application).slice(0, 1).toUpperCase() }}
+      <p v-if="installedState === 'loading'" class="privacy__note">
+        {{ t('settings.privacy.installedLoading') }}
+      </p>
+      <div v-else-if="installedState === 'unavailable'" class="privacy__note">
+        <p>{{ t('settings.privacy.installedUnavailable') }}</p>
+        <button
+          type="button"
+          class="dg-button"
+          :disabled="!canEdit || selecting"
+          @click="onChoose"
+        >
+          {{ selecting ? t('settings.privacy.selecting') : t('settings.privacy.choose') }}
+        </button>
+      </div>
+      <p v-else-if="total === 0" class="privacy__note">
+        {{ t('settings.privacy.searchEmpty') }}
+      </p>
+      <div v-else ref="installedPanel" class="privacy__panel dg-scroll" role="group" :aria-label="t('settings.privacy.installedTitle')">
+        <button
+          v-for="application in shown"
+          :key="application.id"
+          type="button"
+          class="app-tile"
+          :class="{ 'app-tile--blocked': blockedIdSet.has(application.id) }"
+          :aria-pressed="blockedIdSet.has(application.id)"
+          :disabled="!canEdit"
+          :title="blockedIdSet.has(application.id)
+            ? t('settings.privacy.remove', { name: labelOf(application) })
+            : t('settings.privacy.add', { name: labelOf(application) })"
+          :aria-label="blockedIdSet.has(application.id)
+            ? t('settings.privacy.remove', { name: labelOf(application) })
+            : t('settings.privacy.add', { name: labelOf(application) })"
+          @click="onToggle(application.id)"
+        >
+          <span class="app-tile__frame">
+            <img
+              v-if="application.iconDataUrl !== ''"
+              class="app-tile__icon"
+              :src="application.iconDataUrl"
+              alt=""
+              width="44"
+              height="44"
+            >
+            <span v-else class="app-tile__icon app-tile__icon--fallback" aria-hidden="true">
+              {{ labelOf(application).slice(0, 1).toUpperCase() }}
+            </span>
+            <span v-if="blockedIdSet.has(application.id)" class="app-tile__badge" aria-hidden="true">
+              <DgIcon name="lock" :size="8" />
+            </span>
           </span>
-          <span class="app-tile__badge" aria-hidden="true">
-            <DgIcon name="lock" :size="8" />
-          </span>
-        </span>
-        <span class="app-tile__name">{{ labelOf(application) }}</span>
-      </button>
+          <span class="app-tile__name">{{ labelOf(application) }}</span>
+        </button>
+      </div>
+
+      <div v-if="installedState === 'ready' && pageCount > 1" class="privacy__navigation">
+        <button type="button" class="dg-button" :disabled="page === 0" @click="navigate(-1)">
+          {{ t('settings.privacy.previousPage') }}
+        </button>
+        <span class="privacy__section-count" aria-live="polite">{{ page + 1 }} / {{ pageCount }}</span>
+        <button type="button" class="dg-button" :disabled="page + 1 === pageCount" @click="navigate(1)">
+          {{ t('settings.privacy.nextPage') }}
+        </button>
+      </div>
     </div>
-    <p v-else class="privacy__note">{{ t('settings.privacy.empty') }}</p>
+
+    <div class="privacy__group" data-setting-id="blocked-apps">
+      <div class="privacy__section-head">
+        <h3 class="privacy__section-title">
+          {{ t('settings.privacy.blockedApplicationsTitle') }}
+          <span class="privacy__section-count">
+            {{ t('settings.privacy.blockedCount', { count: blockedIds.length }) }}
+          </span>
+        </h3>
+        <button
+          type="button"
+          class="dg-button"
+          :disabled="!canEdit || blockedIds.length === 0"
+          @click="onClear"
+        >
+          {{ t('settings.privacy.clear') }}
+        </button>
+      </div>
+
+      <p v-if="listState === 'loading'" class="privacy__note">
+        {{ t('settings.privacy.loading') }}
+      </p>
+      <p v-else-if="listState === 'unavailable'" class="privacy__note">
+        {{ t('settings.privacy.unavailable') }}
+      </p>
+      <div
+        v-else-if="applications.length > 0"
+        class="privacy__panel privacy__panel--blocked dg-scroll"
+        :aria-label="t('settings.privacy.blockedApplicationsTitle')"
+      >
+        <button
+          v-for="application in applications"
+          :key="application.id"
+          type="button"
+          class="app-tile"
+          :disabled="!canEdit"
+          :aria-label="t('settings.privacy.remove', { name: labelOf(application) })"
+          :title="t('settings.privacy.remove', { name: labelOf(application) })"
+          @click="onRemove(application.id)"
+        >
+          <span class="app-tile__frame">
+            <img
+              v-if="application.iconDataUrl !== ''"
+              class="app-tile__icon"
+              :src="application.iconDataUrl"
+              alt=""
+              width="44"
+              height="44"
+            >
+            <span v-else class="app-tile__icon app-tile__icon--fallback" aria-hidden="true">
+              {{ labelOf(application).slice(0, 1).toUpperCase() }}
+            </span>
+            <span class="app-tile__badge" aria-hidden="true">
+              <DgIcon name="lock" :size="8" />
+            </span>
+          </span>
+          <span class="app-tile__name">{{ labelOf(application) }}</span>
+        </button>
+      </div>
+      <p v-else class="privacy__note">{{ t('settings.privacy.empty') }}</p>
+    </div>
 
     <p v-if="pickError" class="privacy__error" role="alert">{{ pickError }}</p>
     <p v-if="writeFailed" class="privacy__error" role="alert">
@@ -328,6 +332,12 @@ function labelOf(application: ApplicationDTO): string {
   flex-direction: column;
   gap: 12px;
   padding: 0;
+}
+
+.privacy__group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .privacy__title {

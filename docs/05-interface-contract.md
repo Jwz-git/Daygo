@@ -64,7 +64,7 @@ flowchart TD
 
 | 负责模块 | 绑定能力 | 真实接入条件 |
 |---|---|---|
-| preferences | GetCapabilities、GetSettings / UpdateSettings、公共前端 wrapper | 功能 / 锁状态真实提供；设置需 settings-store / settings-access |
+| preferences | GetCapabilities、GetSettings / UpdateSettings、设置搜索、公共前端 wrapper | 功能与锁状态真实提供。设置读写需 settings-store / settings-access。搜索匹配界面文案 |
 | recording | 录制开关 / 暂停 / 状态、权限与系统入口 | System / Capture、G-host / G-native / G-data |
 | providers | Provider 配置、路由、密钥与连接测试 | db-core、settings-access、Secrets、真实协议客户端 |
 | timeline | GetDayContext、时间线 / 分类 / 搜索、媒体、重试和重处理 | 各自需要的 time / cards / capture / media-read / provider-client |
@@ -86,7 +86,7 @@ Windows 联调面板另通过正式 recording bindings 驱动共享 recorder，�
 | 模块 | 已实现的绑定 | 真实程度 |
 |---|---|---|
 | agent | `GetAgentConnection` | 读写实例启动时监听 `agent.sock`（0600），写入经与 chat 同源的共享执行器（同校验、同事件），每次请求服务端校验 `agentEditsEnabled`，成功写入追加 `agent-writes.log`；绑定只报告可执行路径与 socket 是否在监听 |
-| preferences | `GetCapabilities`、`GetSettings / UpdateSettings`、`SetWindowBackground`、`GetUIVisibility` | 真实读写 `app_settings`；`canWrite` / `isCaptureOwner` 来自真实实例锁；`SetWindowBackground` 把 `#rrggbb` 颜色刷到原生窗口背景，供前端跟随主题过渡 |
+| preferences | `GetCapabilities`、`GetSettings / UpdateSettings`、`GetSettingsSearchCatalog`、`SearchSettings`、`SetWindowBackground`、`GetUIVisibility` | 真实读写 `app_settings`。`canWrite` / `isCaptureOwner` 来自真实实例锁。设置搜索基于静态条目与当前语言文案。`SetWindowBackground` 把 `#rrggbb` 颜色刷到原生窗口背景，供前端跟随主题过渡 |
 | timeline | `GetDayContext`、`GetTimelineDay`、`GetCardMedia`、卡片写操作、`SaveCategories`、`RetryBatches`、`StopRetries`、`DeleteBatches`、`DeleteDayFailures`、`ReprocessDay`、`ReprocessCard`、`SaveCardReview`、`ClearCardReview`、`GetCardVerdict`、`GetReviewTotals`、`SaveCardRating`、`ClearCardRating`、`GetCardRating` | 真实 4 点边界与周边界计算；卡片查询 / 写操作走 `timeline_cards`，写后发合并的 `timeline:updated`；失败批次可手动重试、停止自动重试或软删除，可按所选逻辑日批量软删除，整日按批次重处理，单张卡片重写其自己的时间窗；审阅判定持久化在 `card_reviews` 并可按卡片读回 / 按日聚合，摘要拇指评分持久化在 `card_ratings` 并可按卡片读回（两者都不改写卡片，因此都不发事件）；`GetCardMedia` 返回卡片时间窗内的帧引用（上限 600，经固定尺寸预览或原帧资源回放，§5.5.4）；搜索未实现。`ClearHistoryData` 是开发测试入口，详见下文 |
 | daily | `GetDailyRecap`、`GenerateDailyRecap`、`SaveDailyRecap`、`GetJournalDay`、`SaveJournalDay`、`GetDayGoal`、`SaveDayGoal` | 真实读写 `journal_entries` / `day_goals` / `daily_standup_entries`；`GenerateDailyRecap` 走分析 Provider 生成并覆盖重写；日报站会即当日 AI 摘要，日记不再单独存 AI summary |
 | daily / weekly | `GetTokenUsage` | 全部已记录模型尝试的只读用量；逻辑日按小时、周按逻辑日，统一缓存口径并提示未报告数量 |
@@ -97,7 +97,7 @@ Windows 联调面板另通过正式 recording bindings 驱动共享 recorder，�
 | providers | `ListProviders / AddProvider / UpdateProvider / DeleteProvider`、`GetProviderRouting / SetProviderRouting`、`DeleteProviderSecret`、`ListProviderModels`、`TryProvider` | 真实读写 `providers` 表与路由链；密钥随新增 / 更新经 Secrets 端口进钥匙串；模型列表单次请求无缓存；`TryProvider` 单次发送用户图文并返回文本，只保存 attempt 元数据 |
 | chat | `ListChatConversations`、`CreateChatConversation`、`DeleteChatConversation`、`RenameChatConversation`、`SetChatConversationProvider`、`SetChatConversationModel`、`GetChatMessages`、`SendChatMessage`、`CancelChatTurn` | 真实多会话读写 v4/v6 表；`SendChatMessage` 异步发起工具循环回合（信封解析、`chat.editMode` 门禁、8 次调用 / 64 KiB / 120 s 预算），回合内每条消息落库后发 `chat:updated`；写工具经与绑定同源的共享路径；HTTP attempt 计入 `llm_calls`（purpose=`chat`） |
 
-没有数据库时（第二实例或打开失败）设置与诊断返回 `database_error`，不返回编造的默认值。
+没有数据库时（第二实例或打开失败），设置值与诊断返回 `database_error`，设置搜索可独立调用。
 上表只说明绑定与本地实现已存在。2026-10-13 用户确认此前仍待验收的已实现能力及后续增量、
 长期观察与真实安装升级均已验收；未附逐项运行记录，未实现功能与待定设计保持原状态。
 原待验收正式身份按用户确认已验收，证书 / 公证 / CI 材料本轮未独立核验或补录。
@@ -449,7 +449,18 @@ type NativeUiLabelsDTO struct {                                     // §5.5.1
 |------|----------|----------|------|------|-----------|
 | `GetSettings() (SettingsDTO, error)` | preferences | settings-store / settings-access | 读 | — | — |
 | `UpdateSettings(patch SettingsPatchDTO) (SettingsDTO, error)` | preferences | settings-access / 写入锁 | 写·幂等 | `settings:changed` | `invalid_argument` |
+| `GetSettingsSearchCatalog() []SettingsSearchItemDTO` | preferences | 无 | 读 | — | — |
+| `SearchSettings(query string, messages map[string]string) []SettingsSearchItemDTO` | preferences | 当前界面语言已解析的文案 | 读 | — | — |
 | `GetAgentConnection() (AgentConnectionDTO, error)` | agent | 宿主 agent.sock 接线 | 读 | — | — |
+
+- 设置搜索条目包含稳定定位 `id`、分区 `section`（`general` / `recording` / `providers` /
+  `storage` / `agentAccess`）、`titleKey`，以及可省略的 `hintKey`、`keywordKeys`。视图从目录收集
+  这些 key，将当前语言的翻译以 `messages[key] = t(key)` 传入 `SearchSettings`。语言切换后重建映射。
+  条目须有标题文案才能参与匹配。录制目录迁移条目仅 Windows 返回。更新操作与测试工具取决于
+  宿主接线或构建标签。对于运行时暂未渲染的条目（例如无 Provider 时的使用顺序），视图可定位到所属分区。
+- 查询在本机内存匹配标题、说明和关键词。忽略大小写、全半角和拉丁字母变音符号，空白和标点分词，
+  每个词都需匹配。依次返回标题完全匹配、标题前缀匹配、仅标题匹配和依赖说明或关键词的条目，
+  同级按目录顺序。空白、仅标点或无命中返回 `[]`。搜索过程中不读取设置值或记录查询。
 
 - `SaveCategories` 已随时间线绑定实现（§5.2.1 timeline 表）：整体覆盖，重命名在
   同一事务内同步改写已有卡片的 `category` 字符串并按触及日期触发 `timeline:updated`。

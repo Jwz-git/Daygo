@@ -1,13 +1,18 @@
 import { desktopRuntime, hasDesktopBridge } from '@/api/desktopBridge'
-import { normalizeSettings } from '@/api/normalizeDTO'
-import { GetSettings, UpdateSettings } from '../../bindings/github.com/Jwz-git/Daygo/internal/app/backend'
+import { normalizeSettings, normalizeSettingsSearchItem } from '@/api/normalizeDTO'
+import {
+  GetSettings,
+  GetSettingsSearchCatalog,
+  SearchSettings,
+  UpdateSettings,
+} from '../../bindings/github.com/Jwz-git/Daygo/internal/app/backend'
 
 import {
   applyDevelopmentSettingsPatch,
   canUseDevelopmentTestData,
   getSettingsDevelopmentFixture,
 } from '@/api/developmentFixtures'
-import type { SettingsDTO, SettingsPatch } from '@/api/dto'
+import type { SettingsDTO, SettingsPatch, SettingsSearchItemDTO } from '@/api/dto'
 
 /** Thrown when the page runs outside the Wails WebView and no fixture applies. */
 export const WAILS_UNAVAILABLE = 'wails_unavailable'
@@ -51,6 +56,21 @@ export async function updateSettings(patch: SettingsPatch): Promise<SettingsDTO>
   if (dev === null) throw new Error(WAILS_UNAVAILABLE)
   developmentSettings = applyDevelopmentSettingsPatch(dev, patch)
   return developmentSettings
+}
+
+/** Static settings search catalog describing which i18n keys to resolve. */
+export async function getSettingsSearchCatalog(): Promise<SettingsSearchItemDTO[]> {
+  if (!hasBridge()) throw new Error(WAILS_UNAVAILABLE)
+  return ((await GetSettingsSearchCatalog()) ?? []).map(normalizeSettingsSearchItem)
+}
+
+/** Ranks the settings catalog using the current locale's translated strings. */
+export async function searchSettings(
+  query: string,
+  messages: Record<string, string>,
+): Promise<SettingsSearchItemDTO[]> {
+  if (!hasBridge()) throw new Error(WAILS_UNAVAILABLE)
+  return ((await SearchSettings(query, messages)) ?? []).map(normalizeSettingsSearchItem)
 }
 
 interface SettingsChangedPayload {
