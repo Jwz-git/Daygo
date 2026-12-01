@@ -17,6 +17,13 @@ anthropic 三种 API Key 协议，另有 `chatgpt` 订阅 OAuth Responses 变体
 
 ## 当前状态与证据
 
+2026-12-01 Linux 密钥存储依赖排查：本机 Ubuntu 24.04 的 Secret Service 可访问，默认
+`login` 集合存在且未锁定，但缺少 `secret-tool`。当前适配器在启动时查找该命令，缺失时
+返回 `SecretUnsupported`，Provider 绑定统一显示密钥保存失败。已补充
+[运行时依赖与排查说明](../../scripts/README.md#linux-secret-storage-runtime-dependencies)，
+包含 `libsecret-tools` 安装命令和安装后完全重启要求。安装尝试因 sudo 需要本机密码未完成，
+真实密钥写入 / 读取 / 删除尚未验证；本次仅更新文档，不改变适配器行为。
+
 2026-11-23 Gemini 媒体请求按块编码，保留固定 Content-Length、独立请求体重放和原有重定向限制。匿名 8 MiB 视频在 macOS arm64 上各启动三个独立基准进程，每进程运行 20 次，请求体全部读入丢弃传输层。每次累计分配的三轮中位数由 34.1 降至 8.0 MiB（约 76%），基准进程的物理内存峰值中位数由 117.3 降至 40.3 MiB。结果限于请求构造与发送夹具。混合文本和图片、JSON 转义、Base64 补位、逐字节读取、中途重放及现有协议与取消测试可由 `go test -race ./internal/ai/...` 复核。线上 Provider 未发送请求。回退可独立撤销此改动。
 
 2026-11-21 密钥状态读取（基于 `eb6b913` 的 `test` 工作树，macOS arm64）：Provider 列表在 macOS 只查询钥匙串条目是否存在。内存短时保留布尔状态，添加或删除后重新读；实际调用继续读取系统钥匙串。匿名命令夹具验证列表所用查询不带取密钥参数、重复读取复用状态以及修改后失效。`go test -race -count=1 ./internal/platform/secrets ./internal/app -run 'Test(KeychainPresence|Provider)'` 通过。真实登录钥匙串和授权对话框本轮未操作。回退为撤销提交。

@@ -54,10 +54,113 @@ Entry points outside standard `go test` / `npm test` runs live here, organized b
 ## Shared helpers and orchestration
 
 - **`bootstrap-frontend.sh`** is the single source of truth for `WAILS_VERSION` (`v3.1.0`), `require_tool`, `webkit_tag`, and `run_wails`. Note that binding generation uses `-tags=daygo_desktop,server` purely for Go type analysis without requiring native SDKs — Daygo does not ship a server-mode product.
+- **`run_wails`** passes the selected `DAYGO_WAILS_TAG` to `go run` before the CLI package name, so the CLI's own cgo WebKit probe uses GTK3 when selected. The desktop build independently selects its GTK tag in `build-desktop.sh`.
 - **`webkit_tag`** auto-detects GTK4 + WebKitGTK 6.0 via `pkg-config` (falling back to GTK3 + WebKit2GTK 4.1) and honors `DAYGO_LINUX_WEBKIT_TAG=gtk3` for legacy hosts.
 - **`windows-common.ps1`** centralizes Windows tool discovery, native-before-bindings ordering, `npm install` (dev) vs `npm ci` (production), and PE runtime import checks.
 
 ---
+
+## Linux secret storage runtime dependencies
+
+Linux API key storage uses libsecret's `secret-tool` command, as implemented in
+[`secret_service_linux.go`](../internal/platform/secrets/secret_service_linux.go).
+This is a runtime dependency for both development and built desktop applications;
+a successful build does not verify that keys can be saved.
+
+- `secret-tool` must be on the application's `PATH`.
+- The application must have access to the desktop user's D-Bus session and a
+  Secret Service provider (for example, GNOME Keyring), with an available,
+  unlocked default keyring. Run Daygo as the desktop user, without `sudo`.
+
+On Ubuntu / Debian, install the client and check that it is available:
+
+```bash
+sudo apt-get install libsecret-tools
+command -v secret-tool
+```
+
+If no Secret Service provider is installed, install and configure one for your
+desktop session (for example, `gnome-keyring`). Installing the client alone does
+not create or unlock a keyring.
+
+If saving a provider reports `daygo:native_unavailable: storing the api key failed`,
+first check `command -v secret-tool`. A missing client is one possible cause;
+the same message also covers other storage failures. After installing the client,
+**fully quit and restart Daygo**, including its background process: the adapter
+resolves the executable path only at startup. Closing the window alone may leave
+the existing process running. If saving still fails, check the session's Secret
+Service and default keyring lock state. Do not put API keys in command arguments,
+logs or issue reports.
+
+## Linux startup: AppArmor and WebKit sandbox
+
+On Ubuntu 24.04, a successful build can still fail at runtime with:
+
+```text
+bwrap: setting up uid map: Permission denied
+Failed to fully launch dbus-proxy: Child process exited with code 1
+SIGTRAP: trace trap
+```
+
+The subsequent `task: Failed to run task "run": exit status 2` is only the
+summary. Capture the original error from the repository root:
+
+```bash
+mkdir -p .tmp
+./scripts/dev-linux.sh 2>&1 | tee .tmp/dev-linux.log
+journalctl -k --since '10 minutes ago' --no-pager | rg 'apparmor|userns|bwrap'
+```
+
+If the kernel log confirms `bwrap` was moved from `unconfined` to
+`unprivileged_userns`, followed by capability or `uid_map` denials, the cause is
+Ubuntu's restriction on unprivileged user namespaces. Reinstalling GTK does not
+resolve that restriction. See the [Ubuntu 24.04 security release notes](https://documentation.ubuntu.com/release-notes/24.04/#unprivileged-user-namespace-restrictions).
+
+For a trusted local development checkout, an administrator can grant user
+namespaces to the exact Daygo executable path. This preserves WebKit's own
+sandbox and the system-wide restriction for other unconfined applications.
+The grant also applies to future binaries placed at that path; use only a
+checkout you trust. It is a local development configuration, not a release
+packaging profile.
+
+Create a temporary profile under `.tmp/` with the following contents. Replace
+`/absolute/path/to/Daygo` with the checkout's actual absolute path (obtain it
+with `pwd -P`); do not use `~` or a wildcard. If this profile name or destination
+already exists, inspect it before replacing it.
+
+```text
+abi <abi/4.0>,
+include <tunables/global>
+
+profile daygo-local "/absolute/path/to/Daygo/build/bin/Daygo" flags=(unconfined) {
+  userns,
+}
+```
+
+Save it as `.tmp/daygo-local.apparmor`, then validate, install and load it:
+
+```bash
+apparmor_parser --skip-kernel-load --skip-cache .tmp/daygo-local.apparmor
+sudo install -o root -g root -m 0644 .tmp/daygo-local.apparmor /etc/apparmor.d/daygo-local
+sudo apparmor_parser -r /etc/apparmor.d/daygo-local
+./scripts/dev-linux.sh
+```
+
+Fully exit any existing Daygo process before relaunching. Verify startup from
+an ordinary desktop terminal and check that the same AppArmor denials no longer
+occur. A successful launch from an agent/tool environment with a different
+AppArmor profile does not validate the terminal's permissions. Syntax validation
+alone does not prove that the profile is loaded or that the application starts.
+Do not disable AppArmor globally or disable the WebKit sandbox as this fix.
+
+To roll back this local exception, quit Daygo, unload and remove only this profile:
+
+```bash
+sudo apparmor_parser -R /etc/apparmor.d/daygo-local
+sudo rm /etc/apparmor.d/daygo-local
+```
+
+A moved checkout needs an updated executable path and a profile reload.
 
 ## Windows build dependencies
 

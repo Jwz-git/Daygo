@@ -16,6 +16,25 @@ Windows 安装器、安装升级及原待验收身份于 10-13 用户确认已�
 
 ## 当前状态与证据
 
+2026-12-01 Ubuntu 24.04 GTK4 启动排查：开发日志出现 `bwrap: setting up uid map:
+Permission denied`、`Failed to fully launch dbus-proxy` 和 `SIGTRAP`；同期内核日志
+确认 `bwrap` 转入 `unprivileged_userns` 后被拒绝 capability / `uid_map` 操作。
+已补充 [AppArmor 与 WebKit 沙箱排查](../../scripts/README.md#linux-startup-apparmor-and-webkit-sandbox)，
+包括精确限定开发可执行路径的 `userns` 规则、管理员加载、验证与回退步骤。
+本机路径规则通过 `apparmor_parser --skip-kernel-load --skip-cache` 语法检查，
+尚未安装或加载，未取得普通桌面终端启动成功的验证。此前工具环境下临时配置启动
+20 秒未复现崩溃，但其 AppArmor 上下文不同，不能作为修复验收。
+本次仅更新排查文档，不关闭 WebKit 沙箱、不修改系统全局限制，也不改变发布配置。
+
+2026-12-01 Linux GTK3 启动修复：`dev-linux.sh` / `build-linux.sh` 已检测到 GTK3，
+但共享 `run_wails` 未将标签传给编译 CLI 的 `go run`，导致 CLI 自身的 cgo WebKit
+探测仍要求 GTK4 / WebKitGTK 6.0。现将选定标签放在 CLI 包名前；应用构建仍由
+`build-desktop.sh` 独立检测。新增自动回退 / 显式 GTK3 的开发与构建入口夹具，
+修复前四个场景失败，修复后 `python3 scripts/test-entrypoints.py` 全部通过；
+`python3 scripts/test-build-flags.py` 和相关脚本 `bash -n` 通过。本机 Ubuntu amd64
+以 GTK3 实际编译并运行 `run_wails dev -help` 成功，未启动 GUI，未运行全量门禁，
+不作为完整桌面运行验收。回退可撤销本次共享 helper 和回归测试改动。
+
 2026-11-24 macOS 开发启动脚本将清理范围限定到当前检出的开发可执行文件。
 在含空格的临时目录中以相对路径启动三个同名进程，分别模拟本检出、安装版和另一检出。
 用真实 `lsof` 运行脚本，替换 Go / npm 启动步骤，只有本检出实例收到 SIGTERM。
