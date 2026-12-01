@@ -450,7 +450,7 @@ npm --prefix frontend run build
 编译及 WebView2 启动全部通过；运行前后 `frontend/package-lock.json` SHA-256 未变化。
 
 `gate.sh` 最后还会跑 `git diff --check HEAD`（已跟踪改动的空白错误），以及 `scripts/check-docs.py`、
-`scripts/test-entrypoints.py` 和 `scripts/windows-installer/test_installer.py`。有 `python3` 才执行
+`scripts/test-entrypoints.py`、`scripts/test-build-flags.py` 和 `scripts/windows-installer/test_installer.py`。有 `python3` 才执行
 Python 检查，否则跳过，末行写成 `gate: passed with skipped checks` 并列出跳过项；缺 NSIS 时安装器
 编译跳过，非 Windows 上的执行用例也跳过，跳过不能写成通过。
 文档脚本检查 markdown 链接与小节锚点是否存在、

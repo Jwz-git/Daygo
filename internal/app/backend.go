@@ -20,11 +20,16 @@ import (
 	daytime "github.com/Jwz-git/Daygo/internal/timeutil"
 )
 
-const (
-	apiRevision = 1
-	// TODO(m1): inject from build info once the signing pipeline exists.
-	appVersion = "0.0.0"
-)
+// apiRevision is the binding contract revision, independent of the packaged
+// version (docs/05 §5.10).
+const apiRevision = 1
+
+// appVersion is the packaged application version reported by GetCapabilities.
+// It must stay a string variable: the desktop build scripts stamp it with
+// -ldflags "-X github.com/Jwz-git/Daygo/internal/app.appVersion=<x.y.z>"
+// (scripts/build-desktop.sh, scripts/windows-common.ps1), and the linker
+// silently ignores -X for constants. Unstamped builds report "0.0.0".
+var appVersion = "0.0.0"
 
 // EventEmitter publishes an event to the frontend. It is an interface so the
 // binding layer can be tested without a Wails runtime: docs/02 §2.1 keeps the

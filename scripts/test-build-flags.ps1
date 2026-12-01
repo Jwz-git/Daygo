@@ -23,6 +23,17 @@ try {
         }
         $tags = $buildArguments[[array]::IndexOf($buildArguments, '-tags') + 1] -split ','
         if (($tags -contains 'production') -eq $development) { throw 'Incorrect production tag' }
+        if (($flags -join ' ') -cnotmatch [regex]::Escape("-X $DaygoVersionSymbol=0.0.0")) { throw "Default version stamp missing: $flags" }
+    }
+    $env:DAYGO_DEV = '0'
+    Build-DaygoWindowsDesktop -Version '1.2.3'
+    $flags = $buildArguments[[array]::IndexOf($buildArguments, '-ldflags') + 1]
+    if ($flags -cnotmatch [regex]::Escape("-X $DaygoVersionSymbol=1.2.3")) { throw "Version stamp missing: $flags" }
+    foreach ($malformed in @('1.2 3', '1.2.3 -X other=1', '$(id)')) {
+        $script:buildArguments = $null
+        $rejected = $false
+        try { Build-DaygoWindowsDesktop -Version $malformed } catch { $rejected = $true }
+        if (-not $rejected -or $null -ne $buildArguments) { throw "Malformed version was not rejected: $malformed" }
     }
     Write-Host 'Windows production/dev build arguments passed'
 } finally {

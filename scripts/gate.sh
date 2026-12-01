@@ -63,10 +63,11 @@ skipped=()
 if command -v python3 >/dev/null 2>&1; then
   python3 scripts/check-docs.py
   python3 scripts/test-entrypoints.py
+  python3 scripts/test-build-flags.py
   python3 scripts/windows-installer/test_installer.py
 else
   printf 'python3 not found; skipping docs check and script fixtures\n'
-  skipped+=("check-docs.py" "test-entrypoints.py" "test_installer.py")
+  skipped+=("check-docs.py" "test-entrypoints.py" "test-build-flags.py" "test_installer.py")
 fi
 
 if (( ${#skipped[@]} > 0 )); then

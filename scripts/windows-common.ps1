@@ -6,6 +6,8 @@ $DaygoFrontendDir = Join-Path $DaygoRootDir 'frontend'
 $DaygoFrontendDist = Join-Path $DaygoFrontendDir 'dist'
 $DaygoWailsVersion = 'v3.1.0'
 $DaygoWailsPackage = "github.com/wailsapp/wails/v3/cmd/wails3@$DaygoWailsVersion"
+# Linker stamp for GetCapabilities.appVersion; must name a string variable.
+$DaygoVersionSymbol = 'github.com/Jwz-git/Daygo/internal/app.appVersion'
 
 function Invoke-DaygoNative {
     param(
@@ -152,6 +154,10 @@ function Restore-DaygoExperiment {
 # Compile directly with Go; Wails v3 no longer accepts v2 build/NSIS flags.
 function Build-DaygoWindowsDesktop {
     param([string]$Version = '0.0.0')
+    # The version is spliced into -ldflags, where a space would start another flag.
+    if ($Version -cnotmatch '^[0-9A-Za-z][0-9A-Za-z.+-]*$') {
+        throw "Version must be a plain version such as 1.2.3, got '$Version'"
+    }
     $temporary = Join-Path $DaygoRootDir '.tmp\windows-build'
     New-Item -ItemType Directory -Path $temporary -Force | Out-Null
     $info = Join-Path $temporary 'info.json'
@@ -176,6 +182,7 @@ function Build-DaygoWindowsDesktop {
             $tags += ',production'
             $linkerFlags += ' -s -w'
         }
+        $linkerFlags += " -X $DaygoVersionSymbol=$Version"
         if ($env:EXTRA_TAGS) { $tags += ',' + $env:EXTRA_TAGS }
         Invoke-DaygoNative go @('build', '-tags', $tags, '-ldflags', $linkerFlags, '-o',
             (Join-Path $DaygoRootDir 'build\bin\Daygo.exe'), './cmd/daygo')

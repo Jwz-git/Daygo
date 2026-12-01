@@ -7,11 +7,24 @@ cd "$ROOT_DIR"
 DAYGO_BUILD_OS="$(go env GOOS)"
 DAYGO_BUILD_ARCH="${DAYGO_ARCH:-$(go env GOARCH)}"
 DAYGO_BUILD_TAGS="daygo_desktop"
-DAYGO_LINKER_ARGS=()
+# DAYGO_VERSION also feeds GetCapabilities.appVersion through the linker. Only
+# plain version characters are accepted: the value is spliced into -ldflags,
+# where a space would start another linker flag.
+DAYGO_BUILD_VERSION="${DAYGO_VERSION:-0.0.0}"
+if [[ ! "$DAYGO_BUILD_VERSION" =~ ^[0-9A-Za-z][0-9A-Za-z.+-]*$ ]]; then
+  printf 'error: DAYGO_VERSION must be a plain version such as 1.2.3, got %q\n' "$DAYGO_BUILD_VERSION" >&2
+  exit 1
+fi
+DAYGO_LDFLAGS=""
 if [[ "${DAYGO_DEV:-0}" != 1 ]]; then
   DAYGO_BUILD_TAGS+=",production"
-  DAYGO_LINKER_ARGS=(-ldflags '-s -w')
+  DAYGO_LDFLAGS="-s -w"
 fi
+if [[ -n "${DAYGO_VERSION:-}" ]]; then
+  DAYGO_LDFLAGS+="${DAYGO_LDFLAGS:+ }-X github.com/Jwz-git/Daygo/internal/app.appVersion=$DAYGO_BUILD_VERSION"
+fi
+DAYGO_LINKER_ARGS=()
+if [[ -n "$DAYGO_LDFLAGS" ]]; then DAYGO_LINKER_ARGS=(-ldflags "$DAYGO_LDFLAGS"); fi
 if [[ -n "${DAYGO_EXTRA_TAGS:-}" ]]; then DAYGO_BUILD_TAGS+=",$DAYGO_EXTRA_TAGS"; fi
 if [[ -n "${EXTRA_TAGS:-}" ]]; then DAYGO_BUILD_TAGS+=",$EXTRA_TAGS"; fi
 if [[ "${DAYGO_SKIP_FRONTEND:-0}" != 1 ]]; then
@@ -38,7 +51,6 @@ case "$DAYGO_BUILD_OS" in
       CGO_ENABLED=1 GOARCH="$DAYGO_BUILD_ARCH" go build -tags "$DAYGO_BUILD_TAGS" ${DAYGO_LINKER_ARGS[@]+"${DAYGO_LINKER_ARGS[@]}"} -o "$DAYGO_APP_PATH/Contents/MacOS/Daygo" ./cmd/daygo
     fi
     cp build/darwin/Info.plist "$DAYGO_APP_PATH/Contents/Info.plist"
-    DAYGO_BUILD_VERSION="${DAYGO_VERSION:-0.0.0}"
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $DAYGO_BUILD_VERSION" "$DAYGO_APP_PATH/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $DAYGO_BUILD_VERSION" "$DAYGO_APP_PATH/Contents/Info.plist"
     run_wails generate icons -input build/appicon.png -macfilename "$DAYGO_APP_PATH/Contents/Resources/iconfile.icns" -windowsfilename "$DAYGO_APP_PATH/Contents/Resources/unused.ico"

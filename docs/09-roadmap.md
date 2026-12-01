@@ -112,7 +112,7 @@ Windows 录制目录迁移已落盘：可选择空目录并复制历史录制，
 | AUD-03 / 高（待 CI 首跑） | delivery / 工程门禁 | 原观察：工作流只有安装器、通知、更新器、发布与网站专项，无常规 push / PR 核心门禁；`gate.sh` 的 `gofmt -l .` 后无条件打印 clean。2026-12-01 已改：`scripts/check-gofmt.sh` 对跟踪及未忽略的新增 Go 文件未格式化即失败、忽略目录不计入（`GofmtCheck` 夹具先失败后通过）；缺 `python3` 时末行列出跳过项；加 `git diff --check HEAD`；新增 [`core-checks.yml`](../.github/workflows/core-checks.yml)，在 Ubuntu 24.04 干净检出运行 `gate.sh`（`test` / `main` push、PR、手动）。本机 macOS 门禁通过，Linux 运行未验证 | 推送后记录首次 CI 运行结果，通过即关闭；发布打包是否依赖该检查属于发布流程变更，需用户另行决定；交叉构建与目标平台运行仍分别记录 |
 | AUD-04 / 已关闭 | recording / 启动与停止意图；preferences / 设置 | `maybeAutoStartRecording` 仅检查所有权、授权和路由 Provider；手动停止不跨重启保存，条件满足会重新启动。2026-11-30 用户决定保持该行为，不新增停止持久化 | 无代码改动。以后若改变停止语义须重新决策，先补契约 / 迁移夹具并验证停止→真退出→重启；系统事件仍不得把 `idle` 变为 `capturing` |
 | AUD-05 / 已关闭 | delivery / 范围；preferences / 导航；agent / chat / 入口 | 原差异：文档按版本分期不交付 agent / chat，而生产代码无对应门禁（Chat 导航 / 路由始终包含，主程序直接分派 CLI / MCP）。2026-11-30 用户决定按渐进式开发、不以版本号分期划定范围，文档改为与代码一致，差异不再成立 | 无代码改动；agent / chat 按各自实现与验证状态维护，外部写入仍受服务端 `agentEditsEnabled`（默认关闭）门禁 |
-| AUD-06 / 中 | delivery / 构建版本；preferences / 能力接口 | `GetCapabilities.appVersion` 返回 `internal/app/backend.go` 的固定常量 `0.0.0`；没有注入构建版本，不能据此识别实际安装包版本 | 统一构建版本来源，验证能力接口、包元数据与诊断来源一致；开发版本与正式版本分别测试，不改变 `apiRevision` 的独立含义 |
+| AUD-06 / 中（待发布包核对） | delivery / 构建版本；preferences / 能力接口 | 原观察：`GetCapabilities.appVersion` 是固定常量 `0.0.0`，v0.6.2 及更早安装包都报告该值。2026-12-01 已改：`appVersion` 改为变量，`build-desktop.sh`（`DAYGO_VERSION`）与 `Build-DaygoWindowsDesktop -Version` 用写包元数据的同一版本经 `-ldflags -X` 注入，非法字符拒绝构建；开发构建仍为 `0.0.0`。Go 夹具在真实 `-X` 下先失败后通过，shell 夹具 3 项通过，macOS cgo 桌面宿主链接后含注入值；Windows 脚本与 `test-build-flags.ps1` 未在 Windows 主机运行。诊断接口不报告版本，不在此范围 | 下一个发布包上核对 `Info.plist` / Windows 版本资源与 `GetCapabilities.appVersion` 一致，并在 Windows 主机运行 `test-build-flags.ps1`，通过即关闭；不改变 `apiRevision` 的独立含义 |
 | AUD-07 / 中 | timeline / 搜索；daily / 触发；daily / plan / 点击唤回；recording / Linux；agent / Windows CLI | 搜索、录制后即时日报、通知点击唤回及 Windows 终端 CLI 未实现；Linux Capture 返回 unsupported、System 为 nil，不能形成录制闭环。通知投递已实现并验收，不属于该缺口 | 2026-11-30 用户决定：搜索为下一项优先推进的产品能力，先在 `docs/decisions/` 落定匹配字段与语义，再补查询 / 分页 / 匿名数据夹具与真实绑定；录制后即时日报、通知点击唤回与 Windows 终端 CLI 暂缓；Linux 原生能力按各自决策与门禁推进，不顺手扩大 plan 非目标 |
 | AUD-08 / 中 | timeline / 识别质量；daily / 摘要；weekly / 派生统计；providers / 用量；data / 证据 | 自动化主要证明协议、结构、时间和存储正确；用户确认未附逐项环境 / 测量值，缺可引用的识别准确率、摘要事实错误率、统计偏差和单位时间调用量。不能据测试通过推断这些指标 | 设计小规模匿名人工标注集与固定场景，对模型 / 提示词变更比较分类错误、时间偏差、遗漏及调用量 / 已知 token 用量；先固定指标和期望，不要求 LLM 文本完全相同，不采集真实用户 payload |
 
@@ -123,7 +123,7 @@ Windows 录制目录迁移已落盘：可选择空目录并复制历史录制，
 [命令入口](../cmd/daygo/main.go)、[Linux Capture 桩](../internal/platform/factory/capture_unavailable.go)、
 [Linux System 桩](../internal/platform/factory/system_unavailable.go)。
 
-建议顺序：格式门禁与核心 CI 已补（待 CI 首跑），接着补版本来源，再推进空闲采样和捕获看门狗；
+建议顺序：格式门禁、核心 CI 与版本来源已补（分别待 CI 首跑与发布包核对），接着推进空闲采样和捕获看门狗；
 产品增量中搜索优先（AUD-07），其余暂缓项不排期。先落盘相关未决设计，不把建议当作已决定方案。
 
 审查基线验证：同一 `1b54e24` 工作树上 `CGO_ENABLED=0 go test -count=1 ./internal/...`、
@@ -242,8 +242,8 @@ Provider、通知送达、安装升级或长期观察，不提升 G-host / G-loo
 本轮保留明确规划或待定设计：空闲采样端口、Windows toast、Linux Capture / System、
 搜索、录制后即时日报、视频合成与遥测消费者，均不能视为已打通。首次引导已有前端实现
 （2026-10-17 `test`，见 [delivery 验证记录](modules/delivery.md#验证记录)），真机授权 / 重启与升级路径未实测，不能视为已验收。
-`batch:progress` / `recording:warning` 保留为尚无发送方的契约；`appVersion` 当前仍为
-未注入构建信息的 `0.0.0`，版本字段与 `apiRevision` 未有前端消费者。已实现的 agent / chat
+`batch:progress` / `recording:warning` 保留为尚无发送方的契约；`appVersion` 自 2026-12-01 起
+由构建脚本注入（开发构建为 `0.0.0`，AUD-06），版本字段与 `apiRevision` 未有前端消费者。已实现的 agent / chat
 保留；正式签名与真实通知投递仍受既有门禁约束。
 
 **2026-10-07 配套网页替换**：`web/` 导入 AwayC/daygo-website 的固定源码、匿名交互演示与

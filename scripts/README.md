@@ -21,7 +21,7 @@ Entry points outside standard `go test` / `npm test` runs live here, organized b
 | `dev.sh` | macOS `wails3 dev` launcher; checks `clang`, stops leftover Daygo processes running this checkout’s development binary, recreates `build/bin/Daygo.app` (preventing stale Dock icon cache), then runs Wails dev. | Local macOS development |
 | `dev.ps1` | Windows `wails3 dev` launcher; prepares native artifacts + `npm install` and applies the DWARF-5 debug workaround when needed. | Local Windows development |
 | `dev-linux.sh` | Linux `wails3 dev` launcher; detects GTK4/WebKitGTK 6.0 (or legacy `gtk3`) via `webkit_tag`. | Local Linux development |
-| `build-desktop.sh` | Compiles the macOS / Linux desktop host with `daygo_desktop` (plus `production` and `-ldflags '-s -w'` unless `DAYGO_DEV=1`) after building native prerequisites. | `Taskfile.yml`, `package-macos.sh` |
+| `build-desktop.sh` | Compiles the macOS / Linux desktop host with `daygo_desktop` (plus `production` and `-ldflags '-s -w'` unless `DAYGO_DEV=1`) after building native prerequisites. A set `DAYGO_VERSION` (plain `[0-9A-Za-z.+-]` only) is stamped into `GetCapabilities.appVersion` via `-X github.com/Jwz-git/Daygo/internal/app.appVersion=…`; unset builds report `0.0.0`. | `Taskfile.yml`, `package-macos.sh` |
 | `build.ps1` | Reproducible `windows/amd64` build (`npm ci`); verifies `Daygo.exe` and `daygo_windows_native.dll`. Pass `-RunSmoke` to run native smoke tests. | `Taskfile.yml`, Windows packaging |
 | `build-linux.sh` | Production Linux `wails3 build` wrapper using `npm ci` and `webkit_tag`. | Linux production builds |
 
@@ -39,11 +39,11 @@ Entry points outside standard `go test` / `npm test` runs live here, organized b
 
 | Script | Purpose | Typical caller |
 |---|---|---|
-| `gate.sh` | Headless pre-commit gate: checks/installs frontend deps → bootstrap → `CGO_ENABLED=0` Go build/test/vet → `check-gofmt.sh` → 3-OS core cross-build → frontend unit/typecheck/build → `git diff --check HEAD` → Python doc/entrypoint/installer checks. | Local pre-commit & [core CI](../.github/workflows/core-checks.yml) |
+| `gate.sh` | Headless pre-commit gate: checks/installs frontend deps → bootstrap → `CGO_ENABLED=0` Go build/test/vet → `check-gofmt.sh` → 3-OS core cross-build → frontend unit/typecheck/build → `git diff --check HEAD` → Python doc/entrypoint/build-flag/installer checks. | Local pre-commit & [core CI](../.github/workflows/core-checks.yml) |
 | `check-gofmt.sh` | Fails (exit 1) when `gofmt` would rewrite any Git-tracked or new non-ignored Go file; ignored scratch such as `.tmp/` never counts. | `gate.sh`, manual |
 | `check-docs.py` | Stdlib-only checker for broken relative Markdown links, missing heading anchors, and unlinked docs under `docs/`. | `gate.sh`, manual |
 | `test-entrypoints.py` | Runs macOS/Linux dev & build scripts in temporary checkouts with tool doubles to verify bootstrap and Wails CLI dispatch without GUI or real process mutation; `GofmtCheck` pins `check-gofmt.sh` failing on unformatted tracked/new files and ignoring ignored scratch. | `gate.sh`, manual |
-| `test-build-flags.py` / `test-build-flags.ps1` | Verifies dev vs production linker flags (`-s -w`, `-H windowsgui`) using anonymous temp fixtures without compiling an app. | Manual / build-flag regression |
+| `test-build-flags.py` / `test-build-flags.ps1` | Verifies dev vs production linker flags (`-s -w`, `-H windowsgui`), the `appVersion` `-X` stamp, and rejection of malformed versions using anonymous temp fixtures without compiling an app. The `.py` half runs in `gate.sh`; the `.ps1` half needs a Windows host. | `gate.sh` (`.py`), manual (`.ps1`) |
 | `windows-installer/test_installer.py` | Anonymous NSIS fixtures: 9-language coverage, machine/user `makensis -WX` compiles, missing-DLL rejection, plus Windows-only silent install/uninstall, WebView2 failure, and locked-file checks. | `gate.sh`, Windows installer workflow |
 | [`native/darwin/updater-smoke.sh`](../native/darwin/updater-smoke.sh) | Compiles the production Sparkle delegate and exercises anonymous discovery/download/late-finalize/cancel/failure callbacks (requires bootstrapped Sparkle framework). | Updater changes (`bash`); [workflow](../.github/workflows/macos-updater-check.yml) |
 | `sample-memory.py` | Read-only macOS fixed-PID RSS / physical-footprint CSV sampler; verifies process identity and collects no user activity content. | Manual memory diagnostics |

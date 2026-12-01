@@ -80,6 +80,17 @@ Git 跟踪及未忽略的新增 Go 文件任一未格式化即非零退出，`.t
 10 项需 Windows 主机而跳过，不记为通过。发布工作流、
 release 产物与签名配置未改（AUD-03）。回退为撤销本次 `build:` 提交。
 
+2026-12-01 构建版本注入（`test` 工作树，macOS arm64）：`internal/app` 的 `appVersion` 由常量改为
+变量；`build-desktop.sh` 在设置 `DAYGO_VERSION` 时、`Build-DaygoWindowsDesktop` 总是以写包元数据的
+同一版本追加 `-X github.com/Jwz-git/Daygo/internal/app.appVersion=<版本>`，版本只接受
+`[0-9A-Za-z][0-9A-Za-z.+-]*`，否则在编译前失败。先写夹具：`TestCapabilitiesReportLinkerStampedVersion`
+在 `-ldflags -X …=9.9.9-fixture` 下对常量实现失败（读到 `0.0.0`），改后通过，普通运行固定 `0.0.0`；
+`test-build-flags.py` 新增注入与非法版本 2 项（改前失败），改后 3 项通过。用脚本生成的
+`-s -w -X …=9.9.9-e2e` 实际链接 cgo `daygo_desktop,production` 宿主到 `.tmp/`，二进制含该值。
+Windows 侧改动与 `test-build-flags.ps1` 新断言**未在 Windows 主机运行**；发布包中
+`Info.plist` / 版本资源与能力接口一致性待下一个发布包核对（AUD-06）。v0.6.2 及更早安装包仍报告
+`0.0.0`。未生成或发布 release 产物。回退为撤销本次提交。
+
 审查范围、优先级、完成标准和已运行命令统一见
 [09 §9.1.2](../09-roadmap.md#912-当前不足与改进清单)；本条不表示修复或新一轮真实验收。
 

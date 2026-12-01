@@ -1891,9 +1891,12 @@ MCP 让外部 LLM 客户端（Claude Desktop、Claude Code 等）把 Daygo 当�
 
 ### 5.10.1 版本号
 
-2026-10-13 实现复核：`CapabilitiesDTO.appVersion` 当前来自 `internal/app/backend.go`
-的固定常量 `0.0.0`，未注入构建版本；它不能用于确认已安装产物的真实版本。
-后续统一能力接口与包元数据的版本来源并补一致性夹具（[09 AUD-06](09-roadmap.md#912-当前不足与改进清单)）。
+`CapabilitiesDTO.appVersion` 来自 `internal/app` 的字符串变量 `appVersion`。桌面构建与写入包元数据
+同源：macOS / Linux 的 `scripts/build-desktop.sh` 读取 `DAYGO_VERSION`（`package-macos.sh` 传入发布
+版本，同时写 `Info.plist`），Windows 的 `Build-DaygoWindowsDesktop -Version`（同时写版本资源）；
+两者都以 `-ldflags "-X github.com/Jwz-git/Daygo/internal/app.appVersion=<版本>"` 注入，只接受
+`[0-9A-Za-z][0-9A-Za-z.+-]*`。未注入的开发构建与测试报告 `0.0.0`。2026-12-01 前该值为固定常量，
+因此 v0.6.2 及更早的安装包都报告 `0.0.0`（[09 AUD-06](09-roadmap.md#912-当前不足与改进清单)）。
 `apiRevision` 仍是独立的接口修订号，生产校验待定，不把软件版本接线当作已实现兼容协商。
 
 | 版本 | 作用域 | 策略 |
