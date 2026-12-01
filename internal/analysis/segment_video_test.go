@@ -60,6 +60,9 @@ func TestImageTranscriptionPreservesSamplesWhenSplittingRequests(t *testing.T) {
 				if err := req.Validate(); err != nil {
 					return ai.Result{}, err
 				}
+				if req.MaxOutputTokens != 3072 {
+					t.Errorf("image output budget = %d, want 3072", req.MaxOutputTokens)
+				}
 				requests = append(requests, len(req.Parts)-1)
 				return ai.Result{Text: `{"observations":[{"from_frame":0,"to_frame":14,"observation":"fixture","apps":[]}]}`}, nil
 			})
@@ -157,34 +160,49 @@ func TestTranscribeCompleteSegmentWithDefaultImageCap(t *testing.T) {
 			CapturedAt: time.Unix(int64(i*10), 0).UTC(), FileSize: 1024}
 	}
 	const response = `{"observations":[{"from_frame":0,"to_frame":59,"observation":"fixture","apps":[]}]}`
-	for _, mode := range []string{"video", "unreadable", "rejected"} {
-		t.Run(mode, func(t *testing.T) {
-			var reads, videoCalls, imageCalls, imageCount int
+	for _, tc := range []struct {
+		name       string
+		unreadable bool
+		rejected   bool
+		jpegSize   int
+		wantVideo  int
+		wantImages []int
+	}{
+		{name: "video", wantVideo: 1},
+		{name: "unreadable", unreadable: true, wantImages: []int{15}},
+		{name: "rejected", rejected: true, wantVideo: 1, wantImages: []int{15}},
+		{name: "rejected with oversized screenshots", rejected: true, jpegSize: 2 << 20, wantVideo: 1, wantImages: []int{10, 5}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var reads, videoCalls int
+			var imageRequests []int
 			source := segmentReaderFixture{read: func(path string, count int) ([]byte, error) {
 				reads++
 				if path != frames[0].SegmentPath || count != len(frames) {
 					t.Errorf("unexpected segment request %q, %d", path, count)
 				}
-				if mode == "unreadable" {
+				if tc.unreadable {
 					return nil, fmt.Errorf("fixture has extra samples")
 				}
 				return []byte("original-fixture-mp4"), nil
 			}}
+			if tc.jpegSize > 0 {
+				source.jpeg = make([]byte, tc.jpegSize)
+			}
 			service := &Service{cfg: Config{
 				Media: source, SegmentVideo: source, Workers: 1, Providers: fakeChainSource{},
 				Language: func(context.Context) string { return "en" },
 			}}
 			images := segmentProviderFixture(func(req ai.Request) (ai.Result, error) {
-				imageCalls++
-				if len(req.Parts) != 16 {
-					return ai.Result{}, fmt.Errorf("expected 15 images, got %d", len(req.Parts)-1)
+				if err := req.Validate(); err != nil {
+					return ai.Result{}, err
 				}
 				for _, part := range req.Parts[1:] {
 					if part.Kind() != ai.PartImage {
 						return ai.Result{}, fmt.Errorf("fallback received non-image media")
 					}
-					imageCount++
 				}
+				imageRequests = append(imageRequests, len(req.Parts)-1)
 				return ai.Result{Text: response}, nil
 			})
 			gemini := segmentProviderFixture(func(req ai.Request) (ai.Result, error) {
@@ -195,7 +213,10 @@ func TestTranscribeCompleteSegmentWithDefaultImageCap(t *testing.T) {
 				if len(req.Parts) != 2 || string(req.Parts[1].Bytes()) != "original-fixture-mp4" {
 					return ai.Result{}, fmt.Errorf("expected one original video")
 				}
-				if mode == "rejected" {
+				if req.MaxOutputTokens != 3072 {
+					t.Errorf("video output budget = %d, want 3072", req.MaxOutputTokens)
+				}
+				if tc.rejected {
 					return ai.Result{}, ai.NewError(ai.ErrorInvalidRequest, "fixture rejection", 400, nil)
 				}
 				return ai.Result{Text: response}, nil
@@ -204,17 +225,10 @@ func TestTranscribeCompleteSegmentWithDefaultImageCap(t *testing.T) {
 				{ID: "gemini", Provider: gemini, PrefersVideo: true}, {ID: "images", Provider: images},
 			}, 0)
 			observations, err := service.transcribe(context.Background(), chain, frames)
-			wantVideoCalls, wantImageCalls := 1, 0
-			if mode != "video" {
-				wantImageCalls = 1
+			if err != nil || reads != 1 || videoCalls != tc.wantVideo || !slices.Equal(imageRequests, tc.wantImages) {
+				t.Fatalf("reads=%d video=%d image requests=%v err=%v; want video=%d image requests=%v", reads, videoCalls, imageRequests, err, tc.wantVideo, tc.wantImages)
 			}
-			if mode == "unreadable" {
-				wantVideoCalls = 0
-			}
-			if err != nil || reads != 1 || videoCalls != wantVideoCalls || imageCalls != wantImageCalls || imageCount != wantImageCalls*15 {
-				t.Fatalf("reads=%d video=%d image requests=%d images=%d err=%v", reads, videoCalls, imageCalls, imageCount, err)
-			}
-			if len(observations) != max(wantImageCalls, 1) || !observations[0].Start.Equal(frames[0].CapturedAt) ||
+			if len(observations) != max(len(tc.wantImages), 1) || !observations[0].Start.Equal(frames[0].CapturedAt) ||
 				!observations[len(observations)-1].End.Equal(frames[len(frames)-1].CapturedAt) {
 				t.Fatalf("observations must cover first through last frame: %+v", observations)
 			}

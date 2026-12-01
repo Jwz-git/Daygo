@@ -354,7 +354,8 @@ Provider 超时单独归 `timeout`，`ai.ErrorUnavailable` 携带 HTTP 5xx 时�
   `internal/ai` 不读取分段路径。图片限 JPEG / PNG / WebP，默认每请求最多 15 张（`ai.MaxImages`）、
   单张 5 MiB、总量 20 MiB。**每供应商可配置单请求图片上限**（`providers.max_images`，0 = 默认）：
   分析分组取回退链上所有非零配置的最小值，确保每组遵守这条链的已配置上限；
-  网关限制更低（如 429/`terminal_error_too_many_images`）时按需调小。
+  网关限制更低（如 429/`terminal_error_too_many_images`）时按需调小。20 MiB 只计算原始图片，
+  Base64 编码后约占 26.7 MiB，请求还会携带提示词和 Schema。分析层为图片和视频转录传入 3072 的单次输出预算。
 - JSON Schema 同时发送到协议原生结构化输出字段，返回后仍执行本地提取 / 修复与 schema 验证；
   兼容端不支持时明确返回 `unsupported_feature`，不静默退化。
 - 默认提示词中的 `<previous_cards>` 是合法 JSON 数组，摘要使用 `detailed_summary`，

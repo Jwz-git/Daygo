@@ -899,10 +899,7 @@ func (s *Service) transcribeGroupWithVideo(ctx context.Context, chain *ai.Chain,
 		}
 		imageFrames = images[:len(parts)-1]
 		parts[0] = ai.TextPart(transcribePrompt(imageFrames, language))
-		// Preserve the output allowance of the former five-image requests when combined.
-		const imagesPerOutputBudget = 5
-		outputBudgets := (len(imageFrames) + imagesPerOutputBudget - 1) / imagesPerOutputBudget
-		return ai.Request{Purpose: ai.PurposeTranscribe, Parts: parts, Output: &transcribeOutput, MaxOutputTokens: outputBudgets * outputTokens}, nil
+		return ai.Request{Purpose: ai.PurposeTranscribe, Parts: parts, Output: &transcribeOutput, MaxOutputTokens: outputTokens}, nil
 	})
 	videoRequest := sync.OnceValue(func() *ai.Request {
 		data, err := s.cfg.SegmentVideo.ReadAnalysisSegment(ctx, video[0].SegmentPath, len(video), ai.MaxVideoBytes)

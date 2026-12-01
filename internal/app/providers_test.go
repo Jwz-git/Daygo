@@ -170,6 +170,28 @@ func TestProviderValidation(t *testing.T) {
 	}
 }
 
+func TestProviderImageLimitRoundTrip(t *testing.T) {
+	backend, _, _ := backendWithStoreAndSecrets(t)
+	input := validProviderInput()
+	input.MaxImages = 6
+	id, err := backend.AddProvider(input)
+	if err != nil {
+		t.Fatalf("AddProvider with 6 images: %v", err)
+	}
+	input.MaxImages = 15
+	if err := backend.UpdateProvider(id, input); err != nil {
+		t.Fatalf("UpdateProvider with 15 images: %v", err)
+	}
+	input.MaxImages = 16
+	_, err = backend.AddProvider(input)
+	assertAppCode(t, err, apperr.InvalidArgument)
+	assertAppCode(t, backend.UpdateProvider(id, input), apperr.InvalidArgument)
+	list, err := backend.ListProviders()
+	if err != nil || len(list) != 1 || list[0].ID != id || list[0].MaxImages != 15 {
+		t.Fatalf("ListProviders = %+v, %v; want the provider with a 15-image limit", list, err)
+	}
+}
+
 func TestProviderUserAgentRoundTrip(t *testing.T) {
 	backend, _, _ := backendWithStoreAndSecrets(t)
 
