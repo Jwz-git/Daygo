@@ -125,7 +125,7 @@ macOS 为主线开发平台，Windows 提供 x64 安装包；其他架构与 Lin
 - Node.js `20.19+`（20.x）或 `22.12+`（含 npm）
 - **macOS**：Xcode Command Line Tools
 - **Windows**：另需 MinGW-w64（含 binutils）、Visual Studio 2022 C++ 工具、Windows SDK 26100 及 WebView2 Runtime，详见 [Windows 构建依赖](scripts/README.md#windows-build-dependencies)
-- **Linux**：默认使用 GTK4 与 WebKitGTK 6.0 开发包（arm64 宿主构建已验证，截图与系统集成尚待实现）
+- **Linux**：默认使用 GTK4 与 WebKitGTK 6.0 开发包（arm64 宿主构建已验证，GNOME 46 截图扩展试点已接入，需显式安装启用；真实桌面与其它系统集成待验）
 
 ### 克隆、验证与运行
 
@@ -150,7 +150,7 @@ cd Daygo
 ## 后续计划
 
 - 插件功能开发
-- Linux 截图与系统集成
+- Linux GNOME 46 截图试点的真实桌面验收与其它系统集成
 
 ---
 

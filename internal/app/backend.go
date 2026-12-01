@@ -811,6 +811,11 @@ func (b *Backend) GetRecordingState() (RecordingStateDTO, error) {
 // is a legitimate answer here (state becomes unknown), not an error.
 func (b *Backend) recordingPermission() (string, error) {
 	if b.system == nil {
+		if reporter, ok := b.capture.(platform.CapturePermissionReporter); ok {
+			return b.permissionState("screen recording", reporter.ScreenRecordingPermission)
+		}
+	}
+	if b.system == nil {
 		// Windows desktop capture has no macOS-style TCC permission prompt.
 		// The System adapter (sleep, lock, app inspection, and notifications)
 		// is intentionally still unavailable; that must not prevent the
@@ -825,6 +830,15 @@ func (b *Backend) recordingPermission() (string, error) {
 
 // GetPermissionState returns the currently observed platform permissions.
 func (b *Backend) GetPermissionState() (PermissionDTO, error) {
+	if b.system == nil {
+		if reporter, ok := b.capture.(platform.CapturePermissionReporter); ok {
+			permission, err := b.permissionState("screen recording", reporter.ScreenRecordingPermission)
+			if err != nil {
+				return PermissionDTO{}, err
+			}
+			return PermissionDTO{ScreenRecording: permission, Notifications: string(platform.PermissionDenied), CanRequest: false}, nil
+		}
+	}
 	if b.system == nil {
 		return PermissionDTO{}, apperr.E(apperr.NativeUnavailable, "platform services are unavailable", nil)
 	}

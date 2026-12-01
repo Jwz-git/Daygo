@@ -27,6 +27,7 @@ export default {
     selecting: '正在選擇…',
     empty: '尚未封鎖任何應用程式。',
     loading: '正在讀取已封鎖的應用程式…',
+    linuxCapture: "Linux 錄製需要啟用 Daygo GNOME 46 擴充功能。目前不支援畫面層級的應用程式排除：封鎖清單非空時停止儲存截圖，前景命中時只儲存去識別佔位影像。",
     compatibility: {
       supported: '目前的 Windows 版本支援隱私保護',
       unsupported: '目前的 Windows 版本不支援隱私保護',

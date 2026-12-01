@@ -1,5 +1,45 @@
 # recording — 常驻录制
 
+## 2026-12-01 Linux GNOME 46 离散截图试点
+
+用户批准配套 GNOME 扩展路径；实现纯 Go D-Bus Capture、主屏离散截图、可选鼠标、
+按目标高度保持比例转 JPEG、0600 原子落盘和一文件一帧分段。Linux factory 已接入，
+无需 cgo；原始 PNG 仅经内存桥传递。扩展用运行目录内 0600 随机令牌验证调用，
+无任意路径写入、定时器、持续录屏会话或网络。缺扩展仍失败关闭。
+
+隐私边界：前台命中返回脱敏单帧；其它非空屏蔽名单返回 privacy_unsupported，
+不读取像素、不降级成只查前台。九语言设置页明确显示限制，Supported=false。
+锁屏 / 登录界面拒绝截图，会话和显示器变化丢弃在途帧；订阅 logind 睡眠信号，
+睡眠拒绝、唤醒等 5 秒、解锁等 0.5 秒。未实现完整 Linux System / 托盘 / 自启。
+独立 CapturePermissionReporter 允许已启用扩展报告截图权限，不伪造其它系统能力。
+
+验证使用本机 Linux amd64、Go 1.26.11（go.mod 的 1.26.10 未改）：
+- 匿名 Go 夹具覆盖合法 JPEG、尺寸上限、取消、不覆盖、令牌权限 / 符号链接、脱敏段，
+  以及真实 SQLite + recorder + Media 的三帧写入、暂停与停止闭环。
+- Node 夹具执行扩展实际请求流程，覆盖令牌错误、锁屏、前后台隐私、重叠请求、
+  在途锁屏 / 禁用 / 令牌更换、Ubuntu 派生会话、睡眠与恢复等待。
+- 独立 D-Bus / GNOME 46 无头 800×600 虚拟桌面实测：扩展 ACTIVE，
+  含 / 不含鼠标各生成 400×300 可解码非黑 JPEG；错误令牌与非空隐私名单拒绝。
+  真实 Shell → Capture → recorder → 隔离 SQLite 写入 4 个 JPEG 段，暂停 / 停止后
+  全部经 Media probe / decode 通过。未捕获日常用户桌面，截图和数据库不入库。
+  首轮因 Ubuntu 派生会话被误拒绝而失败，修正 parentMode 判断后复测通过。
+- `CGO_ENABLED=0 go test ./internal/...`、`go vet ./...` 与核心构建通过；
+  `go test -race ./internal/platform/linux -run 'TestCapture|TestSingle' -count=1` 通过。
+  前端单测 / typecheck / build 通过，74 篇文档检查与 `git diff --check` 通过。
+  `CGO_ENABLED=1 go build -tags daygo_desktop` 本机 GTK4 / WebKitGTK 6.0 桌面构建通过。
+  完整 `./scripts/gate.sh` 退出 0：Linux / Darwin / Windows 纯 Go 构建、前端 320 项、类型检查与打包、文档与入口检查通过；Windows 安装器 16 项中 12 项因平台条件跳过，不计为通过。手工确认 `gofmt -l .` 无输出。首次沙箱核心测试因 Unix socket 权限受限失败，
+  在允许本地 socket 的环境复测通过；测试夹具初版 Go 嵌入字段冲突已修正。
+
+已通过显式脚本安装扩展，当前用户 Shell 尚未发现它，需要注销登录后启用；
+未注销或重启用户桌面。用户真实主屏、多屏缩放 / 旋转、真实锁屏 / 休眠、
+Wails 关窗十分钟、G-host / G-native 与长期观察均未验收。
+回退：禁用 / 卸载该扩展，并撤销本次 Linux factory / 适配器 / 可选权限接入；
+既有设置和 JPEG 不删除，无 schema 迁移。决策与安装命令见
+[Linux 决策 §7](../decisions/recording-screen-capture-linux.md#7-2026-12-01-增量决策gnome-扩展离散截图试点)与
+[脚本说明](../../scripts/README.md#gnome-46-离散截图扩展实验)。
+
+
+
 2026-11-21 macOS 原生读取（基于 `356e31f` 的 `test` 工作树）：缓存锁只用于访问和发布轨道对象，文件加载在锁外；分段探针及应用检查使用局部自动释放池。`native/darwin/build.sh` 生成 arm64 / x86_64 通用静态库，`go test -a -count=1 ./internal/platform/darwin -run 'Test(Native1080pDecodeOwnershipAndConcurrentSegments|NativeSegmentAppendDecodeAndLegacyFallback|NativeSegmentRepeatedSingleFrameDecode|ApplicationInspectorUsesBundleIdentifierWithoutSignatureGate|ApplicationLookupReportsUnknownIdentifier)$'` 通过。使用匿名合成媒体与应用夹具，未测实际 WebView 或长时内存。回退为撤销提交并重建原生库。
 
 

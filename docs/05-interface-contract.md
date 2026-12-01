@@ -2044,3 +2044,13 @@ type ChatMessageDTO struct {
 | provider 路由 | **已定：会话级选择（必选）** | `chat_conversations.provider_id` 存用户显式选择；新会话默认路由链首位；不回退到链 |
 | 消息留存 | 无限期 vs 按天数 / 条数上限（仍待定） | 上限策略与 [07 §7.6](07-privacy-security.md#76-数据留存与删除) 的留存原则一并定 |
 | 审计来源标记 | `agent-writes.log` 中区分 UI / agent.sock / MCP / chat 来源（仍待定） | 与 §5.9.3 的候选共通，一并定 |
+
+### Linux GNOME 捕获试点（2026-12-01）
+
+`CapturePermissionReporter` 为可选能力：独立截图桥可在缺少 `System` 时报告是否启用。
+`GetPermissionState` 只在查询成功时返回截图权限，通知权限为 denied，CanRequest 为 false；
+缺扩展仍报告能力不可用，不伪造完整 System。Linux JPEG 每文件一帧，仍使用既有
+`CaptureResult` 的相对路径、frameIndex=0 与真实尺寸，无新绑定 DTO。
+GNOME 内部 D-Bus 返回状态与有界 PNG，不接收输出路径；Go 负责 JPEG 和原子落盘。
+隐私兼容性 Supported=false：非空名单无法排除画面时返回 privacy_unsupported，
+前台命中返回 blocked 并生成脱敏单帧段。详见[Linux 决策](decisions/recording-screen-capture-linux.md#7-2026-12-01-增量决策gnome-扩展离散截图试点)。

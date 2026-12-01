@@ -27,6 +27,7 @@ export default {
     selecting: 'Auswahl läuft…',
     empty: 'Noch keine Programme blockiert.',
     loading: 'Blockierte Programme werden gelesen…',
+    linuxCapture: "Für die Aufnahme unter Linux ist die Daygo-Erweiterung für GNOME 46 erforderlich. Apps können nicht aus dem Bild ausgeschlossen werden: Bei einer nicht leeren Sperrliste werden keine Screenshots gespeichert; für eine gesperrte App im Vordergrund wird nur ein anonymisierter Platzhalter gespeichert.",
     compatibility: {
       supported: 'Diese Windows-Version unterstützt den Privatsphärenschutz',
       unsupported: 'Diese Windows-Version unterstützt den Privatsphärenschutz nicht',

@@ -175,3 +175,9 @@ type UpdateCopySink interface {
 	// copy rather than blanking the dialog.
 	SetInstallRefusedMessage(message string)
 }
+
+// CapturePermissionReporter lets a separately enabled capture bridge report
+// availability without pretending that unrelated System capabilities exist.
+type CapturePermissionReporter interface {
+	ScreenRecordingPermission(context.Context) (PermissionState, error)
+}

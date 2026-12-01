@@ -46,6 +46,7 @@ for goos in linux darwin windows; do
 done
 
 printf '\n== frontend ==\n'
+node --test tests/linux/*.test.mjs
 npm --prefix frontend run test:unit
 npm --prefix frontend run typecheck
 npm --prefix frontend run build

@@ -139,3 +139,29 @@ python3 scripts/windows-installer/test_installer.py   # use `python` on Windows
 
 - **2026-10-07**: Removed legacy `probe/analysis.go` and `internal/analysis/probe.go` (read deprecated staging files directly, rejected nonzero frame indices, and opened the DB read-write via `storage.Open`). Also removed machine-specific `internal/analysis/local_probe_test.go` (hardcoded Windows `APPDATA` path and local endpoint; historical observations remain in [providers verification records](../docs/modules/providers.md#验证记录)).
 - **2026-10-13**: Audited all tracked scripts against CI, Wails hooks, npm scripts, and documented manual checks. Removed untracked/ignored local snippets (`build/diagnostics/readme-locales/render.py` and `/tmp/daygo-*` probes); no tracked entry point was removed.
+
+### GNOME 46 离散截图扩展（实验）
+
+`./scripts/install-gnome-capture.sh` 显式安装本仓库扩展；构建脚本不会自动安装。
+首次安装后 GNOME Wayland 通常需要注销再登录，然后执行：
+
+```bash
+gnome-extensions enable daygo-capture@io.github.jwz-git.Daygo
+gnome-extensions info daygo-capture@io.github.jwz-git.Daygo
+```
+
+再运行包含 Linux Capture 适配器的新 Daygo 构建。扩展不启用时录制返回 unsupported，
+不回退持续流。只支持 GNOME 46；配置了非空隐私名单时失败关闭，前台命中仅写脱敏占位，
+其它情况不保存像素。尚未实现选择性排除窗口，不要为通过测试而删除真实隐私名单。
+`node --test tests/linux/*.test.mjs` 验证匿名策略和在途状态变化；Go 夹具见
+`internal/platform/linux/capture_linux_test.go`。真实 Shell smoke 显式设置
+`DAYGO_GNOME_CAPTURE_SMOKE=1`，只能在匿名隔离桌面运行，不应在日常桌面运行此测试。
+
+禁用与卸载：
+
+```bash
+gnome-extensions disable daygo-capture@io.github.jwz-git.Daygo
+gnome-extensions uninstall daygo-capture@io.github.jwz-git.Daygo
+```
+
+不变更现有截图、数据库或隐私设置。完整门禁见[Linux 捕获决策](../docs/decisions/recording-screen-capture-linux.md#7-2026-12-01-增量决策gnome-扩展离散截图试点)。
