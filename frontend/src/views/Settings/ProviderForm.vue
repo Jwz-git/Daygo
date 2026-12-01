@@ -415,7 +415,7 @@ function applyUserAgentPreset(key: string): void {
           :aria-invalid="errors.maxImages ? 'true' : undefined"
         />
         <p v-if="errors.maxImages" class="form__error">{{ errorText('maxImages') }}</p>
-        <p v-else class="form__hint">{{ t('settings.providers.form.maxImagesHint') }}</p>
+        <p v-else class="form__hint">{{ t('settings.providers.form.maxImagesHint', { max: MAX_PROVIDER_IMAGES }) }}</p>
       </label>
 
       <div class="form__cell form__cell--wide">

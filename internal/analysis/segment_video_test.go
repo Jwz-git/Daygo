@@ -3,6 +3,7 @@ package analysis
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 
 type segmentReaderFixture struct {
 	read func(string, int) ([]byte, error)
+	jpeg []byte
 }
 
 func (f segmentReaderFixture) ReadAnalysisSegment(_ context.Context, path string, count, _ int) ([]byte, error) {
@@ -20,6 +22,9 @@ func (f segmentReaderFixture) ReadAnalysisSegment(_ context.Context, path string
 }
 
 func (f segmentReaderFixture) FrameBytes(context.Context, string, int) ([]byte, error) {
+	if f.jpeg != nil {
+		return f.jpeg, nil
+	}
 	return []byte("fixture-jpeg"), nil
 }
 
@@ -27,6 +32,53 @@ type segmentProviderFixture func(ai.Request) (ai.Result, error)
 
 func (f segmentProviderFixture) Generate(_ context.Context, req ai.Request) (ai.Result, error) {
 	return f(req)
+}
+
+type imageCappedChainSource struct {
+	fakeChainSource
+	cap int
+}
+
+func (s imageCappedChainSource) ImageCap(context.Context) int { return s.cap }
+
+func TestImageTranscriptionPreservesSamplesWhenSplittingRequests(t *testing.T) {
+	frames := framesAt(base, 91, 10*time.Second, nil)
+	for _, tc := range []struct {
+		name         string
+		cap          int
+		jpeg         []byte
+		wantRequests []int
+	}{
+		{name: "default", wantRequests: []int{15}},
+		{name: "five per request", cap: 5, wantRequests: []int{5, 5, 5}},
+		{name: "one per request", cap: 1, wantRequests: []int{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}},
+		{name: "decoded data exceeds byte budget", jpeg: make([]byte, 2<<20), wantRequests: []int{10, 5}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var requests []int
+			fixture := segmentProviderFixture(func(req ai.Request) (ai.Result, error) {
+				if err := req.Validate(); err != nil {
+					return ai.Result{}, err
+				}
+				requests = append(requests, len(req.Parts)-1)
+				return ai.Result{Text: `{"observations":[{"from_frame":0,"to_frame":14,"observation":"fixture","apps":[]}]}`}, nil
+			})
+			chain := ai.NewChain([]ai.ChainEntry{{ID: "images", Provider: fixture}}, 0)
+			service := &Service{cfg: Config{
+				Media: segmentReaderFixture{jpeg: tc.jpeg}, Workers: 1,
+				Providers: imageCappedChainSource{cap: tc.cap},
+				Language:  func(context.Context) string { return "en" },
+			}}
+			observations, err := service.transcribe(t.Context(), chain, frames)
+			if err != nil || !slices.Equal(requests, tc.wantRequests) {
+				t.Fatalf("image requests = %v, err = %v; want %v", requests, err, tc.wantRequests)
+			}
+			if len(observations) != len(requests) || observations[0].Start != frames[0].CapturedAt ||
+				observations[len(observations)-1].End != frames[len(frames)-1].CapturedAt {
+				t.Fatalf("observations do not cover the first and last frames: %+v", observations)
+			}
+		})
+	}
 }
 
 func TestTranscribeOriginalVideoAndImageFallback(t *testing.T) {
@@ -80,17 +132,19 @@ func TestTranscribeOriginalVideoAndImageFallback(t *testing.T) {
 			chain := ai.NewChain([]ai.ChainEntry{
 				{ID: "gemini", Provider: gemini, PrefersVideo: true}, {ID: "images", Provider: images},
 			}, 0)
-			obs, usedVideo, err := s.transcribeGroupWithVideo(context.Background(), chain, []storage.AnalysisFrame{frames[0], frames[2]}, frames)
+			obs, imagesUsed, err := s.transcribeGroupWithVideo(context.Background(), chain, []storage.AnalysisFrame{frames[0], frames[2]}, frames)
 			wantEnd := frames[1].CapturedAt
 			wantCalls := 1
+			wantImagesUsed := 0
 			if mode != "video" {
 				wantEnd = frames[2].CapturedAt
+				wantImagesUsed = 2
 			}
 			if mode == "fallback" {
 				wantCalls = 2
 			}
-			if err != nil || len(obs) != 1 || obs[0].End != wantEnd || calls != wantCalls || usedVideo != (mode == "video") {
-				t.Fatalf("unexpected observations or routing: %+v, %v, calls=%d", obs, err, calls)
+			if err != nil || len(obs) != 1 || obs[0].End != wantEnd || calls != wantCalls || imagesUsed != wantImagesUsed {
+				t.Fatalf("unexpected observations or routing: %+v, %v, calls=%d, images used=%d", obs, err, calls, imagesUsed)
 			}
 		})
 	}
@@ -122,8 +176,8 @@ func TestTranscribeCompleteSegmentWithDefaultImageCap(t *testing.T) {
 			}}
 			images := segmentProviderFixture(func(req ai.Request) (ai.Result, error) {
 				imageCalls++
-				if len(req.Parts) != ai.MaxImages+1 {
-					return ai.Result{}, fmt.Errorf("expected 5 images, got %d", len(req.Parts)-1)
+				if len(req.Parts) != 16 {
+					return ai.Result{}, fmt.Errorf("expected 15 images, got %d", len(req.Parts)-1)
 				}
 				for _, part := range req.Parts[1:] {
 					if part.Kind() != ai.PartImage {
@@ -152,12 +206,12 @@ func TestTranscribeCompleteSegmentWithDefaultImageCap(t *testing.T) {
 			observations, err := service.transcribe(context.Background(), chain, frames)
 			wantVideoCalls, wantImageCalls := 1, 0
 			if mode != "video" {
-				wantImageCalls = 3
+				wantImageCalls = 1
 			}
 			if mode == "unreadable" {
 				wantVideoCalls = 0
 			}
-			if err != nil || reads != 1 || videoCalls != wantVideoCalls || imageCalls != wantImageCalls || imageCount != wantImageCalls*5 {
+			if err != nil || reads != 1 || videoCalls != wantVideoCalls || imageCalls != wantImageCalls || imageCount != wantImageCalls*15 {
 				t.Fatalf("reads=%d video=%d image requests=%d images=%d err=%v", reads, videoCalls, imageCalls, imageCount, err)
 			}
 			if len(observations) != max(wantImageCalls, 1) || !observations[0].Start.Equal(frames[0].CapturedAt) ||

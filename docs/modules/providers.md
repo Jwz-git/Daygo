@@ -224,7 +224,7 @@ User-Agent 覆盖已落地（v21 `providers.user_agent`，空串 = Go/SDK 默认
 输出 provider-client，包含文本 / 内存图片输入、JSON Schema 结构化输出、三种原生协议适配
 （openai / openai_responses / anthropic，经 `internal/ai` factory 统一构造）、路由、取消、
 重试与回退装饰器。图片仅接受
-JPEG / PNG / WebP，最多 5 张、单张 5 MiB、原始总量 20 MiB；调用记录只存 attempt 元数据，
+JPEG / PNG / WebP，最多 15 张、单张 5 MiB、原始总量 20 MiB；调用记录只存 attempt 元数据，
 不存 endpoint、正文、图片、密钥或费用。
 协议客户端归 internal/ai；上层任务通过消费者接口调用，不导入另一服务的内部实现。
 providers repository 在 internal/storage；Secrets.Get 只供 Go 客户端取密钥，
@@ -233,7 +233,9 @@ providers repository 在 internal/storage；Secrets.Get 只供 Go 客户端取�
 行为由消费方（chat / 分析流水线）集成验证。模型输出语言已无独立设置：卡片 / 摘要与
 chat 回复跟随 `appearance.language`（`llm.outputLanguage` 于 2026-10-03 移除）。
 
-分析分组按回退链中最小图片上限限制请求规模。识别增强（`ai.GenerateRecognition` 与
+分析分组按回退链中最小的非零图片上限限制请求规模，允许 `0–15`，`0` 使用默认 15 张。
+调低上限会把已采样截图分到更多请求。设置提示与输入范围共用前端常量，Go 按同一范围验证。
+识别增强（`ai.GenerateRecognition` 与
 `llm.recognitionEnhancementEnabled`）于 2026-10-02 移除：设置页开关可保存，但转录阶段从未调用
 该函数，开关无实际效果（此前本节「已接入」的描述与代码不符）。
 

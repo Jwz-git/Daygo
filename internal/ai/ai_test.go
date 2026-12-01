@@ -283,7 +283,9 @@ func TestClampMaxImages(t *testing.T) {
 		{-3, MaxImages},
 		{1, 1},
 		{5, 5},
-		{6, MaxImages},
+		{6, 6},
+		{15, 15},
+		{16, MaxImages},
 		{21, MaxImages},
 	}
 	for _, c := range cases {
@@ -310,8 +312,8 @@ func TestValidateEnforcesRequestImageCap(t *testing.T) {
 		return Request{Parts: parts}
 	}
 
-	if err := mk(5).Validate(); err != nil {
-		t.Fatalf("default cap rejects 5 images: %v", err)
+	if err := mk(15).Validate(); err != nil {
+		t.Fatalf("default cap rejects 15 images: %v", err)
 	}
 	five := mk(5)
 	five.MaxImages = 4

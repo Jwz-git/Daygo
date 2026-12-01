@@ -25,8 +25,7 @@ const (
 	// DefaultSampledFrames is the target maximum number of frames sampled
 	// per batch for transcription, matching Dayflow's reference implementation
 	// (ClaudeTranscriptionInputBuilder.maximumFrameCount = 15). Evenly sampling
-	// across the batch bounds token consumption and API calls to one prompt per
-	// batch while maintaining full temporal coverage.
+	// across the batch bounds input volume while preserving the endpoints.
 	DefaultSampledFrames = 15
 	// DefaultBatchPacing is the default pause between processing consecutive
 	// analysis batches in the queue, preventing multi-batch bursts from

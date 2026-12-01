@@ -214,7 +214,7 @@ export default {
       removeModel: '移除這個模型',
       geminiVideoHint: '時間軸分析優先傳送完整的原始影片分段，分段不符合傳送條件時使用截圖。',
       maxImages: '單次最多圖片數',
-      maxImagesHint: '0 表示使用預設值（5 張）。如果服務限制更嚴格請調小。',
+      maxImagesHint: '0 表示預設每次最多 {max} 張。調小會將取樣截圖分成多次請求。',
       maxImagesValue: '{count} 張',
       modelPlaceholder: {
         openai: '例如：gpt-4o-mini',

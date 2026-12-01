@@ -262,4 +262,4 @@ func (s schedulerChainSource) AnalysisChain(context.Context) (*ai.Chain, error) 
 	return ai.NewChain([]ai.ChainEntry{{ID: "scheduler-fixture", Provider: s.provider}}, 0), nil
 }
 
-func (schedulerChainSource) ImageCap(context.Context) int { return 5 }
+func (schedulerChainSource) ImageCap(context.Context) int { return 0 }

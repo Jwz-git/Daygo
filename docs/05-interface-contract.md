@@ -981,7 +981,7 @@ type ProviderDTO struct {
     Protocol    string   `json:"protocol"` // openai / openai_responses / anthropic / gemini / chatgpt
     Endpoint    string   `json:"endpoint"` // 绝对 http(s) 基地址，不含凭据
     Models      []string `json:"models"`   // → providers.models：有序模型列表，至少 1 个
-    MaxImages   int      `json:"maxImages"` // → providers.max_images：单请求图片上限，0 = 默认
+    MaxImages   int      `json:"maxImages"` // → providers.max_images：单请求图片上限，0 = 默认 15
     UserAgent   string   `json:"userAgent"` // → providers.user_agent：请求携带的 User-Agent 覆盖，空串 = Go/SDK 默认
     HasSecret   bool     `json:"hasSecret"` // 只暴露"是否已配置"，永不返回密钥内容
 }
@@ -1426,7 +1426,7 @@ type ReplaceResult struct {
 
 1. `internal/ai` 暴露统一 `Generate(ctx, Request)`：`Request.Parts` 是有序文本 / 内存图片，
    可附带 JSON Schema；媒体由流水线经 `platform.Media` 准备，provider 不读路径或自行解码。
-   目前图片仅接受 JPEG / PNG / WebP，最多 5 张、单张 5 MiB、原始总量 20 MiB。
+   目前图片仅接受 JPEG / PNG / WebP，最多 15 张、单张 5 MiB、原始总量 20 MiB。
    Chat Completions 的正数 `MaxOutputTokens` 映射到 `max_completion_tokens`（包含推理
    tokens），0 时不发送该字段；不发送已弃用且不兼容 o 系列的 `max_tokens`。
    兼容端若拒绝该参数，按 `invalid_request` 返回；不猜模型别名、不额外重发或移除输出上限。

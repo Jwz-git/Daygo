@@ -43,7 +43,7 @@ export const MAX_PROVIDER_MODELS = 20
  * Per-request image cap a provider may set; mirrors Go's ai.MaxImages, which
  * the backend enforces. 0 means that default, so a value only ever lowers it.
  */
-export const MAX_PROVIDER_IMAGES = 5
+export const MAX_PROVIDER_IMAGES = 15
 
 export function maxImagesError(value: number): ProviderFieldError | null {
   return Number.isInteger(value) && value >= 0 && value <= MAX_PROVIDER_IMAGES ? null : 'range'

@@ -214,7 +214,7 @@ export default {
       removeModel: 'Remove this model',
       geminiVideoHint: 'Timeline analysis sends eligible original video segments and uses screenshots for other segments.',
       maxImages: 'Max images per request',
-      maxImagesHint: '0 uses the default (5). Lower it if your service is stricter.',
+      maxImagesHint: '0 uses the default of {max} images per request. A lower value splits the sampled screenshots across requests.',
       maxImagesValue: '{count} images',
       modelPlaceholder: {
         openai: 'e.g. gpt-4o-mini',

@@ -214,7 +214,7 @@ export default {
       removeModel: 'Quitar este modelo',
       geminiVideoHint: 'El análisis de la cronología envía los segmentos de vídeo originales aptos y usa capturas para los demás.',
       maxImages: 'Máximo de imágenes por solicitud',
-      maxImagesHint: '0 usa el valor predeterminado (5). Bájalo si tu servicio es más estricto.',
+      maxImagesHint: '0 usa el límite predeterminado de {max} imágenes por solicitud. Un valor menor reparte las capturas seleccionadas entre varias solicitudes.',
       maxImagesValue: '{count} imágenes',
       modelPlaceholder: {
         openai: 'p. ej., gpt-4o-mini',

@@ -18,7 +18,7 @@ type transcriptionGroup struct {
 func planTranscriptionGroups(frames []storage.AnalysisFrame, imageCap int, useVideo bool) []transcriptionGroup {
 	var plans []transcriptionGroup
 	addImages := func(group []storage.AnalysisFrame) {
-		for _, images := range groupFrames(sampleFrames(group, imageCap), imageCap) {
+		for _, images := range groupFrames(sampleFrames(group, DefaultSampledFrames), imageCap) {
 			plans = append(plans, transcriptionGroup{imageGroups: [][]storage.AnalysisFrame{images}})
 		}
 	}
@@ -37,7 +37,7 @@ func planTranscriptionGroups(frames []storage.AnalysisFrame, imageCap int, useVi
 			group := frames[start:end]
 			addImages(frames[nextImages:start])
 			plans = append(plans, transcriptionGroup{
-				imageGroups: groupFrames(sampleFrames(group, imageCap), imageCap),
+				imageGroups: groupFrames(sampleFrames(group, DefaultSampledFrames), imageCap),
 				video:       group,
 			})
 			nextImages = end
@@ -52,17 +52,19 @@ func (s *Service) transcribePlannedGroup(ctx context.Context, chain *ai.Chain, g
 	video := group.video
 	var observations []storage.Observation
 	for _, images := range group.imageGroups {
-		next, usedVideo, err := s.transcribeGroupWithVideo(ctx, chain, images, video)
-		if err != nil {
-			return nil, err
+		for len(images) > 0 {
+			next, imagesUsed, err := s.transcribeGroupWithVideo(ctx, chain, images, video)
+			if err != nil {
+				return nil, err
+			}
+			if imagesUsed == 0 {
+				// The video covered the whole segment.
+				return next, nil
+			}
+			observations = append(observations, next...)
+			images = images[imagesUsed:]
+			video = nil
 		}
-		if usedVideo {
-			// The first request covered the whole segment. The remaining
-			// image groups are only needed on the screenshot path.
-			return next, nil
-		}
-		observations = append(observations, next...)
-		video = nil
 	}
 	return observations, nil
 }

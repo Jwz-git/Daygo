@@ -16,8 +16,8 @@ type ProviderDTO struct {
 	// default a routing entry with an empty model resolves to.
 	Models []string `json:"models"`
 	// MaxImages caps the image parts of one request to this provider; 0 means
-	// the built-in default. Low-limit gateways need it lowered, and the
-	// recognition enhancement (one frame → five images) may need it raised.
+	// the built-in default. Lower values split the analysis samples into
+	// more requests for gateways with stricter limits.
 	MaxImages int `json:"maxImages"`
 	// UserAgent overrides the User-Agent header on requests to this provider;
 	// "" keeps the Go/SDK default (docs/05 §5.5.2).

@@ -838,13 +838,8 @@ func (s *Service) commitIdleCard(ctx context.Context, batch storage.Batch) error
 func (s *Service) transcribe(ctx context.Context, chain *ai.Chain,
 	frames []storage.AnalysisFrame) ([]storage.Observation, error) {
 
-	// Sample at most DefaultSampledFrames per image-only run or video fallback.
-	// A lower configured image cap also lowers that sampling target.
-	targetSamples := DefaultSampledFrames
-	if cap := s.cfg.Providers.ImageCap(ctx); cap > 0 && cap < targetSamples {
-		targetSamples = cap
-	}
-	groups := planTranscriptionGroups(frames, targetSamples, s.cfg.SegmentVideo != nil && chain.PrefersVideo())
+	imageCap := s.cfg.Providers.ImageCap(ctx)
+	groups := planTranscriptionGroups(frames, imageCap, s.cfg.SegmentVideo != nil && chain.PrefersVideo())
 	type outcome struct {
 		obs []storage.Observation
 		err error
@@ -875,24 +870,39 @@ func (s *Service) transcribe(ctx context.Context, chain *ai.Chain,
 	return all, nil
 }
 
+// transcribeGroupWithVideo reports how many screenshot frames it consumed.
+// Zero on success means the video covered the full segment.
 func (s *Service) transcribeGroupWithVideo(ctx context.Context, chain *ai.Chain,
-	images, video []storage.AnalysisFrame) ([]storage.Observation, bool, error) {
+	images, video []storage.AnalysisFrame) ([]storage.Observation, int, error) {
 
+	const outputTokens = 3072
 	language := s.cfg.Language(ctx)
+	var imageFrames []storage.AnalysisFrame
 	imageRequest := sync.OnceValues(func() (ai.Request, error) {
-		parts := []ai.Part{ai.TextPart(transcribePrompt(images, language))}
+		parts := make([]ai.Part, 1, len(images)+1)
+		imageBytes := 0
 		for _, frame := range images {
 			data, err := s.cfg.Media.FrameBytes(ctx, frame.SegmentPath, frame.FrameIndex)
 			if err != nil {
 				return ai.Request{}, fmt.Errorf("read frame %d of batch: %w", frame.FrameIndex, err)
+			}
+			// A stored frame's share of a compressed segment can underestimate its JPEG size.
+			if imageBytes > 0 && imageBytes+len(data) > ai.MaxTotalBytes {
+				break
 			}
 			part, err := ai.ImagePart(ai.MediaJPEG, data)
 			if err != nil {
 				return ai.Request{}, fmt.Errorf("prepare frame %d for transcription: %w", frame.FrameIndex, err)
 			}
 			parts = append(parts, part)
+			imageBytes += len(data)
 		}
-		return ai.Request{Purpose: ai.PurposeTranscribe, Parts: parts, Output: &transcribeOutput, MaxOutputTokens: 3072}, nil
+		imageFrames = images[:len(parts)-1]
+		parts[0] = ai.TextPart(transcribePrompt(imageFrames, language))
+		// Preserve the output allowance of the former five-image requests when combined.
+		const imagesPerOutputBudget = 5
+		outputBudgets := (len(imageFrames) + imagesPerOutputBudget - 1) / imagesPerOutputBudget
+		return ai.Request{Purpose: ai.PurposeTranscribe, Parts: parts, Output: &transcribeOutput, MaxOutputTokens: outputBudgets * outputTokens}, nil
 	})
 	videoRequest := sync.OnceValue(func() *ai.Request {
 		data, err := s.cfg.SegmentVideo.ReadAnalysisSegment(ctx, video[0].SegmentPath, len(video), ai.MaxVideoBytes)
@@ -904,32 +914,33 @@ func (s *Service) transcribeGroupWithVideo(ctx context.Context, chain *ai.Chain,
 			return nil
 		}
 		parts := []ai.Part{ai.TextPart(transcribeVideoPrompt(video, language)), part}
-		return &ai.Request{Purpose: ai.PurposeTranscribe, Parts: parts, Output: &transcribeOutput, MaxOutputTokens: 3072}
+		return &ai.Request{Purpose: ai.PurposeTranscribe, Parts: parts, Output: &transcribeOutput, MaxOutputTokens: outputTokens}
 	})
-	group := images
-	usedVideo := false
+	var group []storage.AnalysisFrame
+	imagesUsed := 0
 	result, err := chain.GeneratePrepared(ctx, func(prefersVideo bool) (ai.Request, error) {
 		if prefersVideo && len(video) != 0 {
 			if request := videoRequest(); request != nil {
 				group = video
-				usedVideo = true
+				imagesUsed = 0
 				return *request, nil
 			}
 		}
-		group = images
-		usedVideo = false
-		return imageRequest()
+		request, err := imageRequest()
+		group = imageFrames
+		imagesUsed = len(group)
+		return request, err
 	})
 	if err != nil {
-		return nil, false, err
+		return nil, 0, err
 	}
 	raw, err := result.StructuredJSON(transcribeOutput)
 	if err != nil {
-		return nil, false, err
+		return nil, 0, err
 	}
 	var envelope transcribeEnvelope
 	if err := json.Unmarshal(raw, &envelope); err != nil {
-		return nil, false, fmt.Errorf("decode transcriptions: %w", err)
+		return nil, 0, fmt.Errorf("decode transcriptions: %w", err)
 	}
 
 	var out []storage.Observation
@@ -949,7 +960,7 @@ func (s *Service) transcribeGroupWithVideo(ctx context.Context, chain *ai.Chain,
 			Metadata:    string(metadata),
 		})
 	}
-	return out, usedVideo, nil
+	return out, imagesUsed, nil
 }
 
 // appSitesMetadata is the appSites wire shape the binding layer reads out of

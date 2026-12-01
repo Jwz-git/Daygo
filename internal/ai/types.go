@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	MaxImages     = 5
+	MaxImages     = 15
 	MaxVideoBytes = 8 << 20
 	MaxImageBytes = 5 << 20
 	MaxTotalBytes = 20 << 20
