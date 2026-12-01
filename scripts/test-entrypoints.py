@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ShellEntrypoints(unittest.TestCase):
-    def check_entrypoint(self, name):
+    def check_entrypoint(self, name, gtk3=False, explicit=False):
         with tempfile.TemporaryDirectory(prefix="daygo-entrypoint-") as directory:
             root = Path(directory) / "anonymous checkout"
             scripts = root / "scripts"
@@ -32,6 +32,9 @@ class ShellEntrypoints(unittest.TestCase):
             for tool in ("go", "npm", "pkill", "lsof", "sleep", "clang", "pkg-config"):
                 stub = tools / tool
                 stub.write_text('#!/bin/sh\nprintf "%s\\n" "' + tool + ' $*" >> "$DAYGO_ENTRY_LOG"\n')
+                if tool == "pkg-config" and gtk3:
+                    with stub.open("a") as stream:
+                        stream.write('case "$*" in *gtk4*) exit 1 ;; esac\n')
                 if tool == "go":
                     with stub.open("a") as stream:
                         stream.write('printf "%s\\n" "CGO=${CGO_ENABLED:-unset} $*" >> "$DAYGO_ENV_LOG"\n')
@@ -55,6 +58,9 @@ class ShellEntrypoints(unittest.TestCase):
             if name == "dev.sh":
                 env.update(BASH_ENV=str(bash_env), DAYGO_FIXTURE_EXECUTABLE=str(executable))
             env.pop("DAYGO_LINUX_WEBKIT_TAG", None)
+            env.pop("DAYGO_WAILS_TAG", None)
+            if explicit:
+                env["DAYGO_LINUX_WEBKIT_TAG"] = "gtk3"
             result = subprocess.run(["bash", str(scripts / name), "-help"], cwd=root,
                                     env=env, text=True, capture_output=True, timeout=15)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -65,7 +71,7 @@ class ShellEntrypoints(unittest.TestCase):
                 self.assertIn(" -d txt ", lsof)
                 self.assertIn(" -c /^Daygo$/ ", lsof)
                 self.assertEqual([line for line in calls if line.startswith("kill ")], ["kill -TERM 12345"])
-            cli = "go run github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0"
+            cli = "go run " + ("-tags=gtk3 " if gtk3 or explicit else "") + "github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0"
             self.assertTrue(any(line.startswith(cli + " generate bindings ") for line in calls), calls)
             command = "build" if name == "build-linux.sh" else "dev"
             self.assertEqual(calls[-1], cli + " " + command + " -help")
@@ -79,6 +85,12 @@ class ShellEntrypoints(unittest.TestCase):
 
     def test_linux_dev(self):
         self.check_entrypoint("dev-linux.sh")
+
+    def test_linux_gtk3(self):
+        for name in ("dev-linux.sh", "build-linux.sh"):
+            for explicit in (False, True):
+                with self.subTest(name=name, explicit=explicit):
+                    self.check_entrypoint(name, gtk3=not explicit, explicit=explicit)
 
     def test_linux_build(self):
         self.check_entrypoint("build-linux.sh")

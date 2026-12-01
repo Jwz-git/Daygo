@@ -22,7 +22,11 @@ webkit_tag() {
   return 1
 }
 run_wails() {
-  (cd "$ROOT_DIR" && go run "github.com/wailsapp/wails/v3/cmd/wails3@$WAILS_VERSION" "$@")
+  # The CLI itself imports a cgo WebKit probe. Apply the selected tag to
+  # go run, before the package name, not as a Wails command argument.
+  local cli_flags=()
+  if [[ -n "${DAYGO_WAILS_TAG:-}" ]]; then cli_flags+=("-tags=$DAYGO_WAILS_TAG"); fi
+  (cd "$ROOT_DIR" && go run ${cli_flags[@]+"${cli_flags[@]}"} "github.com/wailsapp/wails/v3/cmd/wails3@$WAILS_VERSION" "$@")
 }
 daygo_bootstrap() {
   mkdir -p "$ROOT_DIR/frontend/dist"
