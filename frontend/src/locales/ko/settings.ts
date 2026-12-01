@@ -214,7 +214,7 @@ export default {
       removeModel: '이 모델 삭제',
       geminiVideoHint: '타임라인 분석은 전송 조건에 맞는 원본 동영상 구간을 보내고, 나머지는 스크린샷을 사용합니다.',
       maxImages: '요청당 최대 이미지 수',
-      maxImagesHint: '0이면 요청당 기본 최대치인 {max}장을 사용합니다. 값을 낮추면 추출한 스크린샷을 여러 요청으로 나누어 보냅니다.',
+      maxImagesHint: '0이면 기본값({max}장)을 사용합니다. 서비스의 요청당 제한이 더 적다면 지원하는 최대치를 입력하세요. 스크린샷은 여러 요청으로 나누어 전송됩니다.',
       maxImagesValue: '{count}장',
       modelPlaceholder: {
         openai: '예: gpt-4o-mini',

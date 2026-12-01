@@ -214,7 +214,7 @@ export default {
       removeModel: 'Remover este modelo',
       geminiVideoHint: 'A análise da linha do tempo envia os segmentos de vídeo originais elegíveis e usa capturas para os demais.',
       maxImages: 'Máximo de imagens por requisição',
-      maxImagesHint: '0 usa o limite padrão de {max} imagens por solicitação. Um valor menor divide as capturas selecionadas em várias solicitações.',
+      maxImagesHint: '0 usa o padrão ({max}). Se o seu serviço aceitar menos imagens por requisição, informe o limite; as capturas serão enviadas em várias requisições.',
       maxImagesValue: '{count} imagens',
       modelPlaceholder: {
         openai: 'por exemplo: gpt-4o-mini',

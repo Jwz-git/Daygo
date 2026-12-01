@@ -214,7 +214,7 @@ export default {
       removeModel: 'このモデルを削除',
       geminiVideoHint: 'タイムライン分析では条件を満たす元の動画セグメントを送信し、それ以外はスクリーンショットを使用します。',
       maxImages: '1 リクエストあたりの最大画像数',
-      maxImagesHint: '0 の場合、1 回のリクエストあたり既定の最大 {max} 枚になります。値を小さくすると、抽出したスクリーンショットを複数のリクエストに分けて送信します。',
+      maxImagesHint: '0 は既定値（{max} 枚）を使います。サービス側の上限がこれより少ない場合はその枚数を入力してください。スクリーンショットは複数回に分けて送信されます。',
       maxImagesValue: '{count} 枚',
       modelPlaceholder: {
         openai: '例：gpt-4o-mini',

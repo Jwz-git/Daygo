@@ -214,7 +214,7 @@ export default {
       removeModel: 'Dieses Modell entfernen',
       geminiVideoHint: 'Die Zeitleistenanalyse sendet geeignete Original-Videosegmente und verwendet für andere Segmente Bildschirmfotos.',
       maxImages: 'Max. Bilder pro Anfrage',
-      maxImagesHint: '0 verwendet den Standardwert von {max} Bildern pro Anfrage. Ein niedrigerer Wert verteilt die ausgewählten Screenshots auf mehrere Anfragen.',
+      maxImagesHint: '0 verwendet den Standardwert ({max}). Wenn dein Dienst weniger Bilder pro Anfrage erlaubt, gib sein Limit an; Screenshots werden auf mehrere Anfragen aufgeteilt.',
       maxImagesValue: '{count} Bilder',
       modelPlaceholder: {
         openai: 'z. B. gpt-4o-mini',
