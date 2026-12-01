@@ -231,10 +231,19 @@ func statusError(status int, retryDelay time.Duration, body []byte, structuredOu
 	if retryDelay == 0 && kind == daygoai.ErrorRateLimited {
 		retryDelay = extractRetryAfterFromBody(body)
 	}
-	if detail := providerErrorCode(body); detail != "" {
+	detail := providerErrorCode(body)
+	if detail != "" {
 		message += " (" + detail + ")"
 	}
-	err := daygoai.NewError(kind, message, status, nil)
+	var cause error
+	if kind != daygoai.ErrorAuthentication {
+		switch detail {
+		case "too_many_images", "terminal_error_too_many_images":
+			kind = daygoai.ErrorInvalidRequest
+			cause = daygoai.ErrInputTooLarge
+		}
+	}
+	err := daygoai.NewError(kind, message, status, cause)
 	err.RetryAfter = retryDelay
 	return err
 }

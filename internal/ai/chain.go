@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
 )
@@ -138,16 +139,13 @@ func (c *Chain) ActiveID() string {
 	return c.entries[c.state.cursor].ID
 }
 
-// PrefersVideo reports whether any entry can use the alternate video request.
-func (c *Chain) PrefersVideo() bool {
+// ActivePrefersVideo reports whether the current entry wants the alternate video input.
+func (c *Chain) ActivePrefersVideo() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for _, entry := range c.entries {
-		if entry.PrefersVideo {
-			return true
-		}
-	}
-	return false
+	c.state.mu.Lock()
+	defer c.state.mu.Unlock()
+	return c.state.cursor < len(c.entries) && c.entries[c.state.cursor].PrefersVideo
 }
 
 // Generate implements Provider using a fixed request for every entry.
@@ -170,6 +168,7 @@ func (c *Chain) GeneratePrepared(ctx context.Context, prepare func(prefersVideo 
 	state.mu.Unlock()
 
 	var lastErr error
+	inputLimited := false
 	for offset := range entries {
 		index := (start + offset) % len(entries)
 		entry := entries[index]
@@ -206,8 +205,13 @@ func (c *Chain) GeneratePrepared(ctx context.Context, prepare func(prefersVideo 
 			}
 			return Result{}, lastErr
 		}
+		inputLimited = inputLimited || (request.Purpose == PurposeTranscribe && InputTooLarge(err))
 		lastErr = err
 		state.recordFailure(entry.ID, index, c.threshold, len(entries))
+	}
+	if inputLimited && !InputTooLarge(lastErr) {
+		// Keep the last error for diagnostics, with the signal for transcription to split.
+		return Result{}, errors.Join(lastErr, ErrInputTooLarge)
 	}
 	return Result{}, lastErr
 }

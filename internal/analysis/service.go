@@ -106,10 +106,11 @@ type Config struct {
 type Service struct {
 	cfg                   Config
 	cardsGate             cardRangeGate // serializes intersecting card reads and rewrites (docs/04 §4.3.2)
-	queueMu               sync.Mutex    // guards queue pacing timestamps and rate limit tracking
+	queueMu               sync.Mutex    // guards queue pacing, rate limits, and resumable transcription
 	lastBatchProcessedAt  time.Time
 	rateLimitBackoffUntil time.Time
 	rateLimitCount        map[int64]int
+	pendingTranscriptions map[int64]pendingTranscription
 }
 
 func New(cfg Config) (*Service, error) {
@@ -431,7 +432,7 @@ func (s *Service) processBatch(ctx context.Context, batch storage.Batch) error {
 		return err
 	}
 	if len(observations) == 0 {
-		observations, err = s.transcribe(ctx, chain, frames)
+		observations, err = s.transcribe(ctx, chain, batch, frames)
 		if err != nil {
 			return err
 		}
@@ -835,42 +836,50 @@ func (s *Service) commitIdleCard(ctx context.Context, batch storage.Batch) error
 // transcribe groups frames and runs the transcription stage with bounded
 // parallelism. The context already carries the batch id from processBatch,
 // which also covers the later card-generation call.
-func (s *Service) transcribe(ctx context.Context, chain *ai.Chain,
+func (s *Service) transcribe(ctx context.Context, chain *ai.Chain, batch storage.Batch,
 	frames []storage.AnalysisFrame) ([]storage.Observation, error) {
 
 	imageCap := s.cfg.Providers.ImageCap(ctx)
-	groups := planTranscriptionGroups(frames, imageCap, s.cfg.SegmentVideo != nil && chain.PrefersVideo())
-	type outcome struct {
-		obs []storage.Observation
-		err error
+	language := s.cfg.Language(ctx)
+	groups := s.resumeTranscription(batch, frames, imageCap, language)
+	if groups == nil {
+		groups = planTranscriptionGroups(frames, imageCap, s.cfg.SegmentVideo != nil && chain.ActivePrefersVideo())
 	}
-	results := make([]outcome, len(groups))
+	results := make([]error, len(groups))
 	sem := make(chan struct{}, s.cfg.Workers)
 	var wg sync.WaitGroup
 
-	for i, group := range groups {
+	for i := range groups {
 		wg.Add(1)
-		go func(i int, group transcriptionGroup) {
+		go func() {
 			defer wg.Done()
-			sem <- struct{}{}
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				results[i] = ctx.Err()
+				return
+			}
 			defer func() { <-sem }()
-			obs, err := s.transcribePlannedGroup(ctx, chain, group)
-			results[i] = outcome{obs: obs, err: err}
-		}(i, group)
+			results[i] = s.transcribePlannedGroup(ctx, chain, &groups[i])
+		}()
 	}
 	wg.Wait()
 
 	var all []storage.Observation
-	for _, r := range results {
-		if r.err != nil {
-			return nil, r.err
+	for i, err := range results {
+		if err != nil {
+			if ctx.Err() == nil && (batch.Attempts+1 < storage.MaxBatchAttempts || isRateLimitError(err)) {
+				s.saveTranscription(batch, frames, groups, imageCap, language)
+			}
+			return nil, err
 		}
-		all = append(all, r.obs...)
+		all = append(all, groups[i].observations...)
 	}
 	return all, nil
 }
 
 // transcribeGroupWithVideo reports how many screenshot frames it consumed.
+// On a provider error it reports the screenshot count that was attempted.
 // Zero on success means the video covered the full segment.
 func (s *Service) transcribeGroupWithVideo(ctx context.Context, chain *ai.Chain,
 	images, video []storage.AnalysisFrame) ([]storage.Observation, int, error) {
@@ -929,7 +938,7 @@ func (s *Service) transcribeGroupWithVideo(ctx context.Context, chain *ai.Chain,
 		return request, err
 	})
 	if err != nil {
-		return nil, 0, err
+		return nil, imagesUsed, err
 	}
 	raw, err := result.StructuredJSON(transcribeOutput)
 	if err != nil {
@@ -1908,6 +1917,9 @@ func sampleFrames(frames []storage.AnalysisFrame, maxCount int) []storage.Analys
 // or per-minute token quota exhaustion).
 func isRateLimitError(err error) bool {
 	if err == nil {
+		return false
+	}
+	if ai.ErrorKindOf(err) == ai.ErrorInvalidRequest && ai.InputTooLarge(err) {
 		return false
 	}
 	if failureKind(err) == "rate_limited" {

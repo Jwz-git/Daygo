@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"time"
 )
 
@@ -187,6 +188,8 @@ var ErrSubscriptionLimit = errors.New("ChatGPT subscription usage limit reached"
 
 var ErrTokenLimit = errors.New("provider generation reached a token limit")
 
+var ErrInputTooLarge = errors.New("provider request exceeds an input size limit")
+
 const (
 	ErrorAuthentication     ErrorKind = "authentication"
 	ErrorRateLimited        ErrorKind = "rate_limited"
@@ -241,6 +244,11 @@ func HTTPStatusOf(err error) int {
 	return 0
 }
 
+// InputTooLarge recognizes explicit provider limits eligible for a smaller request.
+func InputTooLarge(err error) bool {
+	return errors.Is(err, ErrInputTooLarge) || HTTPStatusOf(err) == http.StatusRequestEntityTooLarge
+}
+
 func RetryAfterOf(err error) time.Duration {
 	var aiErr *Error
 	if errors.As(err, &aiErr) && aiErr.RetryAfter > 0 {
@@ -250,7 +258,7 @@ func RetryAfterOf(err error) time.Duration {
 }
 
 func Retryable(err error) bool {
-	if errors.Is(err, ErrTokenLimit) || errors.Is(err, ErrSubscriptionLimit) {
+	if errors.Is(err, ErrTokenLimit) || errors.Is(err, ErrSubscriptionLimit) || InputTooLarge(err) {
 		return false
 	}
 	switch ErrorKindOf(err) {

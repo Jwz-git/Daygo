@@ -72,7 +72,7 @@ func TestImageTranscriptionPreservesSamplesWhenSplittingRequests(t *testing.T) {
 				Providers: imageCappedChainSource{cap: tc.cap},
 				Language:  func(context.Context) string { return "en" },
 			}}
-			observations, err := service.transcribe(t.Context(), chain, frames)
+			observations, err := service.transcribe(t.Context(), chain, storage.Batch{}, frames)
 			if err != nil || !slices.Equal(requests, tc.wantRequests) {
 				t.Fatalf("image requests = %v, err = %v; want %v", requests, err, tc.wantRequests)
 			}
@@ -224,7 +224,7 @@ func TestTranscribeCompleteSegmentWithDefaultImageCap(t *testing.T) {
 			chain := ai.NewChain([]ai.ChainEntry{
 				{ID: "gemini", Provider: gemini, PrefersVideo: true}, {ID: "images", Provider: images},
 			}, 0)
-			observations, err := service.transcribe(context.Background(), chain, frames)
+			observations, err := service.transcribe(context.Background(), chain, storage.Batch{}, frames)
 			if err != nil || reads != 1 || videoCalls != tc.wantVideo || !slices.Equal(imageRequests, tc.wantImages) {
 				t.Fatalf("reads=%d video=%d image requests=%v err=%v; want video=%d image requests=%v", reads, videoCalls, imageRequests, err, tc.wantVideo, tc.wantImages)
 			}

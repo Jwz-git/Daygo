@@ -9,8 +9,10 @@ import (
 )
 
 type transcriptionGroup struct {
-	imageGroups [][]storage.AnalysisFrame
-	video       []storage.AnalysisFrame
+	imageGroups  [][]storage.AnalysisFrame
+	video        []storage.AnalysisFrame
+	limit        int
+	observations []storage.Observation
 }
 
 // A video candidate must contain the original indices 0..n-1 in order.
@@ -48,25 +50,42 @@ func planTranscriptionGroups(frames []storage.AnalysisFrame, imageCap int, useVi
 	return plans
 }
 
-func (s *Service) transcribePlannedGroup(ctx context.Context, chain *ai.Chain, group transcriptionGroup) ([]storage.Observation, error) {
-	video := group.video
-	var observations []storage.Observation
-	for _, images := range group.imageGroups {
-		for len(images) > 0 {
-			next, imagesUsed, err := s.transcribeGroupWithVideo(ctx, chain, images, video)
-			if err != nil {
-				return nil, err
+func (s *Service) transcribePlannedGroup(ctx context.Context, chain *ai.Chain, group *transcriptionGroup) error {
+	for len(group.imageGroups) > 0 {
+		images := group.imageGroups[0]
+		if group.limit > 0 && group.limit < len(images) {
+			images = images[:group.limit]
+		}
+		next, imagesUsed, err := s.transcribeGroupWithVideo(ctx, chain, images, group.video)
+		if err != nil {
+			if ctx.Err() == nil && ai.InputTooLarge(err) {
+				switch {
+				case imagesUsed > 1:
+					group.limit = (imagesUsed + 1) / 2
+					group.video = nil
+					continue
+				case imagesUsed == 0 && len(group.video) != 0:
+					group.video = nil
+					continue
+				}
 			}
-			if imagesUsed == 0 {
-				// The video covered the whole segment.
-				return next, nil
-			}
-			observations = append(observations, next...)
-			images = images[imagesUsed:]
-			video = nil
+			return err
+		}
+		group.observations = append(group.observations, next...)
+		group.video = nil
+		if imagesUsed == 0 {
+			// The video covered the whole segment.
+			group.imageGroups = nil
+			break
+		}
+		remaining := group.imageGroups[0][imagesUsed:]
+		if len(remaining) == 0 {
+			group.imageGroups = group.imageGroups[1:]
+		} else {
+			group.imageGroups[0] = remaining
 		}
 	}
-	return observations, nil
+	return nil
 }
 
 func contiguousSegmentFrames(group []storage.AnalysisFrame) bool {
