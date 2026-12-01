@@ -141,5 +141,56 @@ class GofmtCheck(unittest.TestCase):
             self.assertIn("gofmt: clean", result.stdout)
 
 
+@unittest.skipUnless(shutil.which("git"), "git is required")
+class CheckDocsScope(unittest.TestCase):
+    """check-docs covers what Git tracks plus new non-ignored files.
+
+    Ignored scratch such as .tmp/ is neither checked nor counted, so a local
+    run reports the same file set as a clean CI checkout.
+    """
+
+    def checkout(self, directory):
+        root = Path(directory) / "anonymous checkout"
+        (root / "scripts").mkdir(parents=True)
+        shutil.copyfile(ROOT / "scripts" / "check-docs.py", root / "scripts" / "check-docs.py")
+        (root / ".gitignore").write_text(".tmp/\n")
+        (root / "README.md").write_text("# Fixture\n\n[docs](docs/README.md)\n")
+        (root / "AGENTS.md").write_text("# Agents\n")
+        (root / "docs").mkdir()
+        (root / "docs" / "README.md").write_text("# Docs\n\n[a](a.md#part)\n")
+        (root / "docs" / "a.md").write_text("# A\n\n## Part\n")
+        (root / ".tmp").mkdir()
+        (root / ".tmp" / "scratch.md").write_text("# Scratch\n\n[gone](missing.md)\n")
+        return root
+
+    def run_check(self, root):
+        return subprocess.run(["python3", str(root / "scripts" / "check-docs.py")], cwd=root,
+                              text=True, capture_output=True, timeout=30)
+
+    def test_ignored_scratch_is_not_checked_or_counted(self):
+        with tempfile.TemporaryDirectory(prefix="daygo-docs-") as directory:
+            root = self.checkout(directory)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+
+            result = self.run_check(root)
+
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("检查 4 个 markdown 文件，0 处问题", result.stdout)
+            self.assertNotIn(".tmp", result.stdout + result.stderr)
+
+    def test_new_unignored_file_is_still_checked(self):
+        with tempfile.TemporaryDirectory(prefix="daygo-docs-") as directory:
+            root = self.checkout(directory)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            (root / "docs" / "fresh.md").write_text("# Fresh\n")
+
+            result = self.run_check(root)
+
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("docs/fresh.md", result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

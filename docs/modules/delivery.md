@@ -88,6 +88,12 @@ typecheck、build；`git diff --check` 无输出；`check-docs` 74 篇 0 问题�
 4 项通过；安装器 16 项中 4 项源码契约通过、12 项因 runner 无 `makensis` 或非 Windows 跳过，不记为
 通过。AUD-03 关闭；Windows 构建脚本、NSIS 编译与安装执行不在该 CI 覆盖范围内。
 
+2026-12-01 文档检查范围：本机 `check-docs.py` 原用 `rglob` 扫全部 Markdown，把忽略目录 `.tmp/` 中
+374 篇草稿一并检查计数（本机 448 篇、CI 74 篇）。现改为 Git 跟踪及未忽略的新增文件，不在 Git 工作树时
+回退为全量遍历。`test-entrypoints.py` 新增 `CheckDocsScope` 匿名临时仓库夹具：忽略草稿带坏链接时
+改前计 5 篇、报 1 处问题而失败，改后 4 篇 / 0 问题通过；未忽略的新增文档仍被检查。本机现为 74 篇，
+与 CI 一致，macOS 自带 Python 3.9 可运行；非 Git 目录手动复核仍全量遍历。回退为撤销本次提交。
+
 2026-12-01 构建版本注入（`test` 工作树，macOS arm64）：`internal/app` 的 `appVersion` 由常量改为
 变量；`build-desktop.sh` 在设置 `DAYGO_VERSION` 时、`Build-DaygoWindowsDesktop` 总是以写包元数据的
 同一版本追加 `-X github.com/Jwz-git/Daygo/internal/app.appVersion=<版本>`，版本只接受

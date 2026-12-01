@@ -407,8 +407,9 @@ RSS 与 footprint 分开比较；记录系统压力，舍弃第一小时预热�
 专项；交叉构建仅证明编译。格式检查由 `scripts/check-gofmt.sh` 执行：Git 跟踪及未忽略的新增
 Go 文件任一未格式化即非零退出，忽略目录（如 `.tmp/`）不计入，`test-entrypoints.py` 的
 `GofmtCheck` 夹具固定该行为。2026-12-01 首次 CI 运行通过，结果与跳过项见
-[09 AUD-03](09-roadmap.md#912-当前不足与改进清单)。CI 的 `check-docs.py` 检查干净检出中的
-74 篇；本机运行会把忽略目录（如 `.tmp/`）中的 Markdown 一并计入，篇数不可与 CI 直接比较。
+[09 AUD-03](09-roadmap.md#912-当前不足与改进清单)。`check-docs.py` 与格式检查同样只覆盖 Git
+跟踪及未忽略的新增文件（不在 Git 工作树时回退为全量遍历），忽略目录（如 `.tmp/`）中的 Markdown
+不检查也不计数，本机与干净检出的篇数一致；`CheckDocsScope` 夹具固定该行为。
 
 ```bash
 # 无头，任意平台，每次 commit

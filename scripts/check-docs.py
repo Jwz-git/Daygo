@@ -19,6 +19,7 @@ Run directly, or through scripts/gate.sh. Standard library only.
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 import unicodedata
 from pathlib import Path
@@ -31,12 +32,37 @@ SKIP_DIRS = {".git", "node_modules", "build", "dist", "legacy", ".playwright-mcp
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 
 
+def git_markdown_files() -> list[Path] | None:
+    """Tracked plus new non-ignored Markdown, or None outside a Git work tree."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.md"],
+            capture_output=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return [ROOT / name for name in result.stdout.decode("utf-8").split("\0") if name]
+
+
 def markdown_files() -> list[Path]:
+    """The Markdown this repository is responsible for.
+
+    In a Git work tree that is what Git tracks plus new files that are not
+    ignored — the same set as scripts/check-gofmt.sh — so local scratch in
+    ignored directories such as .tmp/ is neither checked nor counted and a local
+    run matches a clean CI checkout. Outside Git (an exported tree) every *.md
+    file is walked instead.
+    """
+    listed = git_markdown_files()
+    candidates = listed if listed is not None else ROOT.rglob("*.md")
     files = []
-    for path in ROOT.rglob("*.md"):
+    for path in candidates:
         if any(part in SKIP_DIRS for part in path.relative_to(ROOT).parts):
             continue
-        files.append(path)
+        # A tracked file deleted in the work tree is still listed by --cached.
+        if path.is_file():
+            files.append(path)
     return sorted(files)
 
 
