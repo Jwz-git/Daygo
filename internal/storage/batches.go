@@ -624,11 +624,17 @@ func (r *AnalysisRepo) ReusableObservationsForBatch(ctx context.Context, batchID
 }
 
 // ObservationsInRange returns transcriptions for card regeneration in start
-// order. Spans must overlap the window. A point can also land on either end.
+// order. Spans must overlap the window. A point on either end must come from
+// a batch overlapping the card so a neighboring batch's point stays outside.
 func (r *AnalysisRepo) ObservationsInRange(ctx context.Context, from, to time.Time) ([]Observation, error) {
 	return r.observationsQuery(ctx, "analysis observations in range", `
 		WHERE start_ts <= ?1 AND end_ts >= ?2
-		  AND (start_ts = end_ts OR (start_ts < ?1 AND end_ts > ?2))
+		  AND ((start_ts < ?1 AND end_ts > ?2) OR (
+		    start_ts = end_ts AND EXISTS (
+		      SELECT 1 FROM analysis_batches b WHERE b.id = observations.batch_id
+		        AND b.start_ts < ?1 AND b.end_ts > ?2
+		    )
+		  ))
 		ORDER BY start_ts`, to.Unix(), from.Unix())
 }
 

@@ -344,6 +344,43 @@ func TestRegenerateCardUsesPointObservationsAtBothEnds(t *testing.T) {
 	}
 }
 
+func TestRegenerateCardExcludesEndpointPointFromAdjacentBatch(t *testing.T) {
+	h, batchID, target := pipelineCard(t)
+	start := time.Unix(target.StartTs, 0)
+	end := time.Unix(target.EndTs, 0)
+	ctx := t.Context()
+	repo := h.store.Analysis()
+	frames := h.commitFrames(t, end.Add(time.Nanosecond), 2, 10*time.Second, func(int) *int { return nil })
+	adjacent, err := repo.CreateBatch(ctx, frames, storage.BatchPending, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SetBatchStatus(ctx, adjacent.ID, storage.BatchProcessing, "", "", testNow); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SetBatchStatus(ctx, adjacent.ID, storage.BatchSucceeded, "", "", testNow); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.InsertObservations(ctx, batchID, []storage.Observation{
+		{Start: start, End: end, Observation: "target evidence"},
+		{Start: end, End: end, Observation: "target endpoint"},
+	}, testNow); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.InsertObservations(ctx, adjacent.ID, []storage.Observation{
+		{Start: end, End: end, Observation: "unrelated next batch point"},
+	}, testNow); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.service.RegenerateCard(ctx, target); err != nil {
+		t.Fatal(err)
+	}
+	prompt := cardsPromptText(t, h)
+	if !strings.Contains(prompt, "target endpoint") || strings.Contains(prompt, "unrelated next batch point") {
+		t.Fatal("card prompt should retain its own endpoint and exclude the adjacent batch point")
+	}
+}
+
 // A card with no batch provenance (a System fallback) has nothing to attribute
 // a rewrite to and no evidence trail: the call is refused before any read.
 func TestRegenerateCardWithoutSourceBatchIsRefused(t *testing.T) {
