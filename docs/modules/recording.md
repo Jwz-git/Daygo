@@ -37,6 +37,19 @@ Windows 端可从设置页迁移全部历史录制到空目录；录制停写、
 
 ## 当前状态与证据
 
+### 2026-12-01 测试专用绑定在正式构建中拒绝
+
+`CaptureTest`、`OpenCaptureTestFolder`、`ClearHistoryData` 与 `PollSystemEvents` 原先在正式构建中
+仍注册且可调用，只靠前端 `__DAYGO_TEST_TOOLS__` 隐藏测试页。现按构建标签设门：`production` 且无
+`daygo_test_tools` 时前三者在任何操作前返回 `permission_denied`，`PollSystemEvents` 返回空列表；
+`build-desktop.sh` 与 Windows 构建在 `VITE_DAYGO_TEST_TOOLS=1` 时加 `daygo_test_tools`，使 QA 构建的
+测试页仍可用。方法签名不变，生成的绑定不变。验证（`test` 工作树，macOS arm64）：
+`TestTestOnlyBindingsRefuseInProductionBuilds` 在 `-tags production` 下先失败（`CaptureTest` 实际写出
+文件），改后通过；`internal/app` 全部测试在默认、`production`、`production,daygo_test_tools` 三种标签下
+通过，`production` 下原有 3 项行为测试跳过而非通过；`test-build-flags.py` 新增 QA 标签项（改前失败）。
+Windows 构建脚本与 `test-build-flags.ps1` 的新断言未在 Windows 主机运行；未在已安装的正式包上实测。
+回退为撤销本次提交，无数据迁移。
+
 ### 2026-11-24 macOS 回收等待中的窗口
 
 红叉隐藏满 120 秒后，前端在同一次关窗请求内跟踪可恢复状态。保存完成、编辑控件移除后重新判断；

@@ -11,6 +11,9 @@ type SystemEventTestDTO struct {
 // test page must both observe every native event; consuming System.Events()
 // directly would race and lose events for one consumer.
 func (b *Backend) PollSystemEvents() []SystemEventTestDTO {
+	if !testBindingsEnabled {
+		return []SystemEventTestDTO{}
+	}
 	b.systemEventMu.Lock()
 	events := append([]platform.SystemEvent(nil), b.systemEventBuffer...)
 	b.systemEventBuffer = nil

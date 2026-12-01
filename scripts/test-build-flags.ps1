@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'windows-common.ps1')
 $fixture = Join-Path ([System.IO.Path]::GetTempPath()) ('daygo-flags-' + [guid]::NewGuid())
 $previousDev = $env:DAYGO_DEV
+$previousTestTools = $env:VITE_DAYGO_TEST_TOOLS
 try {
     New-Item -ItemType Directory -Path (Join-Path $fixture 'build\windows') -Force | Out-Null
     Copy-Item (Join-Path $DaygoRootDir 'build\windows\info.json') (Join-Path $fixture 'build\windows\info.json')
@@ -26,6 +27,13 @@ try {
         if (($flags -join ' ') -cnotmatch [regex]::Escape("-X $DaygoVersionSymbol=0.0.0")) { throw "Default version stamp missing: $flags" }
     }
     $env:DAYGO_DEV = '0'
+    foreach ($optIn in @($false, $true)) {
+        $env:VITE_DAYGO_TEST_TOOLS = if ($optIn) { '1' } else { $null }
+        Build-DaygoWindowsDesktop
+        $tags = $buildArguments[[array]::IndexOf($buildArguments, '-tags') + 1] -split ','
+        if (($tags -contains 'daygo_test_tools') -ne $optIn) { throw "Incorrect test tools tag for opt-in=$optIn" }
+    }
+    $env:VITE_DAYGO_TEST_TOOLS = $previousTestTools
     Build-DaygoWindowsDesktop -Version '1.2.3'
     $flags = $buildArguments[[array]::IndexOf($buildArguments, '-ldflags') + 1]
     if ($flags -cnotmatch [regex]::Escape("-X $DaygoVersionSymbol=1.2.3")) { throw "Version stamp missing: $flags" }
@@ -39,5 +47,6 @@ try {
 } finally {
     if ($null -eq $previousDev) { Remove-Item Env:DAYGO_DEV -ErrorAction SilentlyContinue }
     else { $env:DAYGO_DEV = $previousDev }
+    $env:VITE_DAYGO_TEST_TOOLS = $previousTestTools
     Remove-Item -LiteralPath $fixture -Recurse -Force -ErrorAction SilentlyContinue
 }

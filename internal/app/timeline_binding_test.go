@@ -430,6 +430,7 @@ func TestMergeFailuresKeepsProviderAndInternalCausesSeparate(t *testing.T) {
 }
 
 func TestClearHistoryData(t *testing.T) {
+	skipWithoutTestBindings(t)
 	dir := t.TempDir()
 	backend, emitter := writerBackendWithStore(t, dir)
 	seedTimelineDay(t, backend, []domain.CardShell{

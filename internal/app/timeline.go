@@ -774,6 +774,9 @@ func mapCardRegenerationError(err error) error {
 // providers, categories — untouched. Refused while the recorder is running:
 // an active capture writes into the very directories being removed.
 func (b *Backend) ClearHistoryData() error {
+	if err := requireTestBindings(); err != nil {
+		return err
+	}
 	if err := b.requireTimelineWrite(); err != nil {
 		return err
 	}

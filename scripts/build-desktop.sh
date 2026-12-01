@@ -25,6 +25,9 @@ if [[ -n "${DAYGO_VERSION:-}" ]]; then
 fi
 DAYGO_LINKER_ARGS=()
 if [[ -n "$DAYGO_LDFLAGS" ]]; then DAYGO_LINKER_ARGS=(-ldflags "$DAYGO_LDFLAGS"); fi
+# An opt-in QA build keeps the frontend test page (VITE_DAYGO_TEST_TOOLS=1) and
+# therefore needs the Go test-only bindings, which production otherwise omits.
+if [[ "${VITE_DAYGO_TEST_TOOLS:-}" == 1 ]]; then DAYGO_BUILD_TAGS+=",daygo_test_tools"; fi
 if [[ -n "${DAYGO_EXTRA_TAGS:-}" ]]; then DAYGO_BUILD_TAGS+=",$DAYGO_EXTRA_TAGS"; fi
 if [[ -n "${EXTRA_TAGS:-}" ]]; then DAYGO_BUILD_TAGS+=",$EXTRA_TAGS"; fi
 if [[ "${DAYGO_SKIP_FRONTEND:-0}" != 1 ]]; then

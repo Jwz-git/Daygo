@@ -9,7 +9,18 @@ import (
 	"github.com/Jwz-git/Daygo/internal/platform/fake"
 )
 
+// skipWithoutTestBindings skips behavior tests of the test-only bindings when
+// they are compiled out (-tags production); test_bindings_production_test.go
+// covers that build instead.
+func skipWithoutTestBindings(t *testing.T) {
+	t.Helper()
+	if !testBindingsEnabled {
+		t.Skip("test-only bindings are compiled out of production builds")
+	}
+}
+
 func TestCaptureTestWritesConfiguredJPEG(t *testing.T) {
+	skipWithoutTestBindings(t)
 	dir := t.TempDir()
 	capture := fake.NewCapture()
 	backend := newBackend(systemClock{}, nil, nil, false, false)
@@ -40,6 +51,7 @@ func TestCaptureTestWritesConfiguredJPEG(t *testing.T) {
 }
 
 func TestCaptureTestReportsPrivacyBlockWithoutFile(t *testing.T) {
+	skipWithoutTestBindings(t)
 	dir := t.TempDir()
 	capture := fake.NewCapture()
 	capture.SetFrontmostApplicationID("com.example.private")

@@ -183,6 +183,9 @@ function Build-DaygoWindowsDesktop {
             $linkerFlags += ' -s -w'
         }
         $linkerFlags += " -X $DaygoVersionSymbol=$Version"
+        # An opt-in QA build keeps the frontend test page and so needs the Go
+        # test-only bindings, which production otherwise omits.
+        if ($env:VITE_DAYGO_TEST_TOOLS -eq '1') { $tags += ',daygo_test_tools' }
         if ($env:EXTRA_TAGS) { $tags += ',' + $env:EXTRA_TAGS }
         Invoke-DaygoNative go @('build', '-tags', $tags, '-ldflags', $linkerFlags, '-o',
             (Join-Path $DaygoRootDir 'build\bin\Daygo.exe'), './cmd/daygo')

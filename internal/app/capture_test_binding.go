@@ -40,6 +40,9 @@ type CaptureTestResultDTO struct {
 // CaptureTest invokes the platform Capture port once. It deliberately bypasses
 // recorder and persistence so native ABI work can be exercised from the UI.
 func (b *Backend) CaptureTest(request CaptureTestRequestDTO) (CaptureTestResultDTO, error) {
+	if err := requireTestBindings(); err != nil {
+		return CaptureTestResultDTO{}, err
+	}
 	if b.capture == nil {
 		return CaptureTestResultDTO{}, apperr.E(apperr.NativeUnavailable, "capture services are unavailable", nil)
 	}
@@ -82,6 +85,9 @@ func (b *Backend) CaptureTest(request CaptureTestRequestDTO) (CaptureTestResultD
 // OpenCaptureTestFolder opens the parent directory of a path returned by
 // CaptureTest. It is kept separate from arbitrary URL opening for safety.
 func (b *Backend) OpenCaptureTestFolder(path string) error {
+	if err := requireTestBindings(); err != nil {
+		return err
+	}
 	if !filepath.IsAbs(path) || !utf8.ValidString(path) {
 		return apperr.E(apperr.InvalidArgument, "capture path must be absolute", nil)
 	}
