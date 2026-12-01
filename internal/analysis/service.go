@@ -57,9 +57,9 @@ type ChainSource interface {
 	ImageCap(ctx context.Context) int
 }
 
-// FrameSource reads one frame's pixels. Provisional until the Media port's
-// format decisions (#7/#8) land: the staging adapter reads single-frame
-// JPEGs by segment path, which is all the current recorder produces.
+// FrameSource reads one frame's pixels by (segment path, frame index). The app
+// wires it to platform.Media.DecodeFrame, so segment formats (HEVC, H.264 or
+// legacy single-frame JPEG) stay behind the Media port.
 type FrameSource interface {
 	FrameBytes(ctx context.Context, segmentPath string, frameIndex int) ([]byte, error)
 }

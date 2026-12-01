@@ -32,7 +32,7 @@ func TestRecordingStateValid(t *testing.T) {
 	}
 }
 
-func TestM1DTOJSONShapes(t *testing.T) {
+func TestCoreDTOJSONShapes(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {

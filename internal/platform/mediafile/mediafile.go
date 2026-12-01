@@ -3,8 +3,8 @@
 // so "decoding" a frame is a size-capped read of that file. Pixels stay
 // behind the Media port (AGENTS.md: 像素读取必须经 platform.Media), paths
 // from callers are treated as untrusted relative paths and resolved inside
-// the root only. The port's EncodeVideo stays unimplemented — video encoding
-// is the pending M2 codec decision (docs/09 §9.8), and nothing here presumes
+// the root only. The port's EncodeVideo stays unimplemented — video
+// composition is still undecided (docs/09 §9.8 #8), and nothing here presumes
 // its outcome.
 package mediafile
 
@@ -116,8 +116,9 @@ func (m Media) ProbeSegment(_ context.Context, segmentPath string) (platform.Seg
 	return platform.SegmentInfo{FrameCount: 1, Width: config.Width, Height: config.Height, Readable: true}, nil
 }
 
-// EncodeVideo is the pending M2 codec decision; nothing may pick an encoding
-// by silently implementing it here (docs/decisions + AGENTS.md 待定设计).
+// EncodeVideo waits for the video composition decision (docs/09 §9.8 #8);
+// nothing may pick an encoding by silently implementing it here
+// (docs/decisions + AGENTS.md 待定设计).
 func (m Media) EncodeVideo(_ context.Context, _ platform.EncodeRequest) (platform.EncodeResult, error) {
 	return platform.EncodeResult{}, fmt.Errorf("mediafile: video encoding awaits the codec decision")
 }

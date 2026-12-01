@@ -9,13 +9,12 @@
 //   - Business code never knows whether the adapter is in-process, out-of-process
 //     or a native host — it holds a Capture/Media/System/Secrets/Updater and
 //     nothing more.
-//   - The implementation FORM is undecided (docs/09 §9.8 item 1, due M1). Only
-//     implementation-independent semantics belong in this contract; provisional
-//     native UI and updater shapes stay minimal until their decisions land.
+//   - The final adapter form has no decision record yet (docs/09 §9.8 #1).
+//     Only implementation-independent semantics belong in this contract.
 //
-// Two implementations sit behind these ports and must pass the SAME contract
-// suite (platformtest): internal/platform/fake (every OS) and the real darwin
-// adapter (macOS CI only, after the M1 decision). The fake covers Capture only;
-// the real adapter does not exist yet. An interface the fake passes but the real
+// Adapters live in darwin and windows; Linux Capture and System are
+// unsupported stubs chosen by factory. The fake (every OS) runs the shared
+// platformtest contract suite; the real adapters are covered by their own
+// package tests and native smokes. An interface the fake passes but a real
 // adapter has not run against is not considered verified — docs/06 §6.5.
 package platform

@@ -14,12 +14,12 @@ import (
 // so recording would only burn disk — the user who configures a provider is
 // the user who wants the loop to run).
 //
-// This is the initial-version behavior the user asked for. Known gaps,
-// deliberately accepted for now: there is no "stopped means stay stopped"
-// memory — every launch restarts recording until a settings key lands — and
-// G-host (the 10-minute background-survival gate) has not run, so quitting
-// the app stops recording with the gap backfilled by the 24-hour unbatched
-// lookback on the next launch. Denial or absence of any condition is a silent
+// A manual stop is deliberately not remembered across restarts: every launch
+// that meets the three conditions starts recording again. The user chose to
+// keep this behavior (docs/09 AUD-04, 2026-11-30); changing it needs a new
+// decision first. Quitting ends capture with the process; frames captured but
+// not yet batched are picked up on the next launch within
+// analysis.UnbatchedLookback. Denial or absence of any condition is a silent
 // skip, never a permission prompt or an error dialog.
 func (b *Backend) maybeAutoStartRecording() {
 	_, owner := b.instanceOwnership()

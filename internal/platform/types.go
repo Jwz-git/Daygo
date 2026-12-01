@@ -103,7 +103,9 @@ func ValidSegmentPath(value string) bool {
 	return clean != "." && clean != ".." && !strings.HasPrefix(clean, "../") && clean == value
 }
 
-// Media value shapes are provisional until the M2 codec decision.
+// DecodeRequest addresses one frame as (segment path, frame index). The
+// EncodeRequest / EncodeResult shapes below stay provisional until video
+// composition is decided (docs/09 §9.8 #8).
 type DecodeRequest struct {
 	SegmentPath  string
 	FrameIndex   int

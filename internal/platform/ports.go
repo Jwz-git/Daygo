@@ -37,8 +37,9 @@ type ApplicationInspector interface {
 	DescribeApplications(ctx context.Context, ids []string) ([]ApplicationIdentity, error)
 }
 
-// Media decodes frames out of segments and encodes timelapses. These signatures
-// remain implementation-neutral until the M2 codec decision.
+// Media decodes and probes frames in segments. The segment format is decided
+// (docs/decisions/recording-frame-segments-hevc.md); EncodeVideo stays
+// unimplemented until video composition is decided (docs/09 §9.8 #8).
 type Media interface {
 	DecodeFrame(ctx context.Context, req DecodeRequest) ([]byte, error)
 	DecodeFrames(ctx context.Context, reqs []DecodeRequest) ([][]byte, error)
@@ -140,7 +141,8 @@ type Secrets interface {
 	Delete(ctx context.Context, provider string) error
 }
 
-// Updater is provisional until the M5 update decision.
+// Updater drives the native update client: Sparkle on macOS, WinSparkle on
+// Windows (docs/09 §9.8 #9).
 type Updater interface {
 	CheckForUpdates(ctx context.Context, interactive bool) error
 	State(ctx context.Context) (UpdaterState, error)
