@@ -623,37 +623,13 @@ func (r *AnalysisRepo) ReusableObservationsForBatch(ctx context.Context, batchID
 		ORDER BY start_ts`, batchID)
 }
 
-// ObservationsInRange returns transcriptions overlapping [from, to) in start
-// order — the sliding-window context the card stage reads.
+// ObservationsInRange returns transcriptions for card regeneration in start
+// order. Spans must overlap the window. A point can also land on either end.
 func (r *AnalysisRepo) ObservationsInRange(ctx context.Context, from, to time.Time) ([]Observation, error) {
-	if r == nil || r.store == nil {
-		return nil, fmt.Errorf("analysis: store unavailable")
-	}
-	var out []Observation
-	err := r.store.Read(ctx, "analysis observations in range", func(ctx context.Context, tx *sql.Tx) error {
-		rows, err := tx.QueryContext(ctx, `
-			SELECT id, batch_id, start_ts, end_ts, observation, metadata
-			FROM observations
-			WHERE start_ts < ? AND end_ts > ?
-			ORDER BY start_ts`,
-			to.Unix(), from.Unix())
-		if err != nil {
-			return wrap("select observations in range", err)
-		}
-		defer func() { _ = rows.Close() }()
-		for rows.Next() {
-			o, err := scanObservation(rows)
-			if err != nil {
-				return err
-			}
-			out = append(out, o)
-		}
-		return rows.Err()
-	})
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
+	return r.observationsQuery(ctx, "analysis observations in range", `
+		WHERE start_ts <= ?1 AND end_ts >= ?2
+		  AND (start_ts = end_ts OR (start_ts < ?1 AND end_ts > ?2))
+		ORDER BY start_ts`, to.Unix(), from.Unix())
 }
 
 func (r *AnalysisRepo) observationsQuery(ctx context.Context, op, where string, args ...any) ([]Observation, error) {

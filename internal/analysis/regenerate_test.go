@@ -319,6 +319,31 @@ func TestRegenerateCardWithoutStoredEvidenceFails(t *testing.T) {
 	}
 }
 
+func TestRegenerateCardUsesPointObservationsAtBothEnds(t *testing.T) {
+	h, batchID, target := pipelineCard(t)
+	start := time.Unix(target.StartTs, 0)
+	end := time.Unix(target.EndTs, 0)
+	observations := []storage.Observation{
+		{Start: start.Add(-time.Second), End: start, Observation: "interval just before the card"},
+		{Start: start, End: start, Observation: "point at the card start"},
+		{Start: end, End: end, Observation: "point at the card end"},
+		{Start: end, End: end.Add(time.Second), Observation: "interval just after the card"},
+	}
+	if err := h.store.Analysis().InsertObservations(t.Context(), batchID, observations, testNow); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.service.RegenerateCard(t.Context(), target); err != nil {
+		t.Fatalf("RegenerateCard with evidence at the endpoints: %v", err)
+	}
+	prompt := cardsPromptText(t, h)
+	if !strings.Contains(prompt, "point at the card start") || !strings.Contains(prompt, "point at the card end") {
+		t.Fatal("card prompt omitted a point observation at the window boundary")
+	}
+	if strings.Contains(prompt, "interval just before the card") || strings.Contains(prompt, "interval just after the card") {
+		t.Fatal("card prompt included an interval that only touches the window boundary")
+	}
+}
+
 // A card with no batch provenance (a System fallback) has nothing to attribute
 // a rewrite to and no evidence trail: the call is refused before any read.
 func TestRegenerateCardWithoutSourceBatchIsRefused(t *testing.T) {
