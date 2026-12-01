@@ -416,6 +416,10 @@ type NativeUiLabelsDTO struct {                                     // §5.5.1
 }
 ```
 
+- Linux 应用列表由独立的 `ApplicationLister` 能力提供，不依赖 Linux System。
+  ID 为 XDG desktop-file ID（含 `.desktop` 后缀），用户目录优先；列表遵循隐藏及桌面环境过滤，
+  名称按请求语言解析。手动选择过滤 `*.desktop`，只解析已注册入口；未解析的 ID 保留，
+  图标当前为空。应用可枚举不代表 Linux 捕获或隐私排除能力已实现。
 - `PickApplication` 在调起面板时读取前两个字段；面板不渲染标题的平台（macOS）不下发标题，
   过滤器只是可用性提示，权威校验始终在 `ApplicationInspector`。
 - `updateOwnerRequired` 转发给实现 `platform.UpdateCopySink` 的更新适配器（§5.7）；由平台

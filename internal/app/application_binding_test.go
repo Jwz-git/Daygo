@@ -214,3 +214,41 @@ func TestGetBlockedApplicationsWithoutStoreFails(t *testing.T) {
 		t.Fatalf("error = %v, want database_error", err)
 	}
 }
+
+// A catalog can be available while capture/System remain unsupported on Linux.
+type catalogInspectorStub struct {
+	applicationInspectorStub
+	language string
+}
+
+func (s *catalogInspectorStub) InstalledApplications(_ context.Context, language string) ([]platform.AppInfo, error) {
+	s.language = language
+	return []platform.AppInfo{{ID: "editor.desktop", Name: "编辑器"}}, nil
+}
+func TestApplicationCatalogWithoutSystem(t *testing.T) {
+	backend := newBackend(systemClock{}, nil, nil, false, false)
+	inspector := &catalogInspectorStub{}
+	backend.setApplicationInspector(inspector)
+	got, err := backend.ListInstalledApplications("zh-CN")
+	if err != nil || len(got) != 1 || got[0].ID != "editor.desktop" || got[0].Name != "编辑器" || inspector.language != "zh-CN" {
+		t.Fatalf("catalog = %#v, %v", got, err)
+	}
+	options := applicationPickerOptions("linux", NativeUiLabelsDTO{ApplicationPickerTitle: "选择应用"})
+	if options.Title != "选择应用" || len(options.Filters) != 1 || options.Filters[0].Pattern != "*.desktop" || options.DefaultDirectory != "" {
+		t.Fatalf("picker = %#v", options)
+	}
+}
+
+type systemCatalogStub struct{ systemStub }
+
+func (*systemCatalogStub) InstalledApplications(context.Context, string) ([]platform.AppInfo, error) {
+	return []platform.AppInfo{{ID: "legacy-app", Name: "Legacy"}}, nil
+}
+func TestApplicationCatalogFallsBackToSystem(t *testing.T) {
+	backend := newBackend(systemClock{}, &systemCatalogStub{}, nil, false, false)
+	backend.setApplicationInspector(&applicationInspectorStub{})
+	got, err := backend.ListInstalledApplications("en")
+	if err != nil || len(got) != 1 || got[0].ID != "legacy-app" {
+		t.Fatalf("catalog = %#v, %v", got, err)
+	}
+}

@@ -39,6 +39,27 @@ Wails 关窗十分钟、G-host / G-native 与长期观察均未验收。
 [脚本说明](../../scripts/README.md#gnome-46-离散截图扩展实验)。
 
 
+2026-12-01 Linux 已安装应用识别：新增纯 Go desktop-entry 适配器和可选
+`platform.ApplicationLister`，使应用列表不再依赖尚未实现的 Linux System。
+目录按 `XDG_DATA_HOME`（默认 `~/.local/share`）及 `XDG_DATA_DIRS`（默认
+`/usr/local/share:/usr/share`）优先级枚举；Snap / Flatpak 的导出目录需在 XDG 搜索路径中。
+使用稳定 desktop-file ID，支持用户覆盖、Hidden / NoDisplay、桌面环境过滤、TryExec、
+本地化名称和导出文件符号链接，不执行 Exec。按 ID 查询保留输入顺序和未知 ID；
+手动选择仅接受已注册的 `.desktop` 入口，不再默认打开 macOS 的 `/Applications`。
+图标暂为空，由现有 UI 回退；无 desktop 入口的独立 AppImage / 可执行文件不会自动出现。
+Linux Capture / System 与截图隐私屏蔽仍未实现，本改动不解除这些门禁。
+匿名目录夹具与真实目录测试通过：本机读取并按 ID 重新解析 72 个应用，只记录数量。
+本轮使用已安装的 Go 1.26.11（`GOTOOLCHAIN=go1.26.11`），未修改 go.mod 的
+1.26.10 声明。`CGO_ENABLED=0 go test ./internal/...`、`CGO_ENABLED=0 go build ./...`、
+`CGO_ENABLED=0 go vet ./internal/platform/linux ./internal/platform/factory ./internal/app`、
+`go test -race ./internal/platform/linux` 和 `go build -tags daygo_desktop -o .tmp/daygo-application-check ./cmd/daygo`
+均通过。相关绑定夹具覆盖 System 为 nil 的 Linux 目录路径和现有 System 枚举回退；
+`DAYGO_APPLICATIONS_TEST=1 CGO_ENABLED=0 go test -v ./internal/platform/linux -run TestRealDesktopCatalog`
+为可复核的本机只读测试，仅输出计数。文档检查和 `git diff --check` 通过。
+真实 Wails 页面、手动选择对话框及隐私配置重启闭环尚未验证。
+回退：撤销 Linux 应用适配器、可选列表端口及绑定接入；不删除既有配置中的 ID。
+依据：[Desktop Entry 规范](https://specifications.freedesktop.org/desktop-entry/latest/recognized-keys.html)。
+
 
 2026-11-21 macOS 原生读取（基于 `356e31f` 的 `test` 工作树）：缓存锁只用于访问和发布轨道对象，文件加载在锁外；分段探针及应用检查使用局部自动释放池。`native/darwin/build.sh` 生成 arm64 / x86_64 通用静态库，`go test -a -count=1 ./internal/platform/darwin -run 'Test(Native1080pDecodeOwnershipAndConcurrentSegments|NativeSegmentAppendDecodeAndLegacyFallback|NativeSegmentRepeatedSingleFrameDecode|ApplicationInspectorUsesBundleIdentifierWithoutSignatureGate|ApplicationLookupReportsUnknownIdentifier)$'` 通过。使用匿名合成媒体与应用夹具，未测实际 WebView 或长时内存。回退为撤销提交并重建原生库。
 

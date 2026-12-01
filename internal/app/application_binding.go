@@ -28,6 +28,11 @@ type pickerOptions struct {
 }
 
 func applicationPickerOptions(goos string, labels NativeUiLabelsDTO) pickerOptions {
+	if goos == "linux" {
+		return pickerOptions{Title: labels.ApplicationPickerTitle, Filters: []pickerFilter{
+			{DisplayName: "*.desktop", Pattern: "*.desktop"},
+		}}
+	}
 	if goos == "windows" {
 		return pickerOptions{Title: labels.ApplicationPickerTitle, Filters: []pickerFilter{
 			{DisplayName: labels.ApplicationPickerFilter, Pattern: "*.exe"},
@@ -110,24 +115,27 @@ func (b *Backend) PickApplication() (*ApplicationDTO, error) {
 }
 
 // ListInstalledApplications enumerates the user-visible installed applications
-// for the privacy settings grid. Identifiers match what the capture privacy
-// filter consumes; names resolve in the requested language (the frontend's
+// for the privacy settings grid. Identifiers belong to the platform application
+// catalog; capture support is a separate capability. Names resolve in the requested language (the frontend's
 // active UI language, a BCP-47 tag — empty keeps the platform default), so the
 // grid reads 备忘录 or Notes depending on what the user chose. Icons are
 // deliberately not part of the listing: resolving every icon up front is a
 // heavy payload, and the grid only needs icons for visible rows, which
 // DescribeApplications supplies per batch.
 //
-// The underlying System port is unavailable on platforms without the
-// enumeration capability; that surfaces as native_unavailable and the frontend
-// keeps the picker as the add path.
+// Application enumeration may be supplied independently of System (Linux).
+// Existing System adapters remain the fallback on macOS and Windows.
 func (b *Backend) ListInstalledApplications(language string) ([]ApplicationDTO, error) {
-	if b.system == nil {
+	lister, ok := b.applicationInspector.(platform.ApplicationLister)
+	if !ok {
+		lister = b.system
+	}
+	if lister == nil {
 		return nil, apperr.E(apperr.NativeUnavailable, "application enumeration is unavailable", nil)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), applicationInspectionTimeout)
 	defer cancel()
-	applications, err := b.system.InstalledApplications(ctx, language)
+	applications, err := lister.InstalledApplications(ctx, language)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, apperr.E(apperr.NativeUnavailable, "application enumeration timed out", err)
