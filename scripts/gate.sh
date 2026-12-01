@@ -30,8 +30,7 @@ printf '\n== go ==\n'
 CGO_ENABLED=0 go build ./...
 CGO_ENABLED=0 go test ./internal/...
 go vet ./...
-gofmt -l .
-printf 'gofmt: clean\n'
+./scripts/check-gofmt.sh
 
 printf '\n== cross-platform core build ==\n'
 # The host build above only compiles the platform files for this GOOS. The
@@ -50,16 +49,28 @@ npm --prefix frontend run test:unit
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
 
-printf '\n== docs ==\n'
+printf '\n== whitespace ==\n'
+# Tracked changes only: a new file is checked once it is added.
+git diff --check HEAD
+printf 'git diff --check: clean\n'
+
+printf '\n== docs and script fixtures ==\n'
 # Link and anchor rot in docs/ is mechanical, so it is checked mechanically.
 # Skipped rather than failed when python3 is absent: the documentation check
-# must not be the reason a Go/frontend gate cannot run on a machine.
+# must not be the reason a Go/frontend gate cannot run on a machine. The skip is
+# repeated in the final line so it is never read as a full pass.
+skipped=()
 if command -v python3 >/dev/null 2>&1; then
   python3 scripts/check-docs.py
   python3 scripts/test-entrypoints.py
   python3 scripts/windows-installer/test_installer.py
 else
-  printf 'python3 not found; skipping docs check\n'
+  printf 'python3 not found; skipping docs check and script fixtures\n'
+  skipped+=("check-docs.py" "test-entrypoints.py" "test_installer.py")
 fi
 
-printf '\ngate: passed\n'
+if (( ${#skipped[@]} > 0 )); then
+  printf '\ngate: passed with skipped checks: %s\n' "${skipped[*]}"
+else
+  printf '\ngate: passed\n'
+fi

@@ -84,5 +84,62 @@ class ShellEntrypoints(unittest.TestCase):
         self.check_entrypoint("build-linux.sh")
 
 
+@unittest.skipUnless(shutil.which("git") and shutil.which("gofmt"), "git and gofmt are required")
+class GofmtCheck(unittest.TestCase):
+    """`gofmt -l` always exits 0; the gate has to turn its output into a failure.
+
+    Covered: tracked and new files fail when unformatted, ignored scratch such
+    as .tmp/ never counts, and a tracked file deleted from the work tree is not
+    handed to gofmt.
+    """
+
+    UNFORMATTED = "package pkg\nfunc  Messy( ) {  }\n"
+
+    def checkout(self, directory):
+        root = Path(directory) / "anonymous checkout"
+        (root / "scripts").mkdir(parents=True)
+        shutil.copyfile(ROOT / "scripts" / "check-gofmt.sh", root / "scripts" / "check-gofmt.sh")
+        (root / ".gitignore").write_text(".tmp/\n")
+        package = root / "pkg"
+        package.mkdir()
+        (package / "clean.go").write_text("package pkg\n\nfunc Clean() {}\n")
+        (package / "gone.go").write_text("package pkg\n\nfunc Gone() {}\n")
+        (package / "messy.go").write_text(self.UNFORMATTED)
+        scratch = root / ".tmp"
+        scratch.mkdir()
+        (scratch / "probe.go").write_text(self.UNFORMATTED.replace("pkg", "main"))
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+        subprocess.run(["git", "add", "."], cwd=root, check=True)
+        (package / "gone.go").unlink()
+        return root
+
+    def run_check(self, root):
+        return subprocess.run(["bash", str(root / "scripts" / "check-gofmt.sh")], cwd=root / "pkg",
+                              text=True, capture_output=True, timeout=30)
+
+    def test_rejects_tracked_and_new_files_but_not_ignored_scratch(self):
+        with tempfile.TemporaryDirectory(prefix="daygo-gofmt-") as directory:
+            root = self.checkout(directory)
+            (root / "pkg" / "fresh.go").write_text(self.UNFORMATTED)
+
+            result = self.run_check(root)
+
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("pkg/messy.go", result.stderr)
+            self.assertIn("pkg/fresh.go", result.stderr)
+            self.assertNotIn(".tmp/probe.go", result.stdout + result.stderr)
+            self.assertNotIn("gone.go", result.stdout + result.stderr)
+
+    def test_passes_once_formatted(self):
+        with tempfile.TemporaryDirectory(prefix="daygo-gofmt-") as directory:
+            root = self.checkout(directory)
+            subprocess.run(["gofmt", "-w", str(root / "pkg" / "messy.go")], check=True)
+
+            result = self.run_check(root)
+
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("gofmt: clean", result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

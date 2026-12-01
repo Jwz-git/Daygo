@@ -69,6 +69,17 @@ Go 1.26.10，桌面宿主此阶段仍用 Wails v2.15.0。macOS 26.0.1 arm64 / Go
 `0.0.0`，未贯通包版本（AUD-06）。后续固定格式失败夹具、补 Linux 核心 / 前端 CI 与
 生产入口 / 版本一致性验证；本次不修改发布配置、不生成或发布产物。
 
+2026-12-01 门禁更新（`test` 工作树，macOS arm64）：`gate.sh` 改用 `scripts/check-gofmt.sh`，
+Git 跟踪及未忽略的新增 Go 文件任一未格式化即非零退出，`.tmp/` 等忽略目录不计入；缺 `python3`
+时末行列出跳过项；新增 `git diff --check HEAD`。先写 `test-entrypoints.py` 的 `GofmtCheck`
+匿名临时仓库夹具（脚本缺失时 2 项失败），实现后 2 项通过，并在 `/bin/bash` 3.2 上复核失败 /
+通过路径。新增 [`core-checks.yml`](../../.github/workflows/core-checks.yml)，在 Ubuntu 24.04
+干净检出运行同一 `gate.sh`；本机无可用容器，Linux 实际运行待推送后由 CI 首跑记录。本机完整
+`./scripts/gate.sh` 退出 0：Go build / internal 测试 / vet、`gofmt: clean (418 files)`、三平台核心构建、
+前端 320 项 / typecheck / build、`git diff --check`、文档 0 问题、入口夹具 5 项；安装器 16 项中
+10 项需 Windows 主机而跳过，不记为通过。发布工作流、
+release 产物与签名配置未改（AUD-03）。回退为撤销本次 `build:` 提交。
+
 审查范围、优先级、完成标准和已运行命令统一见
 [09 §9.1.2](../09-roadmap.md#912-当前不足与改进清单)；本条不表示修复或新一轮真实验收。
 

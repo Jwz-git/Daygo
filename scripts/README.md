@@ -39,15 +39,16 @@ Entry points outside standard `go test` / `npm test` runs live here, organized b
 
 | Script | Purpose | Typical caller |
 |---|---|---|
-| `gate.sh` | Headless pre-commit gate: checks/installs frontend deps → bootstrap → `CGO_ENABLED=0` Go build/test/vet/`gofmt` → 3-OS core cross-build → frontend unit/typecheck/build → Python doc/entrypoint/installer checks. | Local pre-commit & CI |
+| `gate.sh` | Headless pre-commit gate: checks/installs frontend deps → bootstrap → `CGO_ENABLED=0` Go build/test/vet → `check-gofmt.sh` → 3-OS core cross-build → frontend unit/typecheck/build → `git diff --check HEAD` → Python doc/entrypoint/installer checks. | Local pre-commit & [core CI](../.github/workflows/core-checks.yml) |
+| `check-gofmt.sh` | Fails (exit 1) when `gofmt` would rewrite any Git-tracked or new non-ignored Go file; ignored scratch such as `.tmp/` never counts. | `gate.sh`, manual |
 | `check-docs.py` | Stdlib-only checker for broken relative Markdown links, missing heading anchors, and unlinked docs under `docs/`. | `gate.sh`, manual |
-| `test-entrypoints.py` | Runs macOS/Linux dev & build scripts in temporary checkouts with tool doubles to verify bootstrap and Wails CLI dispatch without GUI or real process mutation. | `gate.sh`, manual |
+| `test-entrypoints.py` | Runs macOS/Linux dev & build scripts in temporary checkouts with tool doubles to verify bootstrap and Wails CLI dispatch without GUI or real process mutation; `GofmtCheck` pins `check-gofmt.sh` failing on unformatted tracked/new files and ignoring ignored scratch. | `gate.sh`, manual |
 | `test-build-flags.py` / `test-build-flags.ps1` | Verifies dev vs production linker flags (`-s -w`, `-H windowsgui`) using anonymous temp fixtures without compiling an app. | Manual / build-flag regression |
 | `windows-installer/test_installer.py` | Anonymous NSIS fixtures: 9-language coverage, machine/user `makensis -WX` compiles, missing-DLL rejection, plus Windows-only silent install/uninstall, WebView2 failure, and locked-file checks. | `gate.sh`, Windows installer workflow |
 | [`native/darwin/updater-smoke.sh`](../native/darwin/updater-smoke.sh) | Compiles the production Sparkle delegate and exercises anonymous discovery/download/late-finalize/cancel/failure callbacks (requires bootstrapped Sparkle framework). | Updater changes (`bash`); [workflow](../.github/workflows/macos-updater-check.yml) |
 | `sample-memory.py` | Read-only macOS fixed-PID RSS / physical-footprint CSV sampler; verifies process identity and collects no user activity content. | Manual memory diagnostics |
 
-> **Gate caveats**: `gofmt -l .` inside `gate.sh` prints unformatted files without failing the exit code — always confirm it emits no file paths. When `python3` is missing, `gate.sh` skips the Python checks; never report skipped checks as passed. Historical acceptance scope and evidence boundaries are tracked in [09 §9.1.1](../docs/09-roadmap.md#911-本轮验收记录与证据边界).
+> **Gate caveats**: When `python3` is missing, `gate.sh` skips the Python checks and ends with `gate: passed with skipped checks: …`; never report skipped checks as passed. Historical acceptance scope and evidence boundaries are tracked in [09 §9.1.1](../docs/09-roadmap.md#911-本轮验收记录与证据边界).
 
 ---
 

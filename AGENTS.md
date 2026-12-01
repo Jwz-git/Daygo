@@ -108,7 +108,7 @@ internal/platform           Capture / Media / System / Secrets / Updater / Notif
 ```
 
 - **干净检出引导顺序**：`internal/app` 导入 `frontend`，后者的 `go:embed all:dist` 要求 `frontend/dist` 存在，而 `vue-tsc` 又需要 `frontend/bindings`（生成绑定要求 Go 可编译）。因此必须先运行 `./scripts/bootstrap-frontend.sh`（占位 dist → 生成绑定 → 真实 bundle），`gate.sh` 会自动处理。
-- **格式与脚本检查注意**：`gate.sh` 中 `gofmt -l .` 只打印未格式化文件而不返回非零退出码，**必须人工确认其无输出**；缺少 `python3` 时 `check-docs.py`、`test-entrypoints.py` 和 `test_installer.py` 会被跳过，不得将跳过报成通过。
+- **格式与脚本检查注意**：`gate.sh` 经 `scripts/check-gofmt.sh` 检查 Git 跟踪及未忽略的新增 Go 文件，任一未格式化即非零退出（`.tmp/` 等忽略目录不计入），并运行 `git diff --check HEAD`；缺少 `python3` 时 `check-docs.py`、`test-entrypoints.py` 和 `test_installer.py` 会被跳过，末行显示 `gate: passed with skipped checks` 并列出跳过项，不得将跳过报成通过。常规核心 CI [`core-checks.yml`](.github/workflows/core-checks.yml) 在 Ubuntu 干净检出上运行同一 `gate.sh`。
 - **纯文档改动**：至少运行 `python3 scripts/check-docs.py` 与 `git diff --check`，并核对涉及的代码 / 命令事实。
 
 ### 分层命令

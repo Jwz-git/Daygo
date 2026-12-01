@@ -400,12 +400,13 @@ RSS 与 footprint 分开比较；记录系统压力，舍弃第一小时预热�
 
 ## 8.8 CI 门禁
 
-2026-10-13 实现复核：下面是持续门禁要求，仓库尚未接入常规 push / PR 的完整核心 CI。
-现有工作流覆盖安装器、原生通知 / 更新器、发布和网站，不能替代 Linux 主机上运行
-`CGO_ENABLED=0 go test ./internal/...` 与前端检查；本机交叉构建仅证明编译。
-`gate.sh` 当前在 `gofmt -l .` 后无条件打印 `gofmt: clean`，即使列出未格式化文件也不会
-自动失败。修复前必须人工确认无输出；后续先用未格式化匿名文件固定非零退出的期望，再补
-CI 的干净检出 / 前端引导顺序。状态与完成标准见
+2026-12-01 起：常规核心 CI [`core-checks.yml`](../.github/workflows/core-checks.yml) 在
+`test` / `main` 的 push、所有 PR 及手动触发时，于 Ubuntu 24.04 干净检出上运行 `scripts/gate.sh`，
+覆盖 Linux 主机上的 `CGO_ENABLED=0 go test ./internal/...`、三平台无 cgo 核心构建、前端检查与
+文档 / 脚本夹具；发布打包不依赖该工作流。其余工作流仍是安装器、原生通知 / 更新器、发布和网站
+专项；交叉构建仅证明编译。格式检查由 `scripts/check-gofmt.sh` 执行：Git 跟踪及未忽略的新增
+Go 文件任一未格式化即非零退出，忽略目录（如 `.tmp/`）不计入，`test-entrypoints.py` 的
+`GofmtCheck` 夹具固定该行为。首次 CI 运行结果与状态见
 [09 AUD-03](09-roadmap.md#912-当前不足与改进清单)。
 
 ```bash
@@ -413,7 +414,7 @@ CI 的干净检出 / 前端引导顺序。状态与完成标准见
 CGO_ENABLED=0 go build ./...
 CGO_ENABLED=0 go test ./internal/...
 go vet ./...
-gofmt -l .            # 必须无输出
+./scripts/check-gofmt.sh   # 有未格式化的跟踪 / 新增 Go 文件时非零退出
 
 # 前端
 npm --prefix frontend ci
@@ -448,9 +449,10 @@ npm --prefix frontend run build
 无条件 Wails bindings 生成、真实 bundle 判断、Go 1.25 `nodwarf5` 局部 workaround、开发 EXE
 编译及 WebView2 启动全部通过；运行前后 `frontend/package-lock.json` SHA-256 未变化。
 
-`gate.sh` 最后还会跑 `scripts/check-docs.py` 和 `scripts/windows-installer/test_installer.py`。
-有 `python3` 才执行，否则跳过；缺 NSIS 时安装器编译跳过，非 Windows 上的执行用例也跳过，
-跳过不能写成通过。`gofmt -l .` 必须无输出，不能只凭脚本退出码判断格式通过。
+`gate.sh` 最后还会跑 `git diff --check HEAD`（已跟踪改动的空白错误），以及 `scripts/check-docs.py`、
+`scripts/test-entrypoints.py` 和 `scripts/windows-installer/test_installer.py`。有 `python3` 才执行
+Python 检查，否则跳过，末行写成 `gate: passed with skipped checks` 并列出跳过项；缺 NSIS 时安装器
+编译跳过，非 Windows 上的执行用例也跳过，跳过不能写成通过。
 文档脚本检查 markdown 链接与小节锚点是否存在、
 有没有没被任何文档链接到的孤立文档。它只保证文档**内部自洽**；文档与代码是否一致仍然
 靠“同一个 commit 内修正文档”这条纪律，不靠脚本。
