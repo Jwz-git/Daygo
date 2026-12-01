@@ -24,7 +24,7 @@
 | H-2 | 时钟串解析偏差 | 高 | timeline / time 与 cards |
 | H-3 | 分段格式选型失误 | 高 | recording / 分段与 media-read |
 | H-4 | LLM 输出解析脆弱 | 高 | timeline / 输出解析 |
-| H-5 | 完整核心 CI 与格式失败门禁缺口 | 高 | delivery / 持续门禁，AUD-03 |
+| H-5 | 完整核心 CI 与格式失败门禁缺口（已缓解） | 高 | delivery / 持续门禁，AUD-03 |
 | M-1 | 纯 Go SQLite 的 WAL 行为 | 中 | data / db-core |
 | M-2 | WebView 渲染帧条的性能 | 中 | timeline / 真实帧条 |
 | M-3 | 打包与公证 | 中 | delivery / G-native 提前探针 |
@@ -192,8 +192,8 @@ Windows 已用 `LockFileEx` 接通实例锁并通过短时跨进程 smoke，长�
 
 原缺口：常规 push / PR 未接入完整核心 CI，原生专项检查不能覆盖普通 service / storage /
 前端变更；本地 `gate.sh` 会在列出未格式化文件后仍打印 clean。2026-12-01 已先固定格式错误
-非零退出夹具再修门禁，并新增在 Ubuntu 干净检出运行 `gate.sh` 的核心 CI。首次 CI 运行结果
-记录前不视为缓解完成；发布打包仍不依赖该检查，是否改为依赖属于发布流程变更，需用户决定。
+非零退出夹具再修门禁，并新增在 Ubuntu 干净检出运行 `gate.sh` 的核心 CI；首次运行（`51ee642`）
+通过，记为已缓解。发布打包仍不依赖该检查，是否改为依赖属于发布流程变更，需用户决定。
 Python / 目标平台跳过单列，不能记为通过（AUD-03，[08 §8.8](08-testing-strategy.md#88-ci-门禁)）。
 
 ## 中

@@ -80,6 +80,14 @@ Git 跟踪及未忽略的新增 Go 文件任一未格式化即非零退出，`.t
 10 项需 Windows 主机而跳过，不记为通过。发布工作流、
 release 产物与签名配置未改（AUD-03）。回退为撤销本次 `build:` 提交。
 
+2026-12-01 核心 CI 首跑（[run 46607221703](https://github.com/Jwz-git/Daygo/actions/runs/46607221703)，
+`test` 推送 `51ee642`）：`ubuntu-24.04`（runner image 20261122.23.1）、go1.26.10 linux/amd64、Node
+v22.23.5，`gate.sh` 用时约 4 分钟通过。Linux 主机 `CGO_ENABLED=0 go test ./internal/...` 中 26 个有测试
+的包 ok、0 失败；`gofmt: clean (423 files)`；三平台无 cgo 核心构建；前端 320 项 / 0 失败 / 跳过、
+typecheck、build；`git diff --check` 无输出；`check-docs` 74 篇 0 问题；入口夹具 5 项、构建参数夹具
+4 项通过；安装器 16 项中 4 项源码契约通过、12 项因 runner 无 `makensis` 或非 Windows 跳过，不记为
+通过。AUD-03 关闭；Windows 构建脚本、NSIS 编译与安装执行不在该 CI 覆盖范围内。
+
 2026-12-01 构建版本注入（`test` 工作树，macOS arm64）：`internal/app` 的 `appVersion` 由常量改为
 变量；`build-desktop.sh` 在设置 `DAYGO_VERSION` 时、`Build-DaygoWindowsDesktop` 总是以写包元数据的
 同一版本追加 `-X github.com/Jwz-git/Daygo/internal/app.appVersion=<版本>`，版本只接受
