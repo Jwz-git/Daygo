@@ -38,7 +38,7 @@ export interface ShortcutGuardOptions {
 
 export type ShortcutPage = 'timeline' | 'daily' | 'weekly'
 export type PeriodShortcutAction = 'previous' | 'next' | 'current'
-export type TimelineShortcutAction = PeriodShortcutAction | 'clearSelection'
+export type TimelineShortcutAction = PeriodShortcutAction | 'clearSelection' | 'focusSearch'
 
 export interface PeriodShortcutContext {
   canBackward: boolean
@@ -50,6 +50,7 @@ export interface PeriodShortcutContext {
 
 export interface TimelineShortcutContext extends PeriodShortcutContext {
   hasSelection: boolean
+  isMac?: boolean
 }
 
 const EDITABLE_SELECTOR =
@@ -164,15 +165,38 @@ export function resolvePageShortcut(
   event: ShortcutEventLike,
   context: PeriodShortcutContext | TimelineShortcutContext,
 ): TimelineShortcutAction | null {
-  if (page === 'timeline' && event.key === 'Escape') {
+  if (page === 'timeline') {
     const timelineContext = context as TimelineShortcutContext
-    if (!timelineContext.hasSelection) return null
-    return shouldHandleShortcut(event, {
-      hasOpenOverlay: context.hasOpenOverlay,
-      activeElement: context.activeElement,
-    })
-      ? 'clearSelection'
-      : null
+    if (event.key === 'Escape') {
+      if (!timelineContext.hasSelection) return null
+      return shouldHandleShortcut(event, {
+        hasOpenOverlay: context.hasOpenOverlay,
+        activeElement: context.activeElement,
+      })
+        ? 'clearSelection'
+        : null
+    }
+    if (event.key === '/') {
+      return shouldHandleShortcut(event, {
+        hasOpenOverlay: context.hasOpenOverlay,
+        activeElement: context.activeElement,
+        allowRepeat: false,
+        ignoreShift: true,
+      })
+        ? 'focusSearch'
+        : null
+    }
+    if (event.key === 'f' || event.key === 'F') {
+      const modifiers = timelineContext.isMac === true ? { meta: true } : { ctrl: true }
+      return shouldHandleShortcut(event, {
+        hasOpenOverlay: context.hasOpenOverlay,
+        activeElement: context.activeElement,
+        modifiers,
+        allowRepeat: false,
+      })
+        ? 'focusSearch'
+        : null
+    }
   }
   return resolvePeriodShortcut(event, context)
 }

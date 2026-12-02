@@ -1,7 +1,7 @@
 import { foldAscii, splitSearchTerms } from '@/lib/searchHighlight'
-import type { TimelineSearchHit } from '@/views/Timeline/searchTypes'
 import type {
   CapabilitiesDTO,
+  CardSearchHitDTO,
   DailyRecapDTO,
   DayContextDTO,
   SettingsDTO,
@@ -276,12 +276,12 @@ export async function getApplicationNamesDevelopmentFixture(): Promise<Record<st
 export function getTimelineSearchDevelopmentFixture(
   query: string,
   category = '',
-): TimelineSearchHit[] | null {
+): CardSearchHitDTO[] | null {
   if (!import.meta.env.DEV || !canUseDevelopmentTestData()) return null
   const terms = splitSearchTerms(query).map(foldAscii)
   if (terms.length === 0) return []
 
-  const sampleHits: readonly TimelineSearchHit[] = [
+  const sampleHits: readonly CardSearchHitDTO[] = [
     {
       cardId: 1002,
       day: '2026-09-11',

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import DgIcon from '@/components/DgIcon.vue'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -9,13 +9,13 @@ import DevelopmentBadge from '@/components/DevelopmentBadge.vue'
 import CalendarPopover from '@/components/CalendarPopover.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PeriodNav from '@/components/PeriodNav.vue'
-import type { PlanBlockDTO, PlanBlockStatus, TimelineCardDTO, TimelineDayDTO } from '@/api/dto'
-import { getTimelineSearchDevelopmentFixture } from '@/api/developmentFixtures'
+import type { CardSearchHitDTO, PlanBlockDTO, PlanBlockStatus, TimelineCardDTO, TimelineDayDTO } from '@/api/dto'
 import { getTimelineDay } from '@/api/timeline'
 import { calendarDayQuery, shiftCalendarDate } from '@/lib/calendarDate'
 import { categoryLabel } from '@/lib/categoryLabel'
 import { delayUntilDayContextRefresh } from '@/lib/dayContextRefresh'
-import { hasActiveDomOverlay, resolvePageShortcut } from '@/lib/shortcuts'
+import { parseDesktopPlatform, resolveDesktopPlatform, type DesktopPlatform } from '@/lib/desktopPlatform'
+import { hasActiveDomOverlay, isMacDesktopPlatform, resolvePageShortcut } from '@/lib/shortcuts'
 import { formatTimelineForClipboard } from '@/lib/timelineClipboard'
 import { formatTimeZoneName } from '@/lib/timeFormat'
 import { STATUS_PANEL_PLAN_HASH, registerWindowView, takeRestoredCardID } from '@/lib/windowResume'
@@ -24,6 +24,7 @@ import { useVisibleInterval } from '@/lib/visibleInterval'
 import { useDayGoalStore } from '@/stores/dayGoal'
 import { usePlanStore } from '@/stores/plan'
 import { stallWarningMinutes, useRecordingStore } from '@/stores/recording'
+import { searchErrorKey, useSearchStore } from '@/stores/search'
 import { useTimelineStore } from '@/stores/timeline'
 import { useUIVisibilityStore } from '@/stores/uiVisibility'
 import { getReviewTotals } from '@/api/review'
@@ -37,7 +38,6 @@ import TimelineSearchPanel from './TimelineSearchPanel.vue'
 import TimelineStatePanel from './TimelineStatePanel.vue'
 import TimelineTrack from './TimelineTrack.vue'
 import TimelineWeekView from './TimelineWeekView.vue'
-import type { TimelineSearchRange, TimelineSearchStatus } from './searchTypes'
 import { cardRegenerationFailureKey } from './cardRegenerationFailure'
 import { buildWeekColumns } from './weekLayout'
 import { safeCategoryColor } from './layout'
@@ -213,23 +213,85 @@ function selectDayFromWeek(dayKey: string): void {
 
 const showCalendar = ref(false)
 const showSearch = ref(false)
-const searchQuery = ref('')
-const searchRange = ref<TimelineSearchRange>('all')
-const searchCategory = ref('')
+const search = useSearchStore()
+const searchPanel = ref<InstanceType<typeof TimelineSearchPanel> | null>(null)
+const timelineTrack = ref<InstanceType<typeof TimelineTrack> | null>(null)
+const desktopPlatform = ref<DesktopPlatform>(
+  parseDesktopPlatform({ platform: document.documentElement.dataset.dgPlatform }),
+)
+const isMac = computed(() =>
+  isMacDesktopPlatform(desktopPlatform.value, typeof navigator === 'undefined' ? '' : navigator.platform),
+)
+const searchShortcutTitle = computed(() =>
+  t('timeline.search.openShortcut', { key: isMac.value ? '⌘F' : 'Ctrl+F' }),
+)
+const searchErrorMessage = computed<string | null>(() =>
+  search.errorCode === null ? null : t(searchErrorKey(search.errorCode)),
+)
 
 const searchCategoryOptions = computed(() =>
   filterCategories.value.map((category) => ({ name: category.name, colorHex: category.colorHex })),
 )
 
-const searchPreviewHits = computed(() => {
-  if (!usingDevelopmentFixture.value) return []
-  return getTimelineSearchDevelopmentFixture(searchQuery.value, searchCategory.value) ?? []
-})
+let pendingSearchJump: { day: string; cardId: number } | null = null
 
-const searchStatus = computed<TimelineSearchStatus>(() => {
-  if (searchQuery.value.trim() === '') return 'empty'
-  return searchPreviewHits.value.length > 0 ? 'results' : 'no-results'
-})
+function openSearch(): void {
+  showCalendar.value = false
+  showSearch.value = true
+  void nextTick(() => {
+    searchPanel.value?.focusInput()
+  })
+}
+
+function applySearchJump(cardId: number): void {
+  const loadedDay = day.value
+  if (loadedDay === null) return
+  const targetCard = loadedDay.cards.find((card) => card.id === cardId)
+  if (targetCard === undefined) return
+  if (categoryFilter.value !== null && categoryFilter.value !== targetCard.category) {
+    timeline.setCategoryFilter(null)
+  }
+  timeline.selectCard(cardId)
+  void nextTick(() => {
+    void timelineTrack.value?.revealCard(cardId)
+  })
+}
+
+watch(
+  [day, switching],
+  ([loaded, isSwitching]) => {
+    if (pendingSearchJump === null || isSwitching || loaded === null) return
+    if (loaded.day === pendingSearchJump.day) {
+      const { cardId } = pendingSearchJump
+      pendingSearchJump = null
+      applySearchJump(cardId)
+      return
+    }
+    if (routeDay() !== pendingSearchJump.day) {
+      pendingSearchJump = null
+    }
+  },
+)
+
+function selectSearchHit(hit: CardSearchHitDTO): void {
+  showSearch.value = false
+  showCalendar.value = false
+  planPopover.value = null
+  weekSelection.value = null
+  if (viewMode.value !== 'day') viewMode.value = 'day'
+
+  if (day.value !== null && day.value.day === hit.day && !switching.value && routeDay() === hit.day) {
+    pendingSearchJump = null
+    applySearchJump(hit.cardId)
+    return
+  }
+
+  pendingSearchJump = { day: hit.day, cardId: hit.cardId }
+  if (day.value !== null && day.value.day === hit.day && !switching.value) {
+    applySearchJump(hit.cardId)
+  }
+  void router.push({ name: 'timeline', query: { day: hit.day } })
+}
 
 function pickDate(dayKey: string): void {
   showCalendar.value = false
@@ -557,6 +619,7 @@ function onKeydown(event: KeyboardEvent): void {
       viewMode.value === 'week'
         ? weekSelection.value !== null
         : selectedCardID.value !== null || selectedFailureTs.value !== null,
+    isMac: isMac.value,
     hasOpenOverlay:
       showCalendar.value ||
       showSearch.value ||
@@ -571,6 +634,7 @@ function onKeydown(event: KeyboardEvent): void {
   if (action === 'previous') navigate(-1)
   else if (action === 'next') navigate(1)
   else if (action === 'current') goToToday()
+  else if (action === 'focusSearch') openSearch()
   else if (action === 'clearSelection') {
     if (viewMode.value === 'week' && weekSelection.value !== null) closeWeekCard()
     else timeline.selectCard(null)
@@ -583,6 +647,9 @@ onMounted(() => {
   plan.startListening()
   recording.startListening()
   document.addEventListener('keydown', onKeydown)
+  void resolveDesktopPlatform().then((platform) => {
+    desktopPlatform.value = platform
+  })
 })
 // A date change keeps the current day on screen until the next one arrives
 // (keep), so the track and the inspector update in place instead of being
@@ -608,6 +675,7 @@ watch(() => visibility.visible, (visible) => {
 })
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown)
+  search.cancelPending()
   stopDayRefresh()
   timeline.stopListening()
   dayGoal.stopListening()
@@ -656,10 +724,10 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="tool-button"
-            :title="t('timeline.search.open')"
+            :title="searchShortcutTitle"
             :aria-label="t('timeline.search.open')"
             :aria-expanded="showSearch"
-            @click="showSearch = !showSearch"
+            @click="showSearch ? (showSearch = false) : openSearch()"
           >
             <DgIcon name="search" :size="15" />
           </button>
@@ -820,6 +888,7 @@ onBeforeUnmount(() => {
 
           <template v-else-if="day && context">
             <TimelineTrack
+              ref="timelineTrack"
               class="timeline-body__track"
               :context="context"
               :cards="cards"
@@ -957,21 +1026,25 @@ onBeforeUnmount(() => {
 
     <TimelineSearchPanel
       v-if="showSearch"
-      :query="searchQuery"
-      :range="searchRange"
-      :category="searchCategory"
+      ref="searchPanel"
+      :query="search.query"
+      :range="search.range"
+      :category="search.category"
       :categories="searchCategoryOptions"
-      :hits="searchPreviewHits"
-      :status="searchStatus"
-      :has-more="false"
-      :loading-more="false"
-      :error-message="null"
+      :hits="search.items"
+      :status="search.status"
+      :has-more="search.hasMore"
+      :loading-more="search.loadingMore"
+      :error-message="searchErrorMessage"
       :time-zone="context?.timeZone ?? 'UTC'"
-      :using-development-fixture="usingDevelopmentFixture"
-      @update:query="searchQuery = $event"
-      @update:range="searchRange = $event"
-      @update:category="searchCategory = $event"
-      @select="showSearch = false"
+      :is-mac="isMac"
+      :using-development-fixture="search.usingDevelopmentFixture"
+      @update:query="search.setQuery"
+      @update:range="search.setRange"
+      @update:category="search.setCategory"
+      @select="selectSearchHit"
+      @load-more="search.loadMore"
+      @retry="search.retry"
       @close="showSearch = false"
     />
   </div>

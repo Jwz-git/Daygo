@@ -36,6 +36,15 @@ export type PlanBlockStatus = 'planned' | 'done' | 'skipped'
 /** A category's closed visual role (docs/03 §3.3.3); never sent to the model. */
 export const CATEGORY_ARCHETYPES = ['forge', 'sanctum', 'nexus', 'camp', 'order'] as const
 export type CategoryArchetype = (typeof CATEGORY_ARCHETYPES)[number]
+export const CARD_SEARCH_MATCH_FIELDS = [
+  'title',
+  'summary',
+  'detailedSummary',
+  'appSite',
+  'category',
+  'subcategory',
+] as const
+export type CardSearchMatchField = (typeof CARD_SEARCH_MATCH_FIELDS)[number]
 
 export type LLMSettingsDTO = ViewDTO<app.LLMSettingsDTO>
 export type CaptureSettingsDTO = ViewDTO<app.CaptureSettingsDTO>
@@ -85,6 +94,9 @@ export type TimelineCardDTO = Replace<Nullable<app.TimelineCardDTO, 'batchId' | 
 }>
 export type CardMediaFrameDTO = ViewDTO<app.CardMediaFrameDTO>
 export type CardMediaDTO = ViewDTO<app.CardMediaDTO>
+export type CardSearchRequestDTO = ViewDTO<app.CardSearchRequestDTO>
+export type CardSearchHitDTO = Replace<ViewDTO<app.CardSearchHitDTO>, { matchField: CardSearchMatchField }>
+export type CardSearchResultDTO = Replace<ViewDTO<app.CardSearchResultDTO>, { items: CardSearchHitDTO[] }>
 export type TimelineFailureDTO = ViewDTO<app.TimelineFailureDTO>
 export type RangeDTO = ViewDTO<app.RangeDTO>
 export type TimelineDayDTO = Replace<ViewDTO<app.TimelineDayDTO>, { cards: TimelineCardDTO[]; categories: CategoryDTO[] }>

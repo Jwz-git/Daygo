@@ -294,6 +294,7 @@ export default {
   },
   search: {
     open: 'Pesquisar na linha do tempo',
+    openShortcut: 'Pesquisar na linha do tempo ({key})',
     title: 'Pesquisar na linha do tempo',
     placeholder: 'Pesquisar títulos, resumos, apps ou categorias…',
     clear: 'Limpar pesquisa',
@@ -312,5 +313,11 @@ export default {
     loadMore: 'Carregar mais',
     loadingMore: 'Carregando mais…',
     resultsLabel: 'Resultados da pesquisa',
+    error: {
+      invalid_argument: 'Consulta inválida: mantenha a pesquisa em até 100 caracteres e 8 termos.',
+      database_error: 'Não foi possível ler o histórico. Tente novamente.',
+      unavailable: 'A pesquisa na linha do tempo está indisponível agora.',
+      failed: 'A pesquisa falhou. Tente novamente.',
+    },
   },
 }

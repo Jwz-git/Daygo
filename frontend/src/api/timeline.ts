@@ -1,12 +1,16 @@
 import { desktopBackend, desktopRuntime } from '@/api/desktopBridge'
-import { normalizeTimelineDay } from '@/api/normalizeDTO'
+import { normalizeTimelineDay, oneOf } from '@/api/normalizeDTO'
 import type { GeneratedBindings } from '@/api/generatedBindings'
-import type {
-  CapabilitiesDTO,
-  CategoryDTO,
-  CategoryPresetDTO,
-  DayContextDTO,
-  TimelineDayDTO,
+import {
+  CARD_SEARCH_MATCH_FIELDS,
+  type CapabilitiesDTO,
+  type CardSearchHitDTO,
+  type CardSearchRequestDTO,
+  type CardSearchResultDTO,
+  type CategoryDTO,
+  type CategoryPresetDTO,
+  type DayContextDTO,
+  type TimelineDayDTO,
 } from '@/api/dto'
 
 type TimelineBackend = GeneratedBindings<
@@ -15,6 +19,7 @@ type TimelineBackend = GeneratedBindings<
   | 'GetCapabilities'
   | 'GetDayContext'
   | 'GetTimelineDay'
+  | 'SearchCards'
   | 'UpdateCardCategory'
   | 'UpdateCardTitle'
   | 'UpdateCardSummary'
@@ -66,6 +71,10 @@ export function hasTimelineDayBinding(): boolean {
   )
 }
 
+export function hasTimelineSearchBinding(): boolean {
+  return typeof backend()?.SearchCards === 'function'
+}
+
 export function getTimelineActionAvailability(): TimelineActionAvailability {
   const current = backend()
   return {
@@ -102,6 +111,62 @@ export async function getTimelineDay(day: string): Promise<TimelineDayDTO> {
   const method = backend()?.GetTimelineDay
   if (typeof method !== 'function') throw new TimelineUnavailableError()
   return normalizeTimelineDay(await method(day))
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function requireFiniteNumber(value: unknown, field: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`invalid_binding_payload: ${field}`)
+  }
+  return value
+}
+
+function requireString(value: unknown, field: string): string {
+  if (typeof value !== 'string') {
+    throw new Error(`invalid_binding_payload: ${field}`)
+  }
+  return value
+}
+
+export function parseCardSearchResult(raw: unknown): CardSearchResultDTO {
+  if (!isRecord(raw)) throw new Error('invalid_binding_payload: searchResult')
+  const nextCursor = requireString(raw.nextCursor, 'nextCursor')
+  const rawItems = raw.items
+  if (rawItems !== null && rawItems !== undefined && !Array.isArray(rawItems)) {
+    throw new Error('invalid_binding_payload: items')
+  }
+  const items: CardSearchHitDTO[] = (rawItems ?? []).map((entry) => {
+    if (!isRecord(entry)) throw new Error('invalid_binding_payload: items')
+    return {
+      cardId: requireFiniteNumber(entry.cardId, 'cardId'),
+      day: requireString(entry.day, 'day'),
+      startTs: requireFiniteNumber(entry.startTs, 'startTs'),
+      endTs: requireFiniteNumber(entry.endTs, 'endTs'),
+      category: requireString(entry.category, 'category'),
+      title: requireString(entry.title, 'title'),
+      matchField: oneOf(requireString(entry.matchField, 'matchField'), CARD_SEARCH_MATCH_FIELDS, 'matchField'),
+      snippet: requireString(entry.snippet, 'snippet'),
+    }
+  })
+  return { items, nextCursor }
+}
+
+export async function searchCards(
+  req: Partial<CardSearchRequestDTO> & { query: string },
+): Promise<CardSearchResultDTO> {
+  const payload: CardSearchRequestDTO = {
+    query: req.query,
+    fromDay: req.fromDay ?? '',
+    toDay: req.toDay ?? '',
+    category: req.category ?? '',
+    limit: req.limit ?? 0,
+    cursor: req.cursor ?? '',
+  }
+  const raw: unknown = await requiredMethod('SearchCards')(payload)
+  return parseCardSearchResult(raw)
 }
 
 export async function getTimelineCapabilities(): Promise<CapabilitiesDTO | null> {

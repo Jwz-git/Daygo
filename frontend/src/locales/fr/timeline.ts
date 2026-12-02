@@ -294,6 +294,7 @@ export default {
   },
   search: {
     open: 'Rechercher dans la chronologie',
+    openShortcut: 'Rechercher dans la chronologie ({key})',
     title: 'Rechercher dans la chronologie',
     placeholder: 'Rechercher titres, résumés, apps ou catégories…',
     clear: 'Effacer la recherche',
@@ -312,5 +313,11 @@ export default {
     loadMore: 'Charger plus',
     loadingMore: 'Chargement…',
     resultsLabel: 'Résultats de recherche',
+    error: {
+      invalid_argument: 'Requête invalide : limitez la recherche à 100 caractères et 8 termes.',
+      database_error: 'Impossible de lire l’historique. Réessayez.',
+      unavailable: 'La recherche dans la chronologie est indisponible pour le moment.',
+      failed: 'La recherche a échoué. Réessayez.',
+    },
   },
 }

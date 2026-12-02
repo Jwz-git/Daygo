@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import type { CardSearchHitDTO } from '@/api/dto'
 import DevelopmentBadge from '@/components/DevelopmentBadge.vue'
 import DgIcon from '@/components/DgIcon.vue'
 import DgSelect, { type DgSelectOption } from '@/components/DgSelect.vue'
@@ -12,7 +13,6 @@ import { formatClockTime } from '@/lib/timeFormat'
 import { safeCategoryColor } from './layout'
 import type {
   TimelineSearchCategoryOption,
-  TimelineSearchHit,
   TimelineSearchRange,
   TimelineSearchStatus,
 } from './searchTypes'
@@ -23,15 +23,17 @@ const props = withDefaults(
     range: TimelineSearchRange
     category: string
     categories: readonly TimelineSearchCategoryOption[]
-    hits: readonly TimelineSearchHit[]
+    hits: readonly CardSearchHitDTO[]
     status: TimelineSearchStatus
     hasMore: boolean
     loadingMore: boolean
     errorMessage: string | null
     timeZone: string
+    isMac?: boolean
     usingDevelopmentFixture?: boolean
   }>(),
   {
+    isMac: false,
     usingDevelopmentFixture: false,
   },
 )
@@ -40,7 +42,7 @@ const emit = defineEmits<{
   'update:query': [value: string]
   'update:range': [value: TimelineSearchRange]
   'update:category': [value: string]
-  select: [hit: TimelineSearchHit]
+  select: [hit: CardSearchHitDTO]
   loadMore: []
   retry: []
   close: []
@@ -90,7 +92,7 @@ function formatDayHeading(day: string): string {
   }).format(date)
 }
 
-function formatTimeSpan(hit: TimelineSearchHit): string {
+function formatTimeSpan(hit: CardSearchHitDTO): string {
   const start = formatClockTime(hit.startTs, locale.value, props.timeZone)
   const end = formatClockTime(hit.endTs, locale.value, props.timeZone)
   return `${start} – ${end}`
@@ -114,11 +116,24 @@ function onClearQuery(): void {
   inputEl.value?.focus()
 }
 
-function onPanelEscape(event: KeyboardEvent): void {
+function onPanelKeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return
-  event.preventDefault()
-  event.stopPropagation()
-  emit('close')
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    emit('close')
+    return
+  }
+  if (
+    (event.key === 'f' || event.key === 'F') &&
+    !event.altKey &&
+    !event.shiftKey &&
+    (props.isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)
+  ) {
+    event.preventDefault()
+    event.stopPropagation()
+    focusInput()
+  }
 }
 
 function focusInput(): void {
@@ -145,7 +160,7 @@ defineExpose({ focusInput })
         role="dialog"
         aria-modal="true"
         :aria-label="t('timeline.search.title')"
-        @keydown.esc="onPanelEscape"
+        @keydown="onPanelKeydown"
       >
         <div class="search-panel__header">
           <div class="search-panel__field">
@@ -294,6 +309,13 @@ defineExpose({ focusInput })
                 </li>
               </ul>
             </section>
+
+            <div v-if="props.errorMessage !== null" class="search-panel__error" role="alert">
+              <span>{{ props.errorMessage }}</span>
+              <button type="button" class="dg-button dg-button--sm" @click="emit('loadMore')">
+                {{ t('common.action.retry') }}
+              </button>
+            </div>
 
             <div v-if="props.hasMore" class="search-panel__more">
               <button

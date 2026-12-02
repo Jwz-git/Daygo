@@ -119,10 +119,52 @@ test('timeline page maps arrows, T, Escape and respects disabled states and guar
     null,
   )
 
-  // Search shortcuts are not registered before W3.
-  assert.equal(resolvePageShortcut('timeline', keyEvent({ key: '/' }), base), null)
-  assert.equal(resolvePageShortcut('timeline', keyEvent({ key: 'f', metaKey: true }), base), null)
-  assert.equal(resolvePageShortcut('timeline', keyEvent({ key: 'f', ctrlKey: true }), base), null)
+  // W3 timeline search shortcuts: Cmd+F on macOS, Ctrl+F on Windows/Linux, and '/'.
+  assert.equal(resolvePageShortcut('timeline', keyEvent({ key: '/' }), base), 'focusSearch')
+  assert.equal(resolvePageShortcut('timeline', keyEvent({ key: '/', shiftKey: true }), base), 'focusSearch')
+  assert.equal(resolvePageShortcut('timeline', keyEvent({ key: '/', metaKey: true }), base), null)
+  assert.equal(resolvePageShortcut('timeline', keyEvent({ key: '/', repeat: true }), base), null)
+  assert.equal(
+    resolvePageShortcut('timeline', keyEvent({ key: '/', target: { tagName: 'INPUT' } }), base),
+    null,
+  )
+  assert.equal(
+    resolvePageShortcut('timeline', keyEvent({ key: '/' }), { ...base, hasOpenOverlay: true }),
+    null,
+  )
+
+  assert.equal(
+    resolvePageShortcut('timeline', keyEvent({ key: 'f', metaKey: true }), { ...base, isMac: true }),
+    'focusSearch',
+  )
+  assert.equal(
+    resolvePageShortcut('timeline', keyEvent({ key: 'F', metaKey: true }), { ...base, isMac: true }),
+    'focusSearch',
+  )
+  assert.equal(
+    resolvePageShortcut('timeline', keyEvent({ key: 'f', ctrlKey: true }), { ...base, isMac: true }),
+    null,
+  )
+  assert.equal(
+    resolvePageShortcut('timeline', keyEvent({ key: 'f', ctrlKey: true }), { ...base, isMac: false }),
+    'focusSearch',
+  )
+  assert.equal(
+    resolvePageShortcut('timeline', keyEvent({ key: 'f', metaKey: true }), { ...base, isMac: false }),
+    null,
+  )
+  assert.equal(
+    resolvePageShortcut('timeline', keyEvent({ key: 'f', metaKey: true, shiftKey: true }), { ...base, isMac: true }),
+    null,
+  )
+  assert.equal(
+    resolvePageShortcut('timeline', keyEvent({ key: 'f', metaKey: true }), {
+      ...base,
+      isMac: true,
+      hasOpenOverlay: true,
+    }),
+    null,
+  )
 })
 
 test('daily and weekly pages map period shortcuts and ignore Escape', () => {

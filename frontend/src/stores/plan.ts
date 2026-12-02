@@ -12,6 +12,7 @@ import {
   savePlanBlock,
   setPlanBlockStatus,
 } from '@/api/plan'
+import { parseBindingErrorCode } from '@/lib/bindingError'
 import { deferHiddenRefresh } from '@/lib/hiddenRefresh'
 import { useUIVisibilityStore } from '@/stores/uiVisibility'
 
@@ -169,8 +170,7 @@ export const usePlanStore = defineStore('plan', () => {
 
 /** Binding errors arrive as "daygo:<code>: <message>". */
 export function writeErrorOf(cause: unknown): PlanWriteError {
-  const text = cause instanceof Error ? cause.message : String(cause)
-  const code = /daygo:([a-z_]+):/.exec(text)?.[1]
+  const code = parseBindingErrorCode(cause)
   if (code === 'invalid_argument') return 'invalid'
   if (code === 'not_capture_owner') return 'readonly'
   return 'failed'

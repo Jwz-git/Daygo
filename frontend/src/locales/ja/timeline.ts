@@ -294,6 +294,7 @@ export default {
   },
   search: {
     open: 'タイムラインを検索',
+    openShortcut: 'タイムラインを検索（{key}）',
     title: 'タイムラインを検索',
     placeholder: 'タイトル・要約・アプリ・カテゴリを検索…',
     clear: '検索をクリア',
@@ -312,5 +313,11 @@ export default {
     loadMore: 'さらに読み込む',
     loadingMore: '読み込み中…',
     resultsLabel: '検索結果',
+    error: {
+      invalid_argument: '検索条件が無効です。100 文字・8 語以内で入力してください。',
+      database_error: '履歴を読み込めませんでした。もう一度お試しください。',
+      unavailable: '現在タイムライン検索は利用できません。',
+      failed: '検索に失敗しました。もう一度お試しください。',
+    },
   },
 }

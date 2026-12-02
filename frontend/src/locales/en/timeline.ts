@@ -296,6 +296,7 @@ export default {
   },
   search: {
     open: 'Search timeline',
+    openShortcut: 'Search timeline ({key})',
     title: 'Search timeline',
     placeholder: 'Search titles, summaries, apps or categories…',
     clear: 'Clear search',
@@ -314,5 +315,11 @@ export default {
     loadMore: 'Load more',
     loadingMore: 'Loading more…',
     resultsLabel: 'Search results',
+    error: {
+      invalid_argument: 'Invalid search query: keep it within 100 characters and 8 terms.',
+      database_error: 'Could not read timeline history. Please try again.',
+      unavailable: 'Timeline search is unavailable right now.',
+      failed: 'Search failed. Please try again.',
+    },
   },
 }

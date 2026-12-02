@@ -294,6 +294,7 @@ export default {
   },
   search: {
     open: '타임라인 검색',
+    openShortcut: '타임라인 검색 ({key})',
     title: '타임라인 검색',
     placeholder: '제목, 요약, 앱 또는 카테고리 검색…',
     clear: '검색어 지우기',
@@ -312,5 +313,11 @@ export default {
     loadMore: '더 불러오기',
     loadingMore: '불러오는 중…',
     resultsLabel: '검색 결과',
+    error: {
+      invalid_argument: '검색 조건이 올바르지 않습니다. 100자, 8개 단어 이내로 입력하세요.',
+      database_error: '기록을 불러오지 못했습니다. 다시 시도하세요.',
+      unavailable: '지금은 타임라인 검색을 사용할 수 없습니다.',
+      failed: '검색하지 못했습니다. 다시 시도하세요.',
+    },
   },
 }

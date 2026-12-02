@@ -211,10 +211,27 @@ function handleTrackClick(event: MouseEvent): void {
   emit('clear')
 }
 
+async function revealCard(cardID: number): Promise<void> {
+  await nextTick()
+  const element = scroller.value
+  if (element === null) return
+  const placement = placedCards.value.find((entry) => entry.id === cardID)
+  if (placement === undefined) return
+  element.scrollTop = Math.max(0, placement.top - element.clientHeight * 0.28)
+}
+
 async function revealRelevantTime(): Promise<void> {
   await nextTick()
   const element = scroller.value
   if (element === null) return
+
+  if (props.selectedCardID !== null) {
+    const selectedPlacement = placedCards.value.find((entry) => entry.id === props.selectedCardID)
+    if (selectedPlacement !== undefined) {
+      element.scrollTop = Math.max(0, selectedPlacement.top - element.clientHeight * 0.28)
+      return
+    }
+  }
 
   const firstEventTs = Math.min(
     ...props.cards.map((card) => card.startTs),
@@ -229,6 +246,8 @@ async function revealRelevantTime(): Promise<void> {
   const targetTop = placed(targetTs, targetTs).top
   element.scrollTop = Math.max(0, targetTop - element.clientHeight * 0.28)
 }
+
+defineExpose({ revealCard })
 
 useVisibleInterval(() => { nowTs.value = Math.floor(Date.now() / 1000) }, 15_000)
 onMounted(() => { void revealRelevantTime() })

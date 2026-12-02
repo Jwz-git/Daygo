@@ -294,6 +294,7 @@ export default {
   },
   search: {
     open: '搜索时间线',
+    openShortcut: '搜索时间线（{key}）',
     title: '搜索时间线',
     placeholder: '搜索标题、摘要、应用或分类…',
     clear: '清空搜索',
@@ -312,5 +313,11 @@ export default {
     loadMore: '加载更多',
     loadingMore: '正在加载更多…',
     resultsLabel: '搜索结果',
+    error: {
+      invalid_argument: '搜索条件无效：请将关键词控制在 100 个字符和 8 个词以内。',
+      database_error: '读取历史记录失败，请稍后重试。',
+      unavailable: '当前环境暂不支持时间线搜索。',
+      failed: '搜索暂时失败，请稍后重试。',
+    },
   },
 }

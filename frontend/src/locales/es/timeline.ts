@@ -294,6 +294,7 @@ export default {
   },
   search: {
     open: 'Buscar en la cronología',
+    openShortcut: 'Buscar en la cronología ({key})',
     title: 'Buscar en la cronología',
     placeholder: 'Buscar títulos, resúmenes, apps o categorías…',
     clear: 'Borrar búsqueda',
@@ -312,5 +313,11 @@ export default {
     loadMore: 'Cargar más',
     loadingMore: 'Cargando más…',
     resultsLabel: 'Resultados de búsqueda',
+    error: {
+      invalid_argument: 'Consulta no válida: mantén la búsqueda dentro de 100 caracteres y 8 términos.',
+      database_error: 'No se pudo leer el historial. Inténtalo de nuevo.',
+      unavailable: 'La búsqueda en la cronología no está disponible ahora mismo.',
+      failed: 'Error al buscar. Inténtalo de nuevo.',
+    },
   },
 }

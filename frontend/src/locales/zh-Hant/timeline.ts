@@ -294,6 +294,7 @@ export default {
   },
   search: {
     open: '搜尋時間線',
+    openShortcut: '搜尋時間線（{key}）',
     title: '搜尋時間線',
     placeholder: '搜尋標題、摘要、應用或分類…',
     clear: '清除搜尋',
@@ -312,5 +313,11 @@ export default {
     loadMore: '載入更多',
     loadingMore: '正在載入更多…',
     resultsLabel: '搜尋結果',
+    error: {
+      invalid_argument: '搜尋條件無效：請將關鍵字控制在 100 個字元和 8 個詞以內。',
+      database_error: '讀取歷史記錄失敗，請稍後重試。',
+      unavailable: '目前環境暫不支援時間線搜尋。',
+      failed: '搜尋暫時失敗，請稍後重試。',
+    },
   },
 }

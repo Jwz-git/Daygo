@@ -294,6 +294,7 @@ export default {
   },
   search: {
     open: 'Zeitachse durchsuchen',
+    openShortcut: 'Zeitachse durchsuchen ({key})',
     title: 'Zeitachse durchsuchen',
     placeholder: 'Titel, Zusammenfassungen, Apps oder Kategorien suchen…',
     clear: 'Suche leeren',
@@ -312,5 +313,11 @@ export default {
     loadMore: 'Mehr laden',
     loadingMore: 'Weitere Ergebnisse werden geladen…',
     resultsLabel: 'Suchergebnisse',
+    error: {
+      invalid_argument: 'Ungültige Suchanfrage: höchstens 100 Zeichen und 8 Begriffe.',
+      database_error: 'Verlauf konnte nicht gelesen werden. Bitte erneut versuchen.',
+      unavailable: 'Die Zeitachsen-Suche ist derzeit nicht verfügbar.',
+      failed: 'Suche fehlgeschlagen. Bitte erneut versuchen.',
+    },
   },
 }
