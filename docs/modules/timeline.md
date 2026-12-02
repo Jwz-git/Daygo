@@ -15,6 +15,7 @@
 [人工输入保留决策](../decisions/timeline-human-card-preservation.md)、
 [输出预算决策](../decisions/timeline-output-budget.md)、
 [短单卡折叠决策](../decisions/timeline-short-single-card-merge.md)、
+[时间线搜索决策](../decisions/timeline-search.md)、
 [Gemini 原始视频决策](../decisions/providers-gemini-video.md)。
 
 ## 当前状态与证据
@@ -37,8 +38,8 @@
 | 分类 | 按 ID 保存（保留目标 / 计划引用，名称互换事务化），真删除遵循外键策略；v24 `archetype` 元类型；首次引导专用 `ApplyCategoryPreset`（七个职业预设，引导完成后返回 `conflict`）；分类向导三段布局与取色画布；删除后旧卡显示原分类名与灰色 | 用户确认 |
 | 网站 / 应用图标 | `internal/favicon` 按来源权威性与解码尺寸打分（站点、Google S2、icon.horse，均失败时回退首页 HTML 图标），过滤通用占位图；跨主机并发上限 12，磁盘缓存 `v2:` 前缀、14 天 TTL、按数量与字节淘汰，负缓存有时限；内存 memo 预算 Go 8 MiB、前端 favicon 4 MiB / 应用身份 8 MiB；前端优先显示本机应用图标 | Go race 夹具与前端单测；11-23 质量改动的真实桌面 WebView 与 Windows 展示未验证；多实例共享目录可能暂时超出预算 |
 
-**未实现 / 未定**：搜索（AUD-07，2026-11-30 定为下一优先，先在 `docs/decisions/` 落定匹配字段与语义，
-再补查询 / 分页 / 匿名数据夹具与绑定，以真实历史定位闭环为完成标准）；空闲短路在生产中不生效（AUD-01）；
+**未实现 / 未定**：搜索（AUD-07，匹配与分页语义已决定，待实现查询 / 分页 / 绑定并用匿名数据验证，
+以真实历史定位闭环为完成标准）；空闲短路在生产中不生效（AUD-01）；
 `Media.EncodeVideo` 与 timelapse。
 
 **已知边界**：auth 类失败批次在 UI 上标为“不会自动重试”，但 `RequeueFailed` 仍按状态 / 冷却 / 尝试次数

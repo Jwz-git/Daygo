@@ -285,7 +285,7 @@ export function toApiError(e: unknown): ApiError {
 |------|----------|----------|------|------|-----------|
 | `GetTimelineDay(day string) (TimelineDayDTO, error)` | timeline | time / cards | 读 | — | `invalid_argument` `database_error` |
 | `GetCard(cardID int64) (TimelineCardDTO, error)` | timeline | cards | 读 | — | `not_found` |
-| `SearchCards(query string, limit int) ([]TimelineCardDTO, error)` | timeline | cards 搜索 | 读 | — | `invalid_argument` |
+| `SearchCards(req CardSearchRequestDTO) (CardSearchResultDTO, error)`（规划中） | timeline | cards 搜索 | 读（含只读实例） | — | `invalid_argument` `database_error` |
 | `UpdateCardCategory(cardID int64, category string) error` | timeline | cards / 分类 / 写入锁 | 写·幂等 | `timeline:updated` | `not_found` `invalid_argument` |
 | `UpdateCardTitle(cardID int64, title string) error` | timeline | cards / 写入锁 | 写·幂等 | `timeline:updated` | 同上 |
 | `UpdateCardSummary(cardID int64, text string) error` | timeline | cards / 写入锁 | 写·幂等（空串清除） | `timeline:updated` | `not_found` |
@@ -309,6 +309,9 @@ export function toApiError(e: unknown): ApiError {
 | `ClearCardRating(cardID int64) error` | timeline | card_ratings / 写入锁 | 写·幂等 | — | `invalid_argument` `not_capture_owner` |
 | `ClearHistoryData() error`（测试专用） | timeline | storage / 写入锁 / 录制空闲 | 写·非幂等 | `timeline:updated` `journal:updated` `goal:updated` | `permission_denied`（正式构建） `not_capture_owner` `conflict` `database_error` |
 
+- `SearchCards`（规划中）的空白查询、查询超长、拆词超限、非法日期、倒序日期、
+  越界页大小或非法游标返回 `invalid_argument`；读库失败返回 `database_error`。
+  匹配、排序、分页与片段规则见 [时间线搜索决策](decisions/timeline-search.md)。
 - `UpdateCardCategory` 的 `category` 必须是现有**用户**分类**名称**；不存在或为内置
   分类（`System` / `Idle`，由流水线赋值）时返回 `invalid_argument`，**不得**自动创建
   分类。
@@ -755,6 +758,32 @@ type TimelineCardDTO struct {
     DurationMinutes       float64          `json:"durationMinutes"`   // 当前日可见时间片的分钟数
 }
 
+// 以下三个为规划中的 SearchCards 契约；匹配与分页规则见时间线搜索决策。
+type CardSearchRequestDTO struct {
+    Query    string `json:"query"`    // 去首尾空白后 1–100 rune，按空白拆分后最多 8 个词
+    FromDay  string `json:"fromDay"`  // 可空，包含当天，yyyy-MM-dd 逻辑日
+    ToDay    string `json:"toDay"`    // 可空，包含当天，不能早于 fromDay
+    Category string `json:"category"` // 可空，按存储名精确匹配
+    Limit    int    `json:"limit"`    // 0 表示 20，显式上限允许 1–50
+    Cursor   string `json:"cursor"`   // 不透明串，空表示第一页
+}
+
+type CardSearchResultDTO struct {
+    Items      []CardSearchHitDTO `json:"items"`
+    NextCursor string             `json:"nextCursor"` // 空表示没有更多
+}
+
+type CardSearchHitDTO struct {
+    CardID     int64  `json:"cardId"`
+    Day        string `json:"day"`
+    StartTs    int64  `json:"startTs"`
+    EndTs      int64  `json:"endTs"`
+    Category   string `json:"category"`
+    Title      string `json:"title"`
+    MatchField string `json:"matchField"` // title | summary | detailedSummary | appSite | category | subcategory
+    Snippet    string `json:"snippet"`    // 最多 160 rune，截断处含 …
+}
+
 type DistractionDTO struct {
     ID              string  `json:"id"`        // metadata 中缺失时由 Go 生成，保持稳定
     StartTime       string  `json:"startTime"` // 时钟串
@@ -834,6 +863,12 @@ type RecordingStateDTO struct {
     IsCaptureOwner  bool    `json:"isCaptureOwner"`
     ActiveDisplayID *string `json:"activeDisplayId"` // 平台 opaque ID，不解析其格式
     LastFrameAtTs   *int64  `json:"lastFrameAtTs"` // 看门狗依据，见风险 C-2
+    Warning         *RecordingWarningDTO `json:"warning"` // 规划中；无告警时为 null
+}
+
+type RecordingWarningDTO struct {
+    Kind    string `json:"kind"`    // 封闭集：no_frames
+    SinceTs int64  `json:"sinceTs"` // 看门狗计时起点的 Unix 秒
 }
 
 // ---------- 设置与分类 ----------
@@ -1242,10 +1277,19 @@ Windows 的错误、取消与关闭更新弹窗回调均清除 `checking`。安�
 | `recording:state` | 状态 | `{state, lastFrameAtTs?}` | 状态变动、错误及恢复时重读状态。健康帧只携带状态与最新帧时间戳 |
 | `batch:progress` | 状态 | `{batchId: number, step: string, day: string}` | 流水线阶段推进（**规划中，当前不发送**） |
 | `batch:failed` | 状态 | `TimelineFailureDTO` | 批次进入失败终态 |
-| `recording:warning` | 状态 | `{kind: string, sinceTs: number}` | 看门狗：`capturing` 但超过 `interval × 5` 无帧（**规划中，当前不发送**） |
+| `recording:warning` | 状态 | `{kind: string, sinceTs: number}` | 看门狗置位时发送一次，清除前不重复发送（**规划中，当前不发送**） |
 | `update:available` | 状态 | `UpdaterStateDTO` | 发现新版本 |
 
 不设 `capabilities:changed` / `permission:changed`：写入 / 捕获所有者锁只在启动时获取，运行期间能力不变，前端以 `Get*` 返回的 `CapabilitiesDTO` 为准；授权状态由前端在开始录制前经 `GetPermissionState` 主动查询；macOS 新授予的屏幕录制权限要重启进程才生效（`RelaunchForPermission`），会话内没有需要推送的授权变化。`batch:progress` 与 `recording:warning` 已定常量但尚无发送方，前端不得依赖它们；在实现前进度与失败只能经 `timeline:updated` / `batch:failed` 后重新拉取获得。
+
+捕获看门狗（规划中）独立于捕获循环，只在 `capturing` 时计时。取最近一次提交帧与最近一次
+进入 `capturing` 两者中较晚的时间为 `anchor`。进入包括首次开始、用户暂停到期以及系统唤醒 /
+解锁恢复。当 `now - anchor > 5 × captureIntervalSeconds` 时置位 `no_frames`，`sinceTs`
+为 `anchor` 的 Unix 秒。修改捕获间隔后按新间隔重新判定。新帧提交或离开
+`capturing` 时清除，告警清除无独立事件。前端在本地 `warning` 非空且收到带
+`lastFrameAtTs` 的 `recording:state` 时调用 `GetRecordingState` 重读；状态变化沿用既有重读路径。
+原生状态栏和 macOS 状态面板在告警中使用现有失败文案与警告图标。置位和清除各记一行，
+仅含告警类型和时间。停止录制时看门狗退出。
 
 三条实现约束：
 
