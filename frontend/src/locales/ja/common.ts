@@ -12,6 +12,14 @@ export default {
     edit: '編集',
     delete: '削除',
   },
+  navigation: {
+    previousDay: '前の日（←）',
+    nextDay: '次の日（→）',
+    today: '今日（T）',
+    previousWeek: '前の週（←）',
+    nextWeek: '次の週（→）',
+    thisWeek: '今週（T）',
+  },
   duration: {
     minutes: '{count} 分',
     hours: '{count} 時間',

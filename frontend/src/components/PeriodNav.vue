@@ -15,6 +15,7 @@ const props = defineProps<{
   canBackward: boolean
   canForward: boolean
   currentLabel: string
+  currentTitle?: string
   currentDisabled?: boolean
 }>()
 
@@ -51,6 +52,7 @@ const { t } = useI18n()
     <button
       type="button"
       class="period-nav__current"
+      :title="props.currentTitle"
       :disabled="props.currentDisabled"
       @click="emit('current')"
     >

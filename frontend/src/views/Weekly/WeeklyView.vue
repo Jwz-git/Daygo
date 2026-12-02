@@ -9,6 +9,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import PeriodNav from '@/components/PeriodNav.vue'
 import { registerWindowView, takeRestoredWeek } from '@/lib/windowResume'
 import { shiftCalendarDate } from '@/lib/calendarDate'
+import { hasActiveDomOverlay, resolvePageShortcut } from '@/lib/shortcuts'
 import { useWeeklyStore } from '@/stores/weekly'
 import { useTokenUsageVisibilityStore } from '@/stores/tokenUsageVisibility'
 
@@ -62,15 +63,35 @@ const releaseView = registerWindowView(() => {
   const start = dashboard.value.weekStart
   return { route: 'weekly', day: start === weekly.currentWeekStart ? '' : start, cardId: 0 }
 })
+function onKeydown(event: KeyboardEvent): void {
+  const action = resolvePageShortcut('weekly', event, {
+    canBackward: navigationAvailable.value,
+    canForward: canNavigateForward.value,
+    canCurrent: true,
+    hasOpenOverlay: hasActiveDomOverlay(document),
+    activeElement: document.activeElement,
+  })
+  if (action === null) return
+  event.preventDefault()
+  if (action === 'previous') weekly.navigate(-1)
+  else if (action === 'next') weekly.navigate(1)
+  else if (action === 'current') void weekly.load()
+}
+
 onBeforeUnmount(releaseView)
 onMounted(async () => {
   mounted = true
+  document.addEventListener('keydown', onKeydown)
   weekly.startEvents()
   await weekly.load()
   if (mounted && requestedWeek && requestedWeek !== dashboard.value?.weekStart) await weekly.load(requestedWeek)
 })
 
-onBeforeUnmount(() => { mounted = false; weekly.stopListening() })
+onBeforeUnmount(() => {
+  mounted = false
+  document.removeEventListener('keydown', onKeydown)
+  weekly.stopListening()
+})
 </script>
 
 <template>
@@ -79,11 +100,12 @@ onBeforeUnmount(() => { mounted = false; weekly.stopListening() })
       <template #lead>
         <PeriodNav
           :label="t('weekly.navigation.label')"
-          :backward-title="navigationAvailable ? t('common.action.previous') : t('weekly.navigation.backendRequired')"
-          :forward-title="navigationAvailable ? t('common.action.next') : t('weekly.navigation.backendRequired')"
+          :backward-title="navigationAvailable ? t('common.navigation.previousWeek') : t('weekly.navigation.backendRequired')"
+          :forward-title="navigationAvailable ? t('common.navigation.nextWeek') : t('weekly.navigation.backendRequired')"
           :can-backward="navigationAvailable"
           :can-forward="canNavigateForward"
           :current-label="t('weekly.navigation.current')"
+          :current-title="t('common.navigation.thisWeek')"
           @navigate="(offset) => weekly.navigate(offset)"
           @current="weekly.load()"
         />

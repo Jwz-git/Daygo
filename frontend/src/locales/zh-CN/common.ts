@@ -12,6 +12,14 @@ export default {
     edit: '编辑',
     delete: '删除',
   },
+  navigation: {
+    previousDay: '上一天（←）',
+    nextDay: '下一天（→）',
+    today: '今天（T）',
+    previousWeek: '上一周（←）',
+    nextWeek: '下一周（→）',
+    thisWeek: '本周（T）',
+  },
   duration: {
     minutes: '{count} 分钟',
     hours: '{count} 小时',

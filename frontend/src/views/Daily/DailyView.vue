@@ -11,6 +11,7 @@ import DevelopmentBadge from '@/components/DevelopmentBadge.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PeriodNav from '@/components/PeriodNav.vue'
 import { calendarDayQuery, shiftCalendarDate } from '@/lib/calendarDate'
+import { hasActiveDomOverlay, resolvePageShortcut } from '@/lib/shortcuts'
 import { safeTimeZone } from '@/lib/timeZone'
 import { useDailyStore } from '@/stores/daily'
 import { useTokenUsageVisibilityStore } from '@/stores/tokenUsageVisibility'
@@ -110,13 +111,32 @@ const releaseView = registerWindowView(() => {
 })
 onBeforeUnmount(releaseView)
 
+function onKeydown(event: KeyboardEvent): void {
+  const action = resolvePageShortcut('daily', event, {
+    canBackward: canNavigateBackward.value,
+    canForward: canNavigateForward.value,
+    canCurrent: dayNavigationAvailable.value || usingDevelopmentFixture.value,
+    hasOpenOverlay: showCalendar.value || hasActiveDomOverlay(document),
+    activeElement: document.activeElement,
+  })
+  if (action === null) return
+  event.preventDefault()
+  if (action === 'previous') navigate(-1)
+  else if (action === 'next') navigate(1)
+  else if (action === 'current') goToToday()
+}
+
 onMounted(() => {
   daily.startEvents()
+  document.addEventListener('keydown', onKeydown)
 })
 
 watch(() => route.query.day, () => void daily.load(routeDay()), { immediate: true })
 
-onBeforeUnmount(() => daily.stopListening())
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydown)
+  daily.stopListening()
+})
 </script>
 
 <template>
@@ -125,11 +145,12 @@ onBeforeUnmount(() => daily.stopListening())
       <template #lead>
         <PeriodNav
           :label="t('daily.navigation.label')"
-          :backward-title="dayNavigationAvailable ? t('common.action.previous') : t('daily.navigation.backendRequired')"
-          :forward-title="!dayNavigationAvailable ? t('daily.navigation.backendRequired') : canNavigateForward ? t('common.action.next') : t('daily.navigation.futureUnavailable')"
+          :backward-title="dayNavigationAvailable ? t('common.navigation.previousDay') : t('daily.navigation.backendRequired')"
+          :forward-title="!dayNavigationAvailable ? t('daily.navigation.backendRequired') : canNavigateForward ? t('common.navigation.nextDay') : t('daily.navigation.futureUnavailable')"
           :can-backward="canNavigateBackward"
           :can-forward="canNavigateForward"
           :current-label="t('common.action.today')"
+          :current-title="dayNavigationAvailable || usingDevelopmentFixture ? t('common.navigation.today') : t('daily.navigation.backendRequired')"
           :current-disabled="!dayNavigationAvailable && !usingDevelopmentFixture"
           @navigate="navigate"
           @current="goToToday"

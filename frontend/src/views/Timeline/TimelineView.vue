@@ -14,6 +14,7 @@ import { getTimelineDay } from '@/api/timeline'
 import { calendarDayQuery, shiftCalendarDate } from '@/lib/calendarDate'
 import { categoryLabel } from '@/lib/categoryLabel'
 import { delayUntilDayContextRefresh } from '@/lib/dayContextRefresh'
+import { hasActiveDomOverlay, resolvePageShortcut } from '@/lib/shortcuts'
 import { formatTimelineForClipboard } from '@/lib/timelineClipboard'
 import { formatTimeZoneName } from '@/lib/timeFormat'
 import { STATUS_PANEL_PLAN_HASH, registerWindowView, takeRestoredCardID } from '@/lib/windowResume'
@@ -503,11 +504,40 @@ if (resumeCard > 0 && route.hash !== STATUS_PANEL_PLAN_HASH) {
   })
 }
 
+function onKeydown(event: KeyboardEvent): void {
+  const action = resolvePageShortcut('timeline', event, {
+    canBackward: canNavigateBackward.value,
+    canForward: canNavigateForward.value,
+    canCurrent: dayNavigationAvailable.value || usingDevelopmentFixture.value,
+    hasSelection:
+      viewMode.value === 'week'
+        ? weekSelection.value !== null
+        : selectedCardID.value !== null || selectedFailureTs.value !== null,
+    hasOpenOverlay:
+      showCalendar.value ||
+      showCategoryManager.value ||
+      showReview.value ||
+      planPopover.value !== null ||
+      hasActiveDomOverlay(document),
+    activeElement: document.activeElement,
+  })
+  if (action === null) return
+  event.preventDefault()
+  if (action === 'previous') navigate(-1)
+  else if (action === 'next') navigate(1)
+  else if (action === 'current') goToToday()
+  else if (action === 'clearSelection') {
+    if (viewMode.value === 'week' && weekSelection.value !== null) closeWeekCard()
+    else timeline.selectCard(null)
+  }
+}
+
 onMounted(() => {
   timeline.startEvents(isFollowingToday)
   dayGoal.startListening()
   plan.startListening()
   recording.startListening()
+  document.addEventListener('keydown', onKeydown)
 })
 // A date change keeps the current day on screen until the next one arrives
 // (keep), so the track and the inspector update in place instead of being
@@ -532,6 +562,7 @@ watch(() => visibility.visible, (visible) => {
   else if ((context.value?.dayEndTs ?? 0) * 1000 > Date.now()) scheduleDayRefresh()
 })
 onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydown)
   stopDayRefresh()
   timeline.stopListening()
   dayGoal.stopListening()
@@ -540,16 +571,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="page timeline-page" @keydown.esc="timeline.selectCard(null)">
+  <div class="page timeline-page">
     <PageHeader :title="dateTitle" hide-title>
       <template #lead>
         <PeriodNav
           :label="t('timeline.navigation.label')"
-          :backward-title="dayNavigationAvailable ? t('common.action.previous') : t('timeline.navigation.backendRequired')"
-          :forward-title="!dayNavigationAvailable ? t('timeline.navigation.backendRequired') : canNavigateForward ? t('common.action.next') : t('timeline.navigation.futureUnavailable')"
+          :backward-title="dayNavigationAvailable ? t('common.navigation.previousDay') : t('timeline.navigation.backendRequired')"
+          :forward-title="!dayNavigationAvailable ? t('timeline.navigation.backendRequired') : canNavigateForward ? t('common.navigation.nextDay') : t('timeline.navigation.futureUnavailable')"
           :can-backward="canNavigateBackward"
           :can-forward="canNavigateForward"
           :current-label="t('common.action.today')"
+          :current-title="dayNavigationAvailable || usingDevelopmentFixture ? t('common.navigation.today') : t('timeline.navigation.backendRequired')"
           :current-disabled="!dayNavigationAvailable && !usingDevelopmentFixture"
           @navigate="navigate"
           @current="goToToday"

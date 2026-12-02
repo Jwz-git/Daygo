@@ -12,6 +12,14 @@ export default {
     edit: '편집',
     delete: '삭제',
   },
+  navigation: {
+    previousDay: '이전 날 (←)',
+    nextDay: '다음 날 (→)',
+    today: '오늘 (T)',
+    previousWeek: '이전 주 (←)',
+    nextWeek: '다음 주 (→)',
+    thisWeek: '이번 주 (T)',
+  },
   duration: {
     minutes: '{count}분',
     hours: '{count}시간',

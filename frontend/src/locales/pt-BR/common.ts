@@ -12,6 +12,14 @@ export default {
     edit: 'Editar',
     delete: 'Excluir',
   },
+  navigation: {
+    previousDay: 'Dia anterior (←)',
+    nextDay: 'Próximo dia (→)',
+    today: 'Hoje (T)',
+    previousWeek: 'Semana anterior (←)',
+    nextWeek: 'Próxima semana (→)',
+    thisWeek: 'Esta semana (T)',
+  },
   duration: {
     minutes: '{count} min',
     hours: '{count} h',
