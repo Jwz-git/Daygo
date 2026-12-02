@@ -10,6 +10,7 @@ import CalendarPopover from '@/components/CalendarPopover.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PeriodNav from '@/components/PeriodNav.vue'
 import type { PlanBlockDTO, PlanBlockStatus, TimelineCardDTO, TimelineDayDTO } from '@/api/dto'
+import { getTimelineSearchDevelopmentFixture } from '@/api/developmentFixtures'
 import { getTimelineDay } from '@/api/timeline'
 import { calendarDayQuery, shiftCalendarDate } from '@/lib/calendarDate'
 import { categoryLabel } from '@/lib/categoryLabel'
@@ -31,9 +32,11 @@ import PausePill from './PausePill.vue'
 import { ZERO_REVIEW_TOTALS, type ReviewTotals } from './review'
 import PlanBlockPopover from './PlanBlockPopover.vue'
 import TimelineInspector from './TimelineInspector.vue'
+import TimelineSearchPanel from './TimelineSearchPanel.vue'
 import TimelineStatePanel from './TimelineStatePanel.vue'
 import TimelineTrack from './TimelineTrack.vue'
 import TimelineWeekView from './TimelineWeekView.vue'
+import type { TimelineSearchRange, TimelineSearchStatus } from './searchTypes'
 import { cardRegenerationFailureKey } from './cardRegenerationFailure'
 import { buildWeekColumns } from './weekLayout'
 import { safeCategoryColor } from './layout'
@@ -186,6 +189,24 @@ function selectDayFromWeek(dayKey: string): void {
 }
 
 const showCalendar = ref(false)
+const showSearch = ref(false)
+const searchQuery = ref('')
+const searchRange = ref<TimelineSearchRange>('all')
+const searchCategory = ref('')
+
+const searchCategoryOptions = computed(() =>
+  filterCategories.value.map((category) => ({ name: category.name, colorHex: category.colorHex })),
+)
+
+const searchPreviewHits = computed(() => {
+  if (!usingDevelopmentFixture.value) return []
+  return getTimelineSearchDevelopmentFixture(searchQuery.value, searchCategory.value) ?? []
+})
+
+const searchStatus = computed<TimelineSearchStatus>(() => {
+  if (searchQuery.value.trim() === '') return 'empty'
+  return searchPreviewHits.value.length > 0 ? 'results' : 'no-results'
+})
 
 function pickDate(dayKey: string): void {
   showCalendar.value = false
@@ -481,7 +502,7 @@ const unregisterWindow = registerWindowView(() => {
   if (route.name !== 'timeline' || !day.value || day.value.day !== context.value?.day ||
       viewMode.value !== 'day' || switching.value || state.value === 'loading' ||
       categoryFilter.value || selectedFailureTs.value !== null || pendingAction.value || actionError.value ||
-      plan.pending || dayGoal.saving || recording.pendingAction || showCalendar.value ||
+      plan.pending || dayGoal.saving || recording.pendingAction || showCalendar.value || showSearch.value ||
       showCategoryManager.value || showReview.value || planPopover.value ||
       route.hash === STATUS_PANEL_PLAN_HASH || Object.keys(route.query).some(key => key !== 'day')) return null
   return { route: 'timeline', day: selectedCardID.value ? day.value.day : routeDay(), cardId: selectedCardID.value ?? 0 }
@@ -515,6 +536,7 @@ function onKeydown(event: KeyboardEvent): void {
         : selectedCardID.value !== null || selectedFailureTs.value !== null,
     hasOpenOverlay:
       showCalendar.value ||
+      showSearch.value ||
       showCategoryManager.value ||
       showReview.value ||
       planPopover.value !== null ||
@@ -608,6 +630,16 @@ onBeforeUnmount(() => {
               />
             </Transition>
           </div>
+          <button
+            type="button"
+            class="tool-button"
+            :title="t('timeline.search.open')"
+            :aria-label="t('timeline.search.open')"
+            :aria-expanded="showSearch"
+            @click="showSearch = !showSearch"
+          >
+            <DgIcon name="search" :size="15" />
+          </button>
           <div class="mode-toggle" role="tablist" :aria-label="t('timeline.mode.label')">
             <button
               v-for="mode in (['day', 'week'] as const)"
@@ -891,6 +923,26 @@ onBeforeUnmount(() => {
         />
       </div>
     </Teleport>
+
+    <TimelineSearchPanel
+      v-if="showSearch"
+      :query="searchQuery"
+      :range="searchRange"
+      :category="searchCategory"
+      :categories="searchCategoryOptions"
+      :hits="searchPreviewHits"
+      :status="searchStatus"
+      :has-more="false"
+      :loading-more="false"
+      :error-message="null"
+      :time-zone="context?.timeZone ?? 'UTC'"
+      :using-development-fixture="usingDevelopmentFixture"
+      @update:query="searchQuery = $event"
+      @update:range="searchRange = $event"
+      @update:category="searchCategory = $event"
+      @select="showSearch = false"
+      @close="showSearch = false"
+    />
   </div>
 </template>
 

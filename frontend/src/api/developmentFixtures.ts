@@ -1,3 +1,5 @@
+import { foldAscii, splitSearchTerms } from '@/lib/searchHighlight'
+import type { TimelineSearchHit } from '@/views/Timeline/searchTypes'
 import type {
   CapabilitiesDTO,
   DailyRecapDTO,
@@ -265,4 +267,56 @@ function isApplicationNamesFixture(value: unknown): value is Record<string, stri
  */
 export async function getApplicationNamesDevelopmentFixture(): Promise<Record<string, string> | null> {
   return fetchDevelopmentFixture('/__daygo_dev__/applications', isApplicationNamesFixture)
+}
+
+/**
+ * Anonymous search results for Vite development preview only. Guarded by
+ * `import.meta.env.DEV` so production bundles tree-shake the sample payload out.
+ */
+export function getTimelineSearchDevelopmentFixture(
+  query: string,
+  category = '',
+): TimelineSearchHit[] | null {
+  if (!import.meta.env.DEV || !canUseDevelopmentTestData()) return null
+  const terms = splitSearchTerms(query).map(foldAscii)
+  if (terms.length === 0) return []
+
+  const sampleHits: readonly TimelineSearchHit[] = [
+    {
+      cardId: 1002,
+      day: '2026-09-11',
+      startTs: 1789090200,
+      endTs: 1789093800,
+      category: '专注工作',
+      title: '编写接口测试与搜索面板布局',
+      matchField: 'title',
+      snippet: '整理时间线搜索筛选条、浅深色样式与高亮片段渲染逻辑，补齐单元测试用例。',
+    },
+    {
+      cardId: 1000,
+      day: '2026-09-11',
+      startTs: 1789088400,
+      endTs: 1789089300,
+      category: '沟通',
+      title: '回复消息与同步进度',
+      matchField: 'summary',
+      snippet: '在聊天工具里回复同事关于 API 契约和发版检查项的消息。',
+    },
+    {
+      cardId: 901,
+      day: '2026-09-10',
+      startTs: 1789005600,
+      endTs: 1789008300,
+      category: '规划',
+      title: '梳理本周任务优先级',
+      matchField: 'summary',
+      snippet: '整理键盘导航、搜索交互与异常告警提示的验收清单。',
+    },
+  ]
+
+  return sampleHits.filter((hit) => {
+    if (category !== '' && hit.category !== category) return false
+    const haystack = foldAscii(`${hit.title} ${hit.snippet} ${hit.category}`)
+    return terms.every((term) => haystack.includes(term))
+  })
 }
