@@ -36,3 +36,20 @@ func TestCapturePermissionWithoutSystem(t *testing.T) {
 func (c capturePermissionFixture) Capture(ctx context.Context, req platform.CaptureRequest) (platform.CaptureResult, error) {
 	return c.inner.Capture(ctx, req)
 }
+
+func TestRecordingStateSurvivesCapturePermissionFailure(t *testing.T) {
+	b := newBackend(systemClock{}, nil, nil, true, true)
+	b.setCapture(capturePermissionFixture{inner: fake.NewCapture(), err: &platform.CaptureError{Code: platform.CaptureUnsupported}})
+	got, err := b.GetRecordingState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.State != RecordingStateIdle || got.Permission != "unknown" || !got.IsCaptureOwner || got.Reason == nil || *got.Reason != "capture_unsupported" {
+		t.Fatalf("lost recorder state: %+v", got)
+	}
+	b.setCapture(capturePermissionFixture{inner: fake.NewCapture(), permission: platform.PermissionGranted})
+	got, err = b.GetRecordingState()
+	if err != nil || got.Permission != "granted" || got.Reason != nil {
+		t.Fatalf("recovery: %+v %v", got, err)
+	}
+}

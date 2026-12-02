@@ -36,6 +36,7 @@ export const useRecordingStore = defineStore('recording', () => {
   const error = ref<string | null>(null)
   const lifecycle = computed(() => lifecycleOf(snapshot.value?.state))
   const canControl = computed(() => snapshot.value?.isCaptureOwner === true)
+  const captureUnavailable = computed(() => snapshot.value?.permission === 'unknown')
   // Set when a start was blocked because screen recording is not authorized.
   // The UI shows the grant-and-restart guidance while this is true.
   const permissionRequired = ref(false)
@@ -155,6 +156,7 @@ export const useRecordingStore = defineStore('recording', () => {
 
   async function perform(action: RecordingAction, minutes = 0): Promise<void> {
     if (pendingAction.value !== null || !canControl.value) return
+    if ((action === 'start' || action === 'resume') && captureUnavailable.value) return
     if (action === 'start' && !(await ensureScreenRecordingPermission())) return
     pendingAction.value = action
     error.value = null
@@ -180,6 +182,7 @@ export const useRecordingStore = defineStore('recording', () => {
     pendingAction,
     error,
     canControl,
+    captureUnavailable,
     permissionRequired,
     refresh,
     startListening,

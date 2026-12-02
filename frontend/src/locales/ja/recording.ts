@@ -1,11 +1,18 @@
 export default {
   state: {
+    unavailable: "利用不可",
     loading: '状態を読み込み中',
     unknown: '状態不明',
     idle: '記録はオフ',
     starting: '起動中',
     capturing: '記録中',
     paused: '記録を一時停止中',
+  },
+  unavailable: {
+    title: "記録サービスを利用できません",
+    body: "画面キャプチャが利用できるか確認できません。システム権限やキャプチャサービスを確認してから、再確認してください。",
+    gnome: "GNOME 46 では Daygo 拡張機能を有効にしてください。初回インストール後は作業を保存し、ログアウトして再ログインしてから拡張機能を有効にします。",
+    retry: "再確認",
   },
   pill: {
     pausedFor: 'Daygo は一時停止中 {time}',

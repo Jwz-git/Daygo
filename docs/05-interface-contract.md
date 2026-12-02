@@ -815,7 +815,7 @@ type RecordingStateDTO struct {
     StopCause       *string `json:"stopCause"`     // idle 时最近停止来源：requested|shutdown|update|storage_migration|capture_failure|context_cancelled；启动时清空
     UserPaused      bool    `json:"userPaused"`    // 用户主动暂停，区别于系统事件暂停
     PauseEndsAtTs   *int64  `json:"pauseEndsAtTs"` // 定时暂停到期时刻；无限期为 null
-    Permission      string  `json:"permission"`    // granted|denied|not_determined
+    Permission      string  `json:"permission"`    // granted|denied|not_determined|unknown
     IsCaptureOwner  bool    `json:"isCaptureOwner"`
     ActiveDisplayID *string `json:"activeDisplayId"` // 平台 opaque ID，不解析其格式
     LastFrameAtTs   *int64  `json:"lastFrameAtTs"` // 看门狗依据，见风险 C-2
@@ -2058,3 +2058,12 @@ type ChatMessageDTO struct {
 GNOME 内部 D-Bus 返回状态与有界 PNG，不接收输出路径；Go 负责 JPEG 和原子落盘。
 隐私兼容性 Supported=false：非空名单无法排除画面时返回 privacy_unsupported，
 前台命中返回 blocked 并生成脱敏单帧段。详见[Linux 决策](decisions/recording-screen-capture-linux.md#7-2026-12-01-增量决策gnome-扩展离散截图试点)。
+
+### 2026-12-02 录制状态与截图服务可用性
+
+`GetRecordingState` 在截图权限查询失败时仍返回 recorder 状态、所有权、暂停和最近帧信息；
+`permission=unknown` 表示无法确认权限，不代表授权通过；`reason` 为脱敏错误码。
+`GetPermissionState` 仍返回原有错误。前端显示可点击的服务不可用提示和重新检查入口，
+unknown 时不发送开始 / 恢复请求；重新查询成功后恢复正常控制。
+明确更新原 `TestM1BindingErrorsAreAppErrors` 中“缺 System 时整个状态查询报错”的期望，
+保留权限查询失败和其它绑定错误原契约。

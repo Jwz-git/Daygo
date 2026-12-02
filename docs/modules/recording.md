@@ -1,5 +1,26 @@
 # recording — 常驻录制
 
+## 2026-12-02 修复扩展未连接时前端状态未知
+
+复现：Linux 扩展尚未被当前 Shell 加载时，`ScreenRecordingPermission` 返回 unsupported，
+`GetRecordingState` 随之失败，前端没有快照、无法取得所有权，按钮显示状态未知并禁用。
+现将权限失败与 recorder 状态解耦：状态快照保留，permission=unknown 并提供脱敏 reason；
+前端九语言显示“服务不可用”，点击说明和重新检查，权限恢复后可继续操作。
+unknown 不等于授权成功，store 拒绝开始 / 恢复，不改变录制状态机。
+匿名 Go 夹具先复现旧查询报错；新夹具验证失败仍保留 idle / owner，以及服务恢复读回 granted。
+前端夹具覆盖未知权限不启动与刷新恢复；旧缺 System 绑定夹具的期望显式调整为返回快照。
+定向 Go 状态 / 权限回归、前端 323 项测试（含实际组件 SSR 文案与可点击性）、
+类型检查与前端打包通过。`./scripts/gate.sh` 退出 0：三平台纯 Go 构建、Go 测试、
+323 项前端测试、9 项扩展测试、类型检查 / 打包和文档检查通过；Windows 安装器
+16 项中 12 项因平台条件跳过。临时诊断文件格式化后，单独复核 `gofmt -l .` 无输出。
+`CGO_ENABLED=1 go build -tags daygo_desktop -o build/bin/Daygo ./cmd/daygo` 通过。
+真实用户会话已识别并启用扩展（ACTIVE），生产 Go 适配器查询 granted，未输出令牌；
+只读确认屏蔽项数量为 0。本机构建 `build/bin/Daygo` 后启动，系统无障碍接口仅匹配
+Daygo 的录制按钮，确认其状态为 capturing；同一进程存活，最近一分钟 2 帧已落库。
+未读取或输出屏幕内容、窗口标题或凭据；这次短测不替代关窗十分钟与休眠 / 多屏验收。
+回退可撤销本次绑定 / store / 文案改动；不会卸载扩展或删除录制。
+
+
 ## 2026-12-01 Linux GNOME 46 离散截图试点
 
 用户批准配套 GNOME 扩展路径；实现纯 Go D-Bus Capture、主屏离散截图、可选鼠标、

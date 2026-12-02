@@ -9,10 +9,10 @@ import { useUIVisibilityStore } from '@/stores/uiVisibility'
 
 const store = useRecordingStore()
 const visibility = useUIVisibilityStore()
-const { lifecycle, loading, permissionRequired, snapshot } = storeToRefs(store)
+const { lifecycle, loading, permissionRequired, snapshot, captureUnavailable } = storeToRefs(store)
 const { t, locale } = useI18n()
 
-const stateKey = computed(() => loading.value ? 'loading' : lifecycle.value ?? 'unknown')
+const stateKey = computed(() => loading.value ? 'loading' : captureUnavailable.value ? 'unavailable' : lifecycle.value ?? 'unknown')
 
 const action = computed<RecordingAction | null>(() => {
   if (loading.value) return null
@@ -32,6 +32,19 @@ const PAUSE_OPTIONS: readonly { minutes: number; labelKey: string }[] = [
   { minutes: 0, labelKey: 'recording.menuBar.pauseIndefinite' },
 ]
 const menuOpen = ref(false)
+const unavailableOpen = ref(false)
+const checkingCapture = ref(false)
+
+async function retryCapture(): Promise<void> {
+  if (checkingCapture.value) return
+  checkingCapture.value = true
+  try {
+    await store.refresh()
+    if (!captureUnavailable.value) unavailableOpen.value = false
+  } finally {
+    checkingCapture.value = false
+  }
+}
 const now = ref(Date.now())
 useVisibleInterval(() => { now.value = Date.now() }, 30_000)
 // A lifecycle change (including the backend's own auto-resume) dismisses the menu.
@@ -39,7 +52,7 @@ watch(lifecycle, () => { menuOpen.value = false })
 
 const displayLabel = computed(() => {
   const ends = snapshot.value?.pauseEndsAtTs
-  if (lifecycle.value === 'paused' && ends != null && ends * 1000 > now.value) {
+  if (!captureUnavailable.value && lifecycle.value === 'paused' && ends != null && ends * 1000 > now.value) {
     const time = new Date(ends * 1000).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
     return t('recording.menuBar.pausedUntil', { time })
   }
@@ -54,6 +67,7 @@ function onSelectPause(minutes: number): void {
 function closeMenu(): void { menuOpen.value = false }
 
 function onTriggerClick(): void {
+  if (captureUnavailable.value) { unavailableOpen.value = true; return }
   const a = action.value
   // Pausing opens the duration menu; the other transitions are immediate.
   if (a === 'pause') { menuOpen.value = !menuOpen.value; return }
@@ -81,7 +95,7 @@ function onDismiss(): void {
       class="recording-control__trigger"
       :class="`is-${stateKey}`"
       :title="displayLabel"
-      :disabled="action === null"
+      :disabled="loading || (action === null && !captureUnavailable)"
       :aria-expanded="action === 'pause' ? menuOpen : undefined"
       @click="onTriggerClick"
     >
@@ -108,6 +122,18 @@ function onDismiss(): void {
     </Transition>
 
     <Teleport to="body">
+      <div v-if="unavailableOpen" class="recording-permission" role="dialog" aria-modal="true" :aria-label="t('recording.unavailable.title')">
+        <div class="recording-permission__backdrop" @click="unavailableOpen = false" />
+        <div class="recording-permission__panel">
+          <h2 class="recording-permission__title">{{ t('recording.unavailable.title') }}</h2>
+          <p class="recording-permission__body">{{ t('recording.unavailable.body') }}</p>
+          <p v-if="snapshot?.reason === 'capture_unsupported'" class="recording-permission__body">{{ t('recording.unavailable.gnome') }}</p>
+          <div class="recording-permission__actions">
+            <button type="button" class="dg-button" @click="unavailableOpen = false">{{ t('recording.permission.dismiss') }}</button>
+            <button type="button" class="dg-button dg-button--primary" :disabled="checkingCapture" @click="retryCapture">{{ t('recording.unavailable.retry') }}</button>
+          </div>
+        </div>
+      </div>
       <div
         v-if="permissionRequired"
         class="recording-permission"

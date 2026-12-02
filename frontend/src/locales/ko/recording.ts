@@ -1,11 +1,18 @@
 export default {
   state: {
+    unavailable: "사용 불가",
     loading: '상태 확인 중',
     unknown: '상태 알 수 없음',
     idle: '기록 꺼짐',
     starting: '시작하는 중',
     capturing: '기록 중',
     paused: '기록 일시 정지됨',
+  },
+  unavailable: {
+    title: "기록 서비스를 사용할 수 없습니다",
+    body: "화면 캡처 사용 가능 여부를 확인하지 못했습니다. 시스템 권한이나 캡처 서비스를 확인한 후 다시 확인하세요.",
+    gnome: "GNOME 46에서는 Daygo 확장을 활성화해야 합니다. 처음 설치한 후에는 작업을 저장하고 로그아웃했다가 다시 로그인한 뒤 확장을 활성화하세요.",
+    retry: "다시 확인",
   },
   pill: {
     pausedFor: 'Daygo 일시 정지 {time}',

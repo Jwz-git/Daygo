@@ -165,8 +165,10 @@ func TestM1BindingErrorsAreAppErrors(t *testing.T) {
 	backend := newBackend(fixedClock{now: time.Now()}, nil, nil, true, true)
 	_, err := backend.GetPermissionState()
 	assertAppCode(t, err, apperr.NativeUnavailable)
-	_, err = backend.GetRecordingState()
-	assertAppCode(t, err, apperr.NativeUnavailable)
+	state, err := backend.GetRecordingState()
+	if err != nil || state.State != RecordingStateIdle || state.Permission != "unknown" {
+		t.Fatalf("unavailable platform lost lifecycle: %+v %v", state, err)
+	}
 	assertAppCode(t, backend.RequestScreenRecordingPermission(), apperr.NativeUnavailable)
 	assertAppCode(t, backend.OpenSystemSettings("arbitrary-url"), apperr.InvalidArgument)
 

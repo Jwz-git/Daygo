@@ -1,11 +1,18 @@
 export default {
   state: {
+    unavailable: "服務無法使用",
     loading: '正在讀取狀態',
     unknown: '狀態未知',
     idle: '錄製已關閉',
     starting: '正在啟動',
     capturing: '正在錄製',
     paused: '錄製已暫停',
+  },
+  unavailable: {
+    title: "錄製服務無法使用",
+    body: "無法確認擷取畫面服務是否可用。檢查系統權限或擷取畫面服務後，按「重新檢查」。",
+    gnome: "在 GNOME 46 上，需要啟用 Daygo 擴充功能。首次安裝後請儲存工作，登出並重新登入桌面，再啟用擴充功能。",
+    retry: "重新檢查",
   },
   pill: {
     pausedFor: 'Daygo 已暫停 {time}',

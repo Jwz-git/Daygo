@@ -766,9 +766,17 @@ func (b *Backend) GetDayContext(day string) (DayContextDTO, error) {
 
 // GetRecordingState reports permission, ownership, and the live Go recorder state.
 func (b *Backend) GetRecordingState() (RecordingStateDTO, error) {
-	permission, err := b.recordingPermission()
-	if err != nil {
-		return RecordingStateDTO{}, err
+	permission, permissionErr := b.recordingPermission()
+	var reason *string
+	if permissionErr != nil {
+		// Capture availability must not hide the recorder lifecycle or ownership.
+		// Permission stays unknown; never fabricate an authorization grant.
+		permission = "unknown"
+		value := recordingFailureReason(permissionErr)
+		if value == "unknown" {
+			value = "permission_unavailable"
+		}
+		reason = &value
 	}
 	_, isCaptureOwner := b.instanceOwnership()
 	state := RecordingState(b.recorderState())
@@ -782,7 +790,6 @@ func (b *Backend) GetRecordingState() (RecordingStateDTO, error) {
 			lastFrameAtTs = &value
 		}
 	}
-	var reason *string
 	var userPaused bool
 	var pauseEndsAtTs *int64
 	var stopCause *string
@@ -808,7 +815,7 @@ func (b *Backend) GetRecordingState() (RecordingStateDTO, error) {
 }
 
 // recordingPermission is GetRecordingState's single query: system unavailability
-// is a legitimate answer here (state becomes unknown), not an error.
+// is reported separately from the recorder lifecycle by GetRecordingState.
 func (b *Backend) recordingPermission() (string, error) {
 	if b.system == nil {
 		if reporter, ok := b.capture.(platform.CapturePermissionReporter); ok {
