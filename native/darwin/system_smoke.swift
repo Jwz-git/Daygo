@@ -57,6 +57,19 @@ private func onPanelShowPlans(_ session: UInt64, _ data: UnsafeMutableRawPointer
   observedPanel.showPlans = session
 }
 
+@MainActor
+private final class StatusMenuProbe: NSObject, NSMenuDelegate {
+  private weak var menu: NSMenu?
+  private(set) var opens = 0
+  func menuWillOpen(_ menu: NSMenu) {
+    opens += 1
+    self.menu = menu
+    RunLoop.main.perform(inModes: [.eventTracking]) { [weak self] in
+      MainActor.assumeIsolated { self?.menu?.cancelTracking() }
+    }
+  }
+}
+
 private final class WorkerCompletion: @unchecked Sendable {
   let lock = NSLock()
   private var done = false
@@ -120,17 +133,33 @@ struct SystemSmoke {
     precondition(statusItemMenuForSmoke()!.items[0] === firstHeader)
     precondition(dg_status_panel_set_callbacks(99, onPanelVisibility, onPanelToggle, onPanelShowPlans, nil) < 0)
     precondition(dg_status_panel_set_callbacks(DG_STATUS_PANEL_ABI_MAJOR, onPanelVisibility, onPanelToggle, onPanelShowPlans, nil) == 0)
+    verifyStatusPanelPlacement()
     app.hide(nil)
     RunLoop.current.run(until: Date().addingTimeInterval(0.1))
     precondition(app.isHidden)
-    openStatusPanelForSmoke()
+    clickStatusPanelForSmoke(.leftMouseUp)
     let firstSession = observedPanel.session
     precondition(firstSession != 0 && statusPanelDetailsForSmoke() == nil)
+    let panel = statusPanelWindowForSmoke()!
+    precondition(panel.isVisible && app.isHidden)
+    precondition(panel.styleMask.contains(.nonactivatingPanel) && !panel.styleMask.contains(.titled))
+    precondition(!panel.isOpaque && panel.hasShadow && panel.contentView?.layer?.cornerRadius == 18)
+    let initialFrame = panel.frame
+    precondition(abs(initialFrame.width - 288) < 1)
+    let anchor = statusPanelAnchorForSmoke()!
+    precondition(abs(initialFrame.minX - max(anchor.visibleFrame.minX, min(anchor.iconLeft, anchor.visibleFrame.maxX - initialFrame.width))) < 1)
+    precondition(abs(initialFrame.maxY - (min(anchor.menuBottom, anchor.visibleFrame.maxY) - 4)) < 1)
     precondition("{}".withCString { dg_status_panel_set(DG_STATUS_PANEL_ABI_MAJOR, firstSession, $0) } < 0)
     precondition(String(repeating: "x", count: 65537).withCString { dg_status_panel_set(DG_STATUS_PANEL_ABI_MAJOR, firstSession, $0) } < 0)
     let panelJSON = ##"{"logicalDay":"2026-12-02","dayBadge":"Today 12/02","pause15Short":"15m","pause30Short":"30m","pause60Short":"1hr","pauseIndefiniteShort":"No limit","quitShort":"Quit","showSummary":true,"focusCaption":"Focus","focusValue":"3h 15m / 4h","focusProgress":0.81,"focusFulfilled":false,"showProgressBar":true,"showDistraction":true,"distractionCaption":"Distraction","distractionValue":"18m","distractionOver":false,"planSectionTitle":"Today's plan","planCountText":"1 / 2","plans":[{"id":42,"timeRange":"10:30–12:00","title":"Fixture block","status":"planned","active":true,"badge":"Now"}],"morePlansText":"1 more","canTogglePlans":true}"##
     precondition(panelJSON.withCString { dg_status_panel_set(99, firstSession, $0) } < 0)
     precondition(panelJSON.withCString { dg_status_panel_set(DG_STATUS_PANEL_ABI_MAJOR, firstSession, $0) } == 0)
+    let resizeDeadline = Date().addingTimeInterval(2)
+    while panel.frame.height <= initialFrame.height && Date() < resizeDeadline {
+      RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+    }
+    precondition(panel.frame.height > initialFrame.height, "panel must grow when plan and summary arrive")
+    precondition(abs(panel.frame.minX - initialFrame.minX) < 1 && abs(panel.frame.maxY - initialFrame.maxY) < 1)
     let panelDetails = statusPanelDetailsForSmoke()!
     precondition(panelDetails.dayBadge == "Today 12/02" && panelDetails.plans.count == 1 && panelDetails.plans[0].id == 42)
     statusPanelTriggerToggleForSmoke()
@@ -138,18 +167,44 @@ struct SystemSmoke {
     precondition(toggle.0 == firstSession && toggle.1 == "2026-12-02" && toggle.2 == 42 && toggle.3 == "planned")
     statusPanelTriggerShowPlansForSmoke()
     precondition(observedPanel.showPlans == firstSession && observedPanel.closed == firstSession)
+    precondition(!panel.isVisible)
     precondition(statusPanelDetailsForSmoke() == nil)
     RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-    openStatusPanelForSmoke()
+    clickStatusPanelForSmoke(.leftMouseUp)
     let secondSession = observedPanel.session
     precondition(secondSession != firstSession)
     precondition(panelJSON.withCString { dg_status_panel_set(DG_STATUS_PANEL_ABI_MAJOR, firstSession, $0) } == 0)
     precondition(statusPanelDetailsForSmoke() == nil, "old session must not repaint a reopened popover")
     precondition(panelJSON.withCString { dg_status_panel_set(DG_STATUS_PANEL_ABI_MAJOR, secondSession, $0) } == 0)
     precondition(statusPanelDetailsForSmoke() != nil)
-    closeStatusPanelForSmoke()
-    precondition(observedPanel.closed == secondSession && statusPanelDetailsForSmoke() == nil)
+    let insideClick = NSEvent.mouseEvent(with: .leftMouseDown, location: NSPoint(x: 5, y: 35),
+      modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+      eventNumber: 0, clickCount: 1, pressure: 0)!
+    app.sendEvent(insideClick)
+    precondition(panel.isVisible && observedPanel.closed == firstSession)
+    let escape = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+      windowNumber: panel.windowNumber, context: nil, characters: "\u{1b}",
+      charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)!
+    app.sendEvent(escape)
+    precondition(observedPanel.closed == secondSession && statusPanelDetailsForSmoke() == nil && !panel.isVisible)
+
     app.unhide(nil)
+    clickStatusPanelForSmoke(.leftMouseUp)
+    precondition(panel.isVisible)
+    let outsideClick = NSEvent.mouseEvent(with: .leftMouseDown, location: NSPoint(x: 100, y: 100),
+      modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+      eventNumber: 0, clickCount: 1, pressure: 0)!
+    app.sendEvent(outsideClick)
+    precondition(!panel.isVisible && observedPanel.closed == observedPanel.session)
+    clickStatusPanelForSmoke(.leftMouseUp)
+    clickStatusPanelForSmoke(.leftMouseUp)
+    precondition(!panel.isVisible && observedPanel.closed == observedPanel.session)
+
+    let menuProbe = StatusMenuProbe()
+    statusItemMenuForSmoke()!.delegate = menuProbe
+    clickStatusPanelForSmoke(.rightMouseUp)
+    clickStatusPanelForSmoke(.leftMouseUp, modifiers: [.control])
+    precondition(menuProbe.opens == 2 && !panel.isVisible)
     status.icon = 99
     precondition(dg_status_item_set(DG_STATUS_ITEM_ABI_MAJOR, &status, onAction, nil) < 0)
     status.icon = UInt32(DG_STATUS_ICON_WARNING)
@@ -215,8 +270,17 @@ struct SystemSmoke {
     precondition(observed.count() == 1)
     window.orderOut(nil)
     print(
-      "native system smoke: main/worker policy, window close and reopen, status item and popover sessions, feedback, main-menu localization, shutdown and teardown passed"
+      "native system smoke: main/worker policy, window close and reopen, status item and panel positioning, resizing and dismissal, feedback, main-menu localization, shutdown and teardown passed"
     )
+  }
+
+  private static func verifyStatusPanelPlacement() {
+    let screen = NSRect(x: -1280, y: 30, width: 1280, height: 700)
+    let size = NSSize(width: 288, height: 220)
+    let aligned = statusPanelFrame(size: size, iconLeft: -430, menuBottom: 736, visibleFrame: screen)
+    precondition(aligned == NSRect(x: -430, y: 506, width: 288, height: 220))
+    let nearRight = statusPanelFrame(size: size, iconLeft: -50, menuBottom: 726, visibleFrame: screen)
+    precondition(nearRight.origin.x == -288 && nearRight.maxY == 722)
   }
 
   @MainActor private static func verifyMessageLayout(_ alert: NSAlert) {

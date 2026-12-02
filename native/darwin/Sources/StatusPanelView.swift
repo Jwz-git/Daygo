@@ -60,6 +60,9 @@ final class StatusPanelModel: ObservableObject {
 }
 
 struct StatusPanelView: View {
+    static let width: CGFloat = 288
+    static let cornerRadius: CGFloat = 18
+
     @ObservedObject var model: StatusPanelModel
 
     private var statusDotColor: Color {
@@ -89,8 +92,13 @@ struct StatusPanelView: View {
             panelDivider
             footerSection
         }
-        .frame(width: 288)
+        .frame(width: Self.width)
         .fixedSize(horizontal: true, vertical: true)
+        .overlay {
+            RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+                .strokeBorder(.primary.opacity(0.16), lineWidth: 0.5)
+                .allowsHitTesting(false)
+        }
     }
 
     private var panelDivider: some View {

@@ -1,9 +1,8 @@
 import Foundation
-// AppKit's types (NSStatusItem, NSMenu, NSPopover) are main-actor isolated.
+// AppKit’s status item, menu and panel are main-actor isolated.
 // This file states which code runs on the main actor, because the C entry
 // points below are called from Go, which promises no thread.
 @preconcurrency import AppKit
-import SwiftUI
 
 /// The C struct flattened into Swift values.
 ///
@@ -65,19 +64,27 @@ private func snapshot(from state: UnsafePointer<dg_status_item_state_v1>) -> Sta
     )
 }
 
+private struct StatusPanelAnchor {
+    let buttonFrame: NSRect
+    let iconLeft: CGFloat
+    let visibleFrame: NSRect
+}
+
 @MainActor
-private final class StatusController: NSObject, NSPopoverDelegate {
+private final class StatusController: NSObject {
     let item: NSStatusItem
     // Retained as the right-click / Ctrl+click fallback menu so recovery and
-    // quit actions stay reachable even without opening the popover.
+    // quit actions stay reachable even without opening the panel.
     let menu = NSMenu()
-    let popover = NSPopover()
+    lazy var panel = StatusPanelWindow(model: model)
     let model: StatusPanelModel
     var handles: StatusHandles
     private var currentSnapshot: StatusSnapshot?
-    private var outsideClickMonitor: Any?
+    private var localPanelMonitor: Any?
+    private var globalPanelMonitor: Any?
     private static var nextPanelSession: UInt64 = 0
     private var panelSession: UInt64 = 0
+    private var lastPanelAnchor: StatusPanelAnchor?
 
     init(snapshot: StatusSnapshot, handles: StatusHandles) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -94,7 +101,7 @@ private final class StatusController: NSObject, NSPopoverDelegate {
         super.init()
         actionBridge = { [weak self] action, close in
             guard let self else { return }
-            if close { self.closePopover() }
+            if close { self.closePanel() }
             self.handles.callback?(action, self.handles.data)
         }
         planBridge = { [weak self] item in
@@ -110,17 +117,10 @@ private final class StatusController: NSObject, NSPopoverDelegate {
             guard let self, self.panelSession != 0, self.model.details != nil else { return }
             let callbacks = currentPanelHandles()
             callbacks.onShowPlans?(self.panelSession, callbacks.data)
-            self.closePopover()
+            self.closePanel()
         }
 
         menu.autoenablesItems = false
-        let hosting = NSHostingController(rootView: StatusPanelView(model: model))
-        hosting.sizingOptions = [.preferredContentSize]
-        popover.contentViewController = hosting
-        popover.behavior = .transient
-        popover.animates = true
-        popover.delegate = self
-
         if let button = item.button {
             button.target = self
             button.action = #selector(statusButtonClicked(_:))
@@ -152,92 +152,163 @@ private final class StatusController: NSObject, NSPopoverDelegate {
         rebuildMenu(snapshot: snapshot)
         item.isVisible = snapshot.visible
         if !snapshot.visible {
-            closePopover()
+            closePanel()
         }
     }
 
     func updateDetails(_ details: StatusPanelPayload, session: UInt64) {
-        guard panelSession == session, popover.isShown, model.details != details else { return }
+        guard panelSession == session, panel.isVisible, model.details != details else { return }
         model.details = details
     }
 
     func teardown() {
-        closePopover()
+        closePanel()
         NSStatusBar.system.removeStatusItem(item)
     }
 
     @objc private func statusButtonClicked(_ sender: Any?) {
+        handleStatusClick(NSApp.currentEvent, mouse: NSEvent.mouseLocation)
+    }
+
+    func handleStatusClick(_ event: NSEvent?, mouse: NSPoint) {
         guard let button = item.button else { return }
-        let event = NSApp.currentEvent
         let isRightClick = event?.type == .rightMouseUp
             || (event?.modifierFlags.contains(.control) ?? false)
         if isRightClick {
-            closePopover()
+            closePanel()
             // Temporarily attach the fallback NSMenu for right-click, then
-            // detach so subsequent left-clicks keep toggling the popover.
+            // detach so subsequent left-clicks keep toggling the panel.
             item.menu = menu
             button.performClick(nil)
             item.menu = nil
             return
         }
-        if popover.isShown {
-            closePopover()
+        if panelSession != 0 {
+            closePanel()
         } else {
-            openPopover(relativeTo: button)
+            openPanel(relativeTo: button, event: event, mouse: mouse)
         }
     }
 
-    func openPopover(relativeTo button: NSStatusBarButton) {
+    private func openPanel(relativeTo button: NSStatusBarButton, event: NSEvent?, mouse: NSPoint) {
+        guard let anchor = panelAnchor(for: button, event: event, mouse: mouse) else { return }
+        lastPanelAnchor = anchor
         model.details = nil
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        guard popover.isShown else { return }
+        panel.content.onResize = { [weak self] size in
+            guard let self, self.panelSession != 0 else { return }
+            self.placePanel(size: size, anchor: anchor)
+        }
+        placePanel(size: panel.content.fittingSize(), anchor: anchor)
+        panel.orderFrontRegardless()
+        guard panel.isVisible else { return }
         Self.nextPanelSession += 1
         panelSession = Self.nextPanelSession
         let callbacks = currentPanelHandles()
         callbacks.onVisibility?(panelSession, 1, callbacks.data)
-        popover.contentViewController?.view.window?.makeKey()
-        installOutsideClickMonitor()
+        panel.makeKey()
+        installPanelMonitors()
     }
 
-    func closePopover() {
-        endPanelSession()
-        if popover.isShown {
-            popover.performClose(nil)
+    private func panelAnchor(for button: NSStatusBarButton, event: NSEvent?, mouse: NSPoint) -> StatusPanelAnchor? {
+        guard let window = button.window else { return nil }
+        let buttonRect = button.convert(button.bounds, to: nil)
+        let imageRect = button.cell?.imageRect(forBounds: button.bounds) ?? .zero
+        let iconRect = imageRect.isEmpty ? buttonRect : button.convert(imageRect, to: nil)
+        let windowButtonFrame = window.convertToScreen(buttonRect)
+        if let screen = window.screen, screen.frame.intersects(windowButtonFrame),
+           windowButtonFrame.maxY > screen.visibleFrame.maxY {
+            return StatusPanelAnchor(buttonFrame: windowButtonFrame, iconLeft: window.convertToScreen(iconRect).minX,
+                                     visibleFrame: screen.visibleFrame)
+        }
+
+        // A system-hosted status item can live in an off-screen AppKit window.
+        // Translate its local geometry using the two positions of the mouse-up.
+        if let event, event.type == .leftMouseUp,
+           let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) {
+            let click = event.locationInWindow
+            let dx = mouse.x - min(buttonRect.maxX, max(buttonRect.minX, click.x))
+            let dy = mouse.y - min(buttonRect.maxY, max(buttonRect.minY, click.y))
+            return StatusPanelAnchor(buttonFrame: buttonRect.offsetBy(dx: dx, dy: dy), iconLeft: iconRect.minX + dx,
+                                     visibleFrame: screen.visibleFrame)
+        }
+
+        // Keyboard or accessibility actions can arrive without a mouse-up.
+        if let lastPanelAnchor { return lastPanelAnchor }
+        guard let screen = NSScreen.main else { return nil }
+        let frame = NSRect(x: screen.visibleFrame.maxX - buttonRect.width, y: screen.visibleFrame.maxY,
+                           width: buttonRect.width, height: buttonRect.height)
+        return StatusPanelAnchor(buttonFrame: frame, iconLeft: frame.minX, visibleFrame: screen.visibleFrame)
+    }
+
+    private func placePanel(size: NSSize, anchor: StatusPanelAnchor) {
+        guard size.height > 0 else { return }
+        let frame = statusPanelFrame(size: size, iconLeft: anchor.iconLeft, menuBottom: anchor.buttonFrame.minY,
+                                     visibleFrame: anchor.visibleFrame)
+        if frame != panel.frame {
+            panel.setFrame(frame, display: panel.isVisible)
+            panel.invalidateShadow()
         }
     }
 
-    func popoverDidClose(_ notification: Notification) {
-        if !popover.isShown {
-            endPanelSession()
-        }
-    }
-
-    private func endPanelSession() {
-        removeOutsideClickMonitor()
+    func closePanel() {
         guard panelSession != 0 else { return }
+        removePanelMonitors()
         let session = panelSession
         panelSession = 0
+        panel.orderOut(nil)
         model.details = nil
         let callbacks = currentPanelHandles()
         callbacks.onVisibility?(session, 0, callbacks.data)
     }
 
-    private func installOutsideClickMonitor() {
-        removeOutsideClickMonitor()
-        // When Daygo runs in .accessory mode (window hidden), NSPopover's
-        // .transient behavior does not always dismiss on clicks into other
-        // apps. A global monitor active only while shown closes it reliably.
-        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            runOnMainActor { self?.closePopover() }
+    private func shouldSwallowPanelEvent(_ event: NSEvent) -> Bool {
+        if event.type == .keyDown {
+            if event.window === panel && event.keyCode == 53 {
+                closePanel()
+                return true
+            }
+            return false
+        }
+        if event.window !== panel && event.window !== item.button?.window {
+            closePanel()
+        }
+        return false
+    }
+
+    private func installPanelMonitors() {
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        localPanelMonitor = NSEvent.addLocalMonitorForEvents(matching: [clicks, .keyDown]) { [weak self] event in
+            let swallowed = MainActor.assumeIsolated { self?.shouldSwallowPanelEvent(event) == true }
+            return swallowed ? nil : event
+        }
+        globalPanelMonitor = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
+            runOnMainActor {
+                guard let self else { return }
+                // Let the status button handle its own toggle and fallback menu.
+                if self.lastPanelAnchor?.buttonFrame.contains(NSEvent.mouseLocation) == true {
+                    return
+                }
+                self.closePanel()
+            }
         }
     }
 
-    private func removeOutsideClickMonitor() {
-        if let monitor = outsideClickMonitor {
+    private func removePanelMonitors() {
+        if let monitor = localPanelMonitor {
             NSEvent.removeMonitor(monitor)
-            outsideClickMonitor = nil
+            localPanelMonitor = nil
+        }
+        if let monitor = globalPanelMonitor {
+            NSEvent.removeMonitor(monitor)
+            globalPanelMonitor = nil
         }
     }
+
+    #if DAYGO_NATIVE_TESTS
+    func anchorForSmoke() -> (iconLeft: CGFloat, menuBottom: CGFloat, visibleFrame: NSRect)? {
+        lastPanelAnchor.map { ($0.iconLeft, $0.buttonFrame.minY, $0.visibleFrame) }
+    }
+    #endif
 
     private func rebuildMenu(snapshot: StatusSnapshot) {
         menu.removeAllItems()
@@ -418,12 +489,21 @@ func dg_status_panel_set(_ requested: UInt32, _ session: UInt64, _ raw: UnsafePo
 
 #if DAYGO_NATIVE_TESTS
 @MainActor func statusItemMenuForSmoke() -> NSMenu? { statusController?.menu }
-@MainActor func statusPanelDetailsForSmoke() -> StatusPanelPayload? { statusController?.model.details }
-@MainActor func openStatusPanelForSmoke() {
-    guard let controller = statusController, let button = controller.item.button else { return }
-    controller.openPopover(relativeTo: button)
+@MainActor func statusPanelWindowForSmoke() -> NSPanel? { statusController?.panel }
+@MainActor func statusPanelAnchorForSmoke() -> (iconLeft: CGFloat, menuBottom: CGFloat, visibleFrame: NSRect)? {
+    statusController?.anchorForSmoke()
 }
-@MainActor func closeStatusPanelForSmoke() { statusController?.closePopover() }
+@MainActor func statusPanelDetailsForSmoke() -> StatusPanelPayload? { statusController?.model.details }
+@MainActor func clickStatusPanelForSmoke(_ type: NSEvent.EventType, modifiers: NSEvent.ModifierFlags = []) {
+    guard let controller = statusController, let button = controller.item.button, let window = button.window,
+          let screen = NSScreen.main else { return }
+    let click = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+    let mouse = NSPoint(x: screen.frame.midX, y: screen.frame.maxY - button.bounds.height / 2)
+    let event = NSEvent.mouseEvent(with: type, location: click, modifierFlags: modifiers,
+                                   timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                                   eventNumber: 0, clickCount: 1, pressure: 0)
+    controller.handleStatusClick(event, mouse: mouse)
+}
 @MainActor func statusPanelTriggerToggleForSmoke() {
     guard let model = statusController?.model, let item = model.details?.plans.first else { return }
     model.onTogglePlan(item)

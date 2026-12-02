@@ -56,6 +56,7 @@ Go 能做完这个产品的绝大部分：分批、调度、解析、存储、�
 菜单 / 恢复入口增量另有 `StatusItemAvailability`、`ApplicationMenuCopySink`、
 `StatusMessagePresenter` 与 `StatusPanelHost` 可选能力；它们由宿主使用，不扩大捕获服务的职责。
 macOS 状态栏面板使用独立 C ABI，会话标识由原生层生成，主线程回调立即返回。面板关闭后作废该会话的在途快照。
+面板使用无边框的 `NSPanel`，左缘对齐状态图标，内容变化时固定顶部位置并向下调整高度。
 
 ### 6.2.1 关于捕获方式的一条产品约束
 
