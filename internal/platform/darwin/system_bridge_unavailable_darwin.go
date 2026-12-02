@@ -18,7 +18,11 @@ func relaunch() error    { return errors.New("relaunch ABI unavailable without c
 func setStatusItem(platform.StatusItemState) error {
 	return errors.New("status item ABI unavailable without cgo")
 }
-func stopStatusItem() {}
+func stopStatusItem()          {}
+func setStatusPanelCallbacks() {}
+func setStatusPanel(uint64, platform.StatusPanelSnapshot) error {
+	return errors.New("status panel ABI unavailable without cgo")
+}
 func showStatusMessage(platform.StatusMessage) error {
 	return errors.New("status message ABI unavailable without cgo")
 }

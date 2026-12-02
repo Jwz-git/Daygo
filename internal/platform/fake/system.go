@@ -29,6 +29,8 @@ type System struct {
 	lastCancelledIDs []string
 	scheduleErr      error
 	cancelErr        error
+	statusPanel      platform.StatusPanelSnapshot
+	statusPanelCalls int
 }
 
 func (*System) NotificationsAvailable() bool { return true }
@@ -236,5 +238,29 @@ func (s *System) Relaunches() int {
 	return s.relaunches
 }
 
+func (*System) SetStatusPanelCallbacks(platform.StatusPanelCallbacks) {}
+
+func (s *System) SetStatusPanel(ctx context.Context, _ uint64, panel platform.StatusPanelSnapshot) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.statusPanel = panel
+	s.statusPanel.Plans = append([]platform.StatusPanelPlanItem(nil), panel.Plans...)
+	s.statusPanelCalls++
+	s.mu.Unlock()
+	return nil
+}
+
+// StatusPanel returns the last pushed panel snapshot and push count.
+func (s *System) StatusPanel() (platform.StatusPanelSnapshot, int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	snap := s.statusPanel
+	snap.Plans = append([]platform.StatusPanelPlanItem(nil), s.statusPanel.Plans...)
+	return snap, s.statusPanelCalls
+}
+
 var _ platform.System = (*System)(nil)
 var _ platform.Relauncher = (*System)(nil)
+var _ platform.StatusPanelHost = (*System)(nil)

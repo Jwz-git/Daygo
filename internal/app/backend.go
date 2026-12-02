@@ -110,6 +110,9 @@ type Backend struct {
 	paintedStatus       *platform.StatusItemState
 	statusPaintMu       sync.Mutex
 	statusLabels        statusItemLabelStore
+	statusPanelSession  atomic.Pointer[statusPanelSession]
+	statusPanelMu       sync.Mutex
+	statusPanelPlanDay  atomic.Pointer[string]
 	// nativeLabels carries the localized copy for the other native surfaces
 	// (application picker, update refusal); see native_ui.go.
 	nativeLabels nativeUiLabelStore

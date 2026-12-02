@@ -167,6 +167,18 @@ func (r *PlanRepo) Update(ctx context.Context, block PlanBlock) error {
 // SetStatus records the completion mark. done stamps completed_at; any other
 // status clears it.
 func (r *PlanRepo) SetStatus(ctx context.Context, id int64, status string) error {
+	return r.setStatus(ctx, id, status, "", "")
+}
+
+// SetStatusIfCurrent updates the exact plan state observed by a popover.
+func (r *PlanRepo) SetStatusIfCurrent(ctx context.Context, id int64, day, previous, status string) error {
+	if day == "" || !ValidPlanStatus(previous) {
+		return newError(KindConstraint, "plan status: expected day and status")
+	}
+	return r.setStatus(ctx, id, status, day, previous)
+}
+
+func (r *PlanRepo) setStatus(ctx context.Context, id int64, status, day, previous string) error {
 	at := r.store.now().Unix()
 	var completedAt any
 	if status == PlanStatusDone {
@@ -174,8 +186,9 @@ func (r *PlanRepo) SetStatus(ctx context.Context, id int64, status string) error
 	}
 	return r.store.Write(ctx, "plan status", func(ctx context.Context, tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx,
-			`UPDATE plan_blocks SET status = ?, completed_at = ?, updated_at = ? WHERE id = ?`,
-			status, completedAt, at, id)
+			`UPDATE plan_blocks SET status = ?, completed_at = ?, updated_at = ?
+			 WHERE id = ? AND (? = '' OR day = ?) AND (? = '' OR status = ?)`,
+			status, completedAt, at, id, day, day, previous, previous)
 		if err != nil {
 			return err
 		}

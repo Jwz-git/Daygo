@@ -19,36 +19,51 @@ import (
 // state → copy mapping stays in Go so the adapter never learns the recorder
 // states.
 type StatusItemLabelsDTO struct {
-	Open              string `json:"open"`
-	Recordings        string `json:"recordings"`
-	Quit              string `json:"quit"`
-	PauseMenu         string `json:"pauseMenu"`
-	Pause15           string `json:"pause15"`
-	Pause30           string `json:"pause30"`
-	Pause60           string `json:"pause60"`
-	PauseIndefinite   string `json:"pauseIndefinite"`
-	Start             string `json:"start"`
-	Resume            string `json:"resume"`
-	Tooltip           string `json:"tooltip"`
-	TitleRecording    string `json:"titleRecording"`
-	TitlePaused       string `json:"titlePaused"`
-	TitleIdle         string `json:"titleIdle"`
-	TitleStarting     string `json:"titleStarting"`
-	TitleReadOnly     string `json:"titleReadOnly"`
-	TitleUnavailable  string `json:"titleUnavailable"`
-	TitleError        string `json:"titleError"`
-	TitleSystemPaused string `json:"titleSystemPaused"`
-	PausedUntil       string `json:"pausedUntil"`
-	ActionFailedTitle string `json:"actionFailedTitle"`
-	ErrorOwner        string `json:"errorOwner"`
-	ErrorPermission   string `json:"errorPermission"`
-	ErrorUnavailable  string `json:"errorUnavailable"`
-	ErrorFailed       string `json:"errorFailed"`
-	ErrorDock         string `json:"errorDock"`
-	QuitFailed        string `json:"quitFailed"`
-	KeepOpen          string `json:"keepOpen"`
-	QuitAnyway        string `json:"quitAnyway"`
-	OK                string `json:"ok"`
+	Open                      string `json:"open"`
+	Recordings                string `json:"recordings"`
+	Quit                      string `json:"quit"`
+	PauseMenu                 string `json:"pauseMenu"`
+	Pause15                   string `json:"pause15"`
+	Pause30                   string `json:"pause30"`
+	Pause60                   string `json:"pause60"`
+	PauseIndefinite           string `json:"pauseIndefinite"`
+	Start                     string `json:"start"`
+	Resume                    string `json:"resume"`
+	Tooltip                   string `json:"tooltip"`
+	TitleRecording            string `json:"titleRecording"`
+	TitlePaused               string `json:"titlePaused"`
+	TitleIdle                 string `json:"titleIdle"`
+	TitleStarting             string `json:"titleStarting"`
+	TitleReadOnly             string `json:"titleReadOnly"`
+	TitleUnavailable          string `json:"titleUnavailable"`
+	TitleError                string `json:"titleError"`
+	TitleSystemPaused         string `json:"titleSystemPaused"`
+	PausedUntil               string `json:"pausedUntil"`
+	ActionFailedTitle         string `json:"actionFailedTitle"`
+	ErrorOwner                string `json:"errorOwner"`
+	ErrorPermission           string `json:"errorPermission"`
+	ErrorUnavailable          string `json:"errorUnavailable"`
+	ErrorFailed               string `json:"errorFailed"`
+	ErrorDock                 string `json:"errorDock"`
+	QuitFailed                string `json:"quitFailed"`
+	KeepOpen                  string `json:"keepOpen"`
+	QuitAnyway                string `json:"quitAnyway"`
+	OK                        string `json:"ok"`
+	PanelToday                string `json:"panelToday"`
+	PanelPause15              string `json:"panelPause15"`
+	PanelPause30              string `json:"panelPause30"`
+	PanelPause60              string `json:"panelPause60"`
+	PanelPauseIndefinite      string `json:"panelPauseIndefinite"`
+	PanelFocus                string `json:"panelFocus"`
+	PanelDistraction          string `json:"panelDistraction"`
+	PanelTracked              string `json:"panelTracked"`
+	PanelPlanTitle            string `json:"panelPlanTitle"`
+	PanelPlanActive           string `json:"panelPlanActive"`
+	PanelMorePlans            string `json:"panelMorePlans"`
+	PanelQuitShort            string `json:"panelQuitShort"`
+	PanelDurationMinutes      string `json:"panelDurationMinutes"`
+	PanelDurationHours        string `json:"panelDurationHours"`
+	PanelDurationHoursMinutes string `json:"panelDurationHoursMinutes"`
 }
 
 // defaultStatusItemLabels seeds the menu bar before the frontend pushes a
@@ -57,36 +72,51 @@ type StatusItemLabelsDTO struct {
 // the seed matches what most users would otherwise wait for.
 func defaultStatusItemLabels() StatusItemLabelsDTO {
 	return StatusItemLabelsDTO{
-		Open:              "打开 Daygo",
-		Recordings:        "打开录制文件夹",
-		Quit:              "停止录制并退出 Daygo",
-		PauseMenu:         "暂停录制",
-		Pause15:           "15 分钟",
-		Pause30:           "30 分钟",
-		Pause60:           "1 小时",
-		PauseIndefinite:   "一直暂停",
-		Start:             "开始录制",
-		Resume:            "恢复录制",
-		Tooltip:           "Daygo",
-		TitleRecording:    "正在录制",
-		TitlePaused:       "已暂停",
-		TitleIdle:         "未在录制",
-		TitleStarting:     "正在启动录制",
-		TitleReadOnly:     "只读实例 · 录制由其他实例控制",
-		TitleUnavailable:  "录制服务不可用",
-		TitleError:        "截图失败 · 正在重试",
-		TitleSystemPaused: "系统暂停 · 等待唤醒或解锁",
-		PausedUntil:       "已暂停 · {time} 恢复",
-		ActionFailedTitle: "Daygo 操作未完成",
-		ErrorOwner:        "请在负责录制的 Daygo 实例中操作。",
-		ErrorPermission:   "请先授予屏幕录制权限，再重启 Daygo。",
-		ErrorUnavailable:  "录制服务暂不可用，请检查应用中的设置与诊断。",
-		ErrorFailed:       "操作未能完成，请检查当前录制状态后重试。",
-		ErrorDock:         "Dock 显示设置已保存，但暂时无法应用。请从菜单栏重新打开 Daygo 后重试。",
-		QuitFailed:        "当前录制分段未能安全收尾。仍然退出可能丢失当前分段；保留应用可以检查磁盘空间与诊断。",
-		KeepOpen:          "保留应用",
-		QuitAnyway:        "仍然退出",
-		OK:                "知道了",
+		Open:                      "打开 Daygo",
+		Recordings:                "打开录制文件夹",
+		Quit:                      "停止录制并退出 Daygo",
+		PauseMenu:                 "暂停录制",
+		Pause15:                   "15 分钟",
+		Pause30:                   "30 分钟",
+		Pause60:                   "1 小时",
+		PauseIndefinite:           "一直暂停",
+		Start:                     "开始录制",
+		Resume:                    "恢复录制",
+		Tooltip:                   "Daygo",
+		TitleRecording:            "正在录制",
+		TitlePaused:               "已暂停",
+		TitleIdle:                 "未在录制",
+		TitleStarting:             "正在启动录制",
+		TitleReadOnly:             "只读实例 · 录制由其他实例控制",
+		TitleUnavailable:          "录制服务不可用",
+		TitleError:                "截图失败 · 正在重试",
+		TitleSystemPaused:         "系统暂停 · 等待唤醒或解锁",
+		PausedUntil:               "已暂停 · {time} 恢复",
+		ActionFailedTitle:         "Daygo 操作未完成",
+		ErrorOwner:                "请在负责录制的 Daygo 实例中操作。",
+		ErrorPermission:           "请先授予屏幕录制权限，再重启 Daygo。",
+		ErrorUnavailable:          "录制服务暂不可用，请检查应用中的设置与诊断。",
+		ErrorFailed:               "操作未能完成，请检查当前录制状态后重试。",
+		ErrorDock:                 "Dock 显示设置已保存，但暂时无法应用。请从菜单栏重新打开 Daygo 后重试。",
+		QuitFailed:                "当前录制分段未能安全收尾。仍然退出可能丢失当前分段；保留应用可以检查磁盘空间与诊断。",
+		KeepOpen:                  "保留应用",
+		QuitAnyway:                "仍然退出",
+		OK:                        "知道了",
+		PanelToday:                "今日 {date}",
+		PanelPause15:              "15分",
+		PanelPause30:              "30分",
+		PanelPause60:              "1小时",
+		PanelPauseIndefinite:      "一直",
+		PanelFocus:                "专注",
+		PanelDistraction:          "分心",
+		PanelTracked:              "今日已记录",
+		PanelPlanTitle:            "今日计划",
+		PanelPlanActive:           "进行中",
+		PanelMorePlans:            "还有 {count} 项 · 在 Daygo 中查看",
+		PanelQuitShort:            "退出",
+		PanelDurationMinutes:      "{count} 分钟",
+		PanelDurationHours:        "{count} 小时",
+		PanelDurationHoursMinutes: "{hours} 小时 {minutes} 分钟",
 	}
 }
 
@@ -112,7 +142,17 @@ func (s *statusItemLabelStore) set(labels StatusItemLabelsDTO) {
 // on any instance: when the platform adapter is unavailable the repaint is a
 // no-op. A read-only instance with an adapter renders disabled controls.
 func (b *Backend) SetStatusItemLabels(labels StatusItemLabelsDTO) error {
-	values := []string{labels.Open, labels.Recordings, labels.Quit, labels.PauseMenu, labels.Pause15, labels.Pause30, labels.Pause60, labels.PauseIndefinite, labels.Start, labels.Resume, labels.Tooltip, labels.TitleRecording, labels.TitlePaused, labels.TitleIdle, labels.TitleStarting, labels.TitleReadOnly, labels.TitleUnavailable, labels.TitleError, labels.TitleSystemPaused, labels.PausedUntil, labels.ActionFailedTitle, labels.ErrorOwner, labels.ErrorPermission, labels.ErrorUnavailable, labels.ErrorFailed, labels.ErrorDock, labels.QuitFailed, labels.KeepOpen, labels.QuitAnyway, labels.OK}
+	values := []string{
+		labels.Open, labels.Recordings, labels.Quit, labels.PauseMenu, labels.Pause15, labels.Pause30, labels.Pause60, labels.PauseIndefinite,
+		labels.Start, labels.Resume, labels.Tooltip, labels.TitleRecording, labels.TitlePaused, labels.TitleIdle, labels.TitleStarting,
+		labels.TitleReadOnly, labels.TitleUnavailable, labels.TitleError, labels.TitleSystemPaused, labels.PausedUntil,
+		labels.ActionFailedTitle, labels.ErrorOwner, labels.ErrorPermission, labels.ErrorUnavailable, labels.ErrorFailed, labels.ErrorDock,
+		labels.QuitFailed, labels.KeepOpen, labels.QuitAnyway, labels.OK,
+		labels.PanelToday, labels.PanelPause15, labels.PanelPause30, labels.PanelPause60, labels.PanelPauseIndefinite,
+		labels.PanelFocus, labels.PanelDistraction, labels.PanelTracked, labels.PanelPlanTitle, labels.PanelPlanActive,
+		labels.PanelMorePlans, labels.PanelQuitShort,
+		labels.PanelDurationMinutes, labels.PanelDurationHours, labels.PanelDurationHoursMinutes,
+	}
 	for _, value := range values {
 		if strings.TrimSpace(value) == "" || len(value) > 4096 || !utf8.ValidString(value) || strings.ContainsRune(value, 0) {
 			return apperr.E(apperr.InvalidArgument, "status item labels must be complete and bounded", nil)
@@ -123,6 +163,7 @@ func (b *Backend) SetStatusItemLabels(labels StatusItemLabelsDTO) error {
 	}
 	b.statusLabels.set(labels)
 	b.updateStatus(b.recorderState())
+	b.refreshVisibleStatusPanel()
 	return nil
 }
 

@@ -53,8 +53,9 @@ Go 能做完这个产品的绝大部分：分批、调度、解析、存储、�
 | 22 | 自动更新 | 版本分发 | `Updater` | macOS Sparkle / Windows WinSparkle 已实现；真实安装升级及后续增量于 10-13 用户确认已验收；正式身份与材料边界见 09 §9.1.1 |
 
 端口的完整 Go 签名见 [05 §5.7](05-interface-contract.md#57-b4platform-端口契约)。
-菜单 / 恢复入口增量另有 `StatusItemAvailability`、`ApplicationMenuCopySink` 与
-`StatusMessagePresenter` 可选能力；它们由宿主使用，不扩大捕获服务的职责。
+菜单 / 恢复入口增量另有 `StatusItemAvailability`、`ApplicationMenuCopySink`、
+`StatusMessagePresenter` 与 `StatusPanelHost` 可选能力；它们由宿主使用，不扩大捕获服务的职责。
+macOS 状态栏面板使用独立 C ABI，会话标识由原生层生成，主线程回调立即返回。面板关闭后作废该会话的在途快照。
 
 ### 6.2.1 关于捕获方式的一条产品约束
 

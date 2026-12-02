@@ -13,10 +13,12 @@ import (
 )
 
 type System struct {
-	mu      sync.Mutex
-	events  chan platform.SystemEvent
-	started bool
-	closed  bool
+	mu             sync.Mutex
+	events         chan platform.SystemEvent
+	started        bool
+	closed         bool
+	panelMu        sync.RWMutex
+	panelCallbacks platform.StatusPanelCallbacks
 }
 
 func (*System) LoginItemLaunch() ([]string, bool) { return loginItemLaunch() }
@@ -67,6 +69,9 @@ func (s *System) Close() {
 		}
 		activeSystem.Unlock()
 	}
+	s.panelMu.Lock()
+	s.panelCallbacks = platform.StatusPanelCallbacks{}
+	s.panelMu.Unlock()
 	stopStatusItem()
 }
 func (s *System) push(kind uint32, ns int64) {
@@ -186,6 +191,23 @@ func (s *System) SetActivationPolicy(_ context.Context, p platform.ActivationPol
 func (s *System) SetStatusItem(_ context.Context, state platform.StatusItemState) error {
 	return setStatusItem(state)
 }
+func (s *System) SetStatusPanelCallbacks(callbacks platform.StatusPanelCallbacks) {
+	s.panelMu.Lock()
+	s.panelCallbacks = callbacks
+	s.panelMu.Unlock()
+	setStatusPanelCallbacks()
+}
+func (s *System) SetStatusPanel(ctx context.Context, sessionID uint64, panel platform.StatusPanelSnapshot) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return setStatusPanel(sessionID, panel)
+}
+func (s *System) currentPanelCallbacks() platform.StatusPanelCallbacks {
+	s.panelMu.RLock()
+	defer s.panelMu.RUnlock()
+	return s.panelCallbacks
+}
 func (s *System) StatusItemAvailable(ctx context.Context) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
@@ -243,6 +265,7 @@ func (s *System) CancelNotifications(ctx context.Context, ids []string) error {
 func (s *System) Relaunch(context.Context) error { return relaunch() }
 
 var (
-	_ platform.System     = (*System)(nil)
-	_ platform.Relauncher = (*System)(nil)
+	_ platform.System          = (*System)(nil)
+	_ platform.Relauncher      = (*System)(nil)
+	_ platform.StatusPanelHost = (*System)(nil)
 )

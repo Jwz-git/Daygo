@@ -1,6 +1,8 @@
 import { shallowRef } from 'vue'
 import type { WindowPlayerDTO, WindowResumeDTO } from '../../bindings/github.com/Jwz-git/Daygo/internal/app/models'
 
+export const STATUS_PANEL_PLAN_HASH = '#today-plan'
+
 type ViewSnapshot = Pick<WindowResumeDTO, 'route' | 'day' | 'cardId'>
 
 // Lives only inside this WebView. Views whose state has no restore contract
@@ -48,6 +50,10 @@ export function windowSnapshot(): WindowResumeDTO | null {
 export function restoreWindow(snapshot: WindowResumeDTO): void {
   restored = snapshot
   cardToSelect = snapshot.cardId
+}
+export function clearWindowRestore(): void {
+  restored = null
+  cardToSelect = 0
 }
 export function takeRestoredCardID(): number {
   const id = cardToSelect

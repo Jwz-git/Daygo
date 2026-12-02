@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, watchPostEffect } from 'vue'
 import { useVisibleInterval } from '@/lib/visibleInterval'
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 
 import DgIcon from '@/components/DgIcon.vue'
 import type { CategoryDTO, PlanBlockDTO, PlanBlockInputDTO } from '@/api/dto'
 import { categoryLabel } from '@/lib/categoryLabel'
 import { useDurationFormat } from '@/lib/duration'
+import { STATUS_PANEL_PLAN_HASH } from '@/lib/windowResume'
 import { usePlanStore } from '@/stores/plan'
 import { useCapabilitiesStore } from '@/stores/capabilities'
 import { safeCategoryColor } from './layout'
@@ -33,6 +35,17 @@ const { t } = useI18n()
 const duration = useDurationFormat()
 const plan = usePlanStore()
 const capabilities = useCapabilitiesStore()
+const route = useRoute()
+const router = useRouter()
+const planSection = ref<HTMLElement | null>(null)
+
+watchPostEffect(() => {
+  const section = planSection.value
+  if (section === null || route.hash !== STATUS_PANEL_PLAN_HASH || route.query.day !== props.day) return
+  section.focus({ preventScroll: true })
+  section.scrollIntoView({ block: 'start' })
+  void router.replace({ name: 'timeline', query: route.query })
+})
 
 const nowTs = ref(Math.floor(Date.now() / 1000))
 useVisibleInterval(() => { nowTs.value = Math.floor(Date.now() / 1000) }, 30_000)
@@ -153,7 +166,7 @@ const errorText = computed(() => {
 </script>
 
 <template>
-  <section :data-retain-window="draft || pendingDelete !== null ? '' : undefined" class="inspector__tile plan">
+  <section ref="planSection" tabindex="-1" :data-retain-window="draft || pendingDelete !== null ? '' : undefined" class="inspector__tile plan">
     <header class="inspector__tile-head">
       <h3 class="inspector__tile-title">{{ t('timeline.plan.title') }}</h3>
       <span v-if="plan.blocks.length > 0" class="inspector__tile-meta">

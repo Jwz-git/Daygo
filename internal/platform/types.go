@@ -221,6 +221,53 @@ type StatusMessage struct {
 	Button  string `json:"button"`
 }
 
+type StatusPanelCallbacks struct {
+	Visibility func(sessionID uint64, visible bool)
+	TogglePlan func(sessionID uint64, day string, blockID int64, previous string)
+	ShowPlans  func(sessionID uint64)
+}
+
+// StatusPanelSnapshot is the complete presentation payload for a native
+// status-bar popover. All dates, durations, ordering, truncation and localized
+// strings are computed in Go so the native view stays stateless and locale-free.
+type StatusPanelSnapshot struct {
+	LogicalDay string `json:"logicalDay"`
+	DayBadge   string `json:"dayBadge"`
+
+	Pause15Short         string `json:"pause15Short"`
+	Pause30Short         string `json:"pause30Short"`
+	Pause60Short         string `json:"pause60Short"`
+	PauseIndefiniteShort string `json:"pauseIndefiniteShort"`
+	QuitShort            string `json:"quitShort"`
+
+	ShowSummary        bool    `json:"showSummary"`
+	FocusCaption       string  `json:"focusCaption"`
+	FocusValue         string  `json:"focusValue"`
+	FocusProgress      float64 `json:"focusProgress"`
+	FocusFulfilled     bool    `json:"focusFulfilled"`
+	ShowProgressBar    bool    `json:"showProgressBar"`
+	ShowDistraction    bool    `json:"showDistraction"`
+	DistractionCaption string  `json:"distractionCaption"`
+	DistractionValue   string  `json:"distractionValue"`
+	DistractionOver    bool    `json:"distractionOver"`
+
+	PlanSectionTitle string                `json:"planSectionTitle"`
+	PlanCountText    string                `json:"planCountText"`
+	Plans            []StatusPanelPlanItem `json:"plans"`
+	MorePlansText    string                `json:"morePlansText"`
+	CanTogglePlans   bool                  `json:"canTogglePlans"`
+}
+
+// StatusPanelPlanItem is one prioritized plan row in the status-bar popover.
+type StatusPanelPlanItem struct {
+	ID        int64  `json:"id"`
+	TimeRange string `json:"timeRange"`
+	Title     string `json:"title"`
+	Status    string `json:"status"`
+	Active    bool   `json:"active"`
+	Badge     string `json:"badge"`
+}
+
 // StatusItemIcon is a presentation choice, independent of recorder state.
 type StatusItemIcon uint32
 

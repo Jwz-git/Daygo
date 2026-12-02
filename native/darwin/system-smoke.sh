@@ -5,9 +5,10 @@ task_output="$(mktemp -d)"
 trap 'rm -rf "$task_output"' EXIT
 xcrun swiftc -swift-version 6 -parse-as-library -D DAYGO_NATIVE_TESTS \
   -import-objc-header "$task_root/native/include/daygo_native.h" \
-  -framework AppKit -framework Foundation -framework ServiceManagement -framework CoreGraphics -framework WebKit \
+  -framework AppKit -framework Foundation -framework ServiceManagement -framework CoreGraphics -framework WebKit -framework SwiftUI \
   "$task_root/native/darwin/Sources/SystemABI.swift" \
   "$task_root/native/darwin/Sources/StatusItemABI.swift" \
+  "$task_root/native/darwin/Sources/StatusPanelView.swift" \
   "$task_root/native/darwin/Sources/ApplicationMenuABI.swift" \
   "$task_root/native/darwin/Sources/ResidentMessageABI.swift" \
   "$task_root/native/darwin/system_smoke.swift" -o "$task_output/system-smoke"

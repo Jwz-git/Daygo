@@ -133,6 +133,15 @@ type StatusMessagePresenter interface {
 	ShowStatusMessage(ctx context.Context, message StatusMessage) error
 }
 
+// StatusPanelHost is implemented by platforms that present an interactive
+// status-bar popover alongside the status item. Adapters without it continue
+// to render the plain StatusItemState menu. Callbacks may arrive on the
+// platform UI thread and must not block.
+type StatusPanelHost interface {
+	SetStatusPanelCallbacks(StatusPanelCallbacks)
+	SetStatusPanel(ctx context.Context, sessionID uint64, panel StatusPanelSnapshot) error
+}
+
 // Secrets is the system keychain. Get is for Go's provider client only; no
 // binding ever returns the value to the frontend.
 type Secrets interface {

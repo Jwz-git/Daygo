@@ -4,12 +4,25 @@ package darwin
 
 /*
 #cgo CFLAGS: -I${SRCDIR}/../../../native/include
-#cgo LDFLAGS: -L${SRCDIR}/../../../build/native/darwin/universal -ldaygo_capture -framework Foundation -framework AppKit -framework ServiceManagement -framework WebKit
+#cgo LDFLAGS: -L${SRCDIR}/../../../build/native/darwin/universal -ldaygo_capture -framework Foundation -framework AppKit -framework ServiceManagement -framework WebKit -framework SwiftUI
 #include <stdlib.h>
 #include "daygo_system.h"
 #include "daygo_status_item.h"
+#include "daygo_status_panel.h"
 extern void dgSystemEvent(uint32_t kind, int64_t atUnixNS, void *userData);
 extern void dgStatusItemAction(uint32_t action, void *userData);
+extern void dgStatusPanelVisibility(uint64_t sessionID, uint32_t visible, void *userData);
+extern void dgStatusPanelTogglePlan(uint64_t sessionID, char *day, int64_t blockID, char *previous, void *userData);
+extern void dgStatusPanelShowPlans(uint64_t sessionID, void *userData);
+
+static inline void daygoForwardPanelToggle(uint64_t sessionID, const char *day,
+    int64_t blockID, const char *previous, void *userData) {
+    dgStatusPanelTogglePlan(sessionID, (char *)day, blockID, (char *)previous, userData);
+}
+static inline void daygoInstallPanelCallbacks(void) {
+    dg_status_panel_set_callbacks(DG_STATUS_PANEL_ABI_MAJOR, dgStatusPanelVisibility,
+        daygoForwardPanelToggle, dgStatusPanelShowPlans, NULL);
+}
 */
 import "C"
 
@@ -189,6 +202,19 @@ func setStatusItem(state platform.StatusItemState) error {
 }
 func stopStatusItem()                    { C.dg_status_item_stop() }
 func statusItemAvailable() (bool, error) { return C.dg_status_item_is_available() == 1, nil }
+func setStatusPanelCallbacks()           { C.daygoInstallPanelCallbacks() }
+func setStatusPanel(sessionID uint64, panel platform.StatusPanelSnapshot) error {
+	encoded, err := json.Marshal(panel)
+	if err != nil {
+		return fmt.Errorf("encode status panel: %w", err)
+	}
+	value := C.CString(string(encoded))
+	defer C.free(unsafe.Pointer(value))
+	if code := C.dg_status_panel_set(C.DG_STATUS_PANEL_ABI_MAJOR, C.uint64_t(sessionID), value); code != 0 {
+		return fmt.Errorf("status panel ABI failed: %d", int32(code))
+	}
+	return nil
+}
 func setApplicationMenuLabels(labels platform.ApplicationMenuLabels) error {
 	encoded, err := json.Marshal(labels)
 	if err != nil {
@@ -234,4 +260,35 @@ func dgStatusItemAction(action C.uint32_t, _ unsafe.Pointer) {
 		return
 	}
 	s.pushAction(platform.EventStatusItemClick, uint32(action))
+}
+
+func statusPanelCallbacks() platform.StatusPanelCallbacks {
+	activeSystem.Lock()
+	s := activeSystem.value
+	activeSystem.Unlock()
+	if s == nil {
+		return platform.StatusPanelCallbacks{}
+	}
+	return s.currentPanelCallbacks()
+}
+
+//export dgStatusPanelVisibility
+func dgStatusPanelVisibility(sessionID C.uint64_t, visible C.uint32_t, _ unsafe.Pointer) {
+	if callback := statusPanelCallbacks().Visibility; callback != nil {
+		callback(uint64(sessionID), visible != 0)
+	}
+}
+
+//export dgStatusPanelTogglePlan
+func dgStatusPanelTogglePlan(sessionID C.uint64_t, day *C.char, blockID C.int64_t, previous *C.char, _ unsafe.Pointer) {
+	if callback := statusPanelCallbacks().TogglePlan; callback != nil {
+		callback(uint64(sessionID), C.GoString(day), int64(blockID), C.GoString(previous))
+	}
+}
+
+//export dgStatusPanelShowPlans
+func dgStatusPanelShowPlans(sessionID C.uint64_t, _ unsafe.Pointer) {
+	if callback := statusPanelCallbacks().ShowPlans; callback != nil {
+		callback(uint64(sessionID))
+	}
 }

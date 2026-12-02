@@ -95,3 +95,43 @@ test('a hidden window retries the same request when busy state clears and cancel
     }
   }
 })
+
+test('native plan navigation handles startup handoff and later events', async () => {
+  const { connectStatusPanelPlanNavigation } = await import('../src/api/windowResume')
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  const destinations: string[] = []
+  let pending = '2026-12-01'
+  let notify: (() => void) | undefined
+  let navigated: (() => void) | undefined
+  try {
+    Object.assign(globalThis, {
+      window: {
+        _wails: { environment: { OS: 'darwin' } },
+        runtime: { EventsOnMultiple: (name: string, callback: () => void) => {
+          assert.equal(name, 'ui:show-status-panel-plans')
+          notify = callback
+          return () => {}
+        } },
+        go: { app: { Backend: { TakeStatusPanelPlanDay: () => {
+          const day = pending
+          pending = ''
+          return day
+        } } } },
+      },
+    })
+    await connectStatusPanelPlanNavigation(async (day) => {
+      destinations.push(day)
+      navigated?.()
+    })
+    assert.deepEqual(destinations, ['2026-12-01'])
+    pending = '2026-12-02'
+    const live = new Promise<void>((resolve) => { navigated = resolve })
+    assert.ok(notify)
+    notify()
+    await live
+    assert.deepEqual(destinations, ['2026-12-01', '2026-12-02'])
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'window', original)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
+})

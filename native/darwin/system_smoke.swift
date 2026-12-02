@@ -29,6 +29,34 @@ private func onEvent(_ kind: UInt32, _ at: Int64, _ data: UnsafeMutableRawPointe
 }
 private func onAction(_ action: UInt32, _ data: UnsafeMutableRawPointer?) {}
 
+private final class ObservedPanel: @unchecked Sendable {
+  let lock = NSLock()
+  var session: UInt64 = 0
+  var closed: UInt64 = 0
+  var toggle: (UInt64, String, Int64, String)?
+  var showPlans: UInt64 = 0
+}
+private let observedPanel = ObservedPanel()
+private func onPanelVisibility(_ id: UInt64, _ visible: UInt32, _ data: UnsafeMutableRawPointer?) {
+  observedPanel.lock.lock()
+  defer { observedPanel.lock.unlock() }
+  if visible == 1 { observedPanel.session = id } else { observedPanel.closed = id }
+}
+private func onPanelToggle(
+  _ session: UInt64, _ day: UnsafePointer<CChar>?, _ id: Int64,
+  _ previous: UnsafePointer<CChar>?, _ data: UnsafeMutableRawPointer?
+) {
+  guard let day, let previous else { return }
+  observedPanel.lock.lock()
+  defer { observedPanel.lock.unlock() }
+  observedPanel.toggle = (session, String(cString: day), id, String(cString: previous))
+}
+private func onPanelShowPlans(_ session: UInt64, _ data: UnsafeMutableRawPointer?) {
+  observedPanel.lock.lock()
+  defer { observedPanel.lock.unlock() }
+  observedPanel.showPlans = session
+}
+
 private final class WorkerCompletion: @unchecked Sendable {
   let lock = NSLock()
   private var done = false
@@ -90,6 +118,38 @@ struct SystemSmoke {
     precondition(firstHeader.title == "Fixture" && !firstHeader.isEnabled)
     precondition(dg_status_item_set(DG_STATUS_ITEM_ABI_MAJOR, &status, onAction, nil) == 0)
     precondition(statusItemMenuForSmoke()!.items[0] === firstHeader)
+    precondition(dg_status_panel_set_callbacks(99, onPanelVisibility, onPanelToggle, onPanelShowPlans, nil) < 0)
+    precondition(dg_status_panel_set_callbacks(DG_STATUS_PANEL_ABI_MAJOR, onPanelVisibility, onPanelToggle, onPanelShowPlans, nil) == 0)
+    app.hide(nil)
+    RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+    precondition(app.isHidden)
+    openStatusPanelForSmoke()
+    let firstSession = observedPanel.session
+    precondition(firstSession != 0 && statusPanelDetailsForSmoke() == nil)
+    precondition("{}".withCString { dg_status_panel_set(DG_STATUS_PANEL_ABI_MAJOR, firstSession, $0) } < 0)
+    precondition(String(repeating: "x", count: 65537).withCString { dg_status_panel_set(DG_STATUS_PANEL_ABI_MAJOR, firstSession, $0) } < 0)
+    let panelJSON = ##"{"logicalDay":"2026-12-02","dayBadge":"Today 12/02","pause15Short":"15m","pause30Short":"30m","pause60Short":"1hr","pauseIndefiniteShort":"No limit","quitShort":"Quit","showSummary":true,"focusCaption":"Focus","focusValue":"3h 15m / 4h","focusProgress":0.81,"focusFulfilled":false,"showProgressBar":true,"showDistraction":true,"distractionCaption":"Distraction","distractionValue":"18m","distractionOver":false,"planSectionTitle":"Today's plan","planCountText":"1 / 2","plans":[{"id":42,"timeRange":"10:30–12:00","title":"Fixture block","status":"planned","active":true,"badge":"Now"}],"morePlansText":"1 more","canTogglePlans":true}"##
+    precondition(panelJSON.withCString { dg_status_panel_set(99, firstSession, $0) } < 0)
+    precondition(panelJSON.withCString { dg_status_panel_set(DG_STATUS_PANEL_ABI_MAJOR, firstSession, $0) } == 0)
+    let panelDetails = statusPanelDetailsForSmoke()!
+    precondition(panelDetails.dayBadge == "Today 12/02" && panelDetails.plans.count == 1 && panelDetails.plans[0].id == 42)
+    statusPanelTriggerToggleForSmoke()
+    let toggle = observedPanel.toggle!
+    precondition(toggle.0 == firstSession && toggle.1 == "2026-12-02" && toggle.2 == 42 && toggle.3 == "planned")
+    statusPanelTriggerShowPlansForSmoke()
+    precondition(observedPanel.showPlans == firstSession && observedPanel.closed == firstSession)
+    precondition(statusPanelDetailsForSmoke() == nil)
+    RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+    openStatusPanelForSmoke()
+    let secondSession = observedPanel.session
+    precondition(secondSession != firstSession)
+    precondition(panelJSON.withCString { dg_status_panel_set(DG_STATUS_PANEL_ABI_MAJOR, firstSession, $0) } == 0)
+    precondition(statusPanelDetailsForSmoke() == nil, "old session must not repaint a reopened popover")
+    precondition(panelJSON.withCString { dg_status_panel_set(DG_STATUS_PANEL_ABI_MAJOR, secondSession, $0) } == 0)
+    precondition(statusPanelDetailsForSmoke() != nil)
+    closeStatusPanelForSmoke()
+    precondition(observedPanel.closed == secondSession && statusPanelDetailsForSmoke() == nil)
+    app.unhide(nil)
     status.icon = 99
     precondition(dg_status_item_set(DG_STATUS_ITEM_ABI_MAJOR, &status, onAction, nil) < 0)
     status.icon = UInt32(DG_STATUS_ICON_WARNING)
@@ -100,6 +160,7 @@ struct SystemSmoke {
     dg_status_item_stop()
     dg_status_item_stop()
     precondition(dg_status_item_is_available() == 0)
+    precondition(statusPanelDetailsForSmoke() == nil)
     precondition(dg_activation_policy_set(UInt32(DG_ACTIVATION_REGULAR)) == 0)
     precondition(window.isVisible, "restoring Dock must preserve a visible window")
     precondition(app.activationPolicy() == .regular)
@@ -154,7 +215,7 @@ struct SystemSmoke {
     precondition(observed.count() == 1)
     window.orderOut(nil)
     print(
-      "native system smoke: main/worker policy, window close and reopen, status item, feedback, main-menu localization, shutdown and teardown passed"
+      "native system smoke: main/worker policy, window close and reopen, status item and popover sessions, feedback, main-menu localization, shutdown and teardown passed"
     )
   }
 

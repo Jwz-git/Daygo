@@ -13,10 +13,15 @@ function residentMenuLabels(): Plugin {
     apply: 'build',
     async generateBundle() {
       for (const locale of SUPPORTED_LOCALES) {
-        const { recording, native } = await loadLocale(locale)
+        const { common, recording, native } = await loadLocale(locale)
         const { applicationPicker, updater, journalReminder, plan, applicationMenu } = native
         const labels = {
-          status: recording.menuBar,
+          status: {
+            ...recording.menuBar,
+            panelDurationMinutes: common.duration.minutes,
+            panelDurationHours: common.duration.hours,
+            panelDurationHoursMinutes: common.duration.hoursMinutes,
+          },
           native: {
             applicationPickerTitle: applicationPicker.title, applicationPickerFilter: applicationPicker.filterExecutable,
             updateOwnerRequired: updater.ownerRequired, applicationMenu,

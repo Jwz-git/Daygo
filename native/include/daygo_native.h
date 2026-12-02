@@ -5,5 +5,6 @@
 #include "daygo_capture.h"
 #include "daygo_system.h"
 #include "daygo_status_item.h"
+#include "daygo_status_panel.h"
 
 #endif /* DAYGO_NATIVE_H */

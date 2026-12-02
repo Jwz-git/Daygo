@@ -16,7 +16,7 @@ import { categoryLabel } from '@/lib/categoryLabel'
 import { delayUntilDayContextRefresh } from '@/lib/dayContextRefresh'
 import { formatTimelineForClipboard } from '@/lib/timelineClipboard'
 import { formatTimeZoneName } from '@/lib/timeFormat'
-import { registerWindowView, takeRestoredCardID } from '@/lib/windowResume'
+import { STATUS_PANEL_PLAN_HASH, registerWindowView, takeRestoredCardID } from '@/lib/windowResume'
 import { safeTimeZone } from '@/lib/timeZone'
 import { useDayGoalStore } from '@/stores/dayGoal'
 import { usePlanStore } from '@/stores/plan'
@@ -482,12 +482,20 @@ const unregisterWindow = registerWindowView(() => {
       categoryFilter.value || selectedFailureTs.value !== null || pendingAction.value || actionError.value ||
       plan.pending || dayGoal.saving || recording.pendingAction || showCalendar.value ||
       showCategoryManager.value || showReview.value || planPopover.value ||
-      Object.keys(route.query).some(key => key !== 'day')) return null
+      route.hash === STATUS_PANEL_PLAN_HASH || Object.keys(route.query).some(key => key !== 'day')) return null
   return { route: 'timeline', day: selectedCardID.value ? day.value.day : routeDay(), cardId: selectedCardID.value ?? 0 }
 })
 onBeforeUnmount(unregisterWindow)
+watch(() => route.hash, (hash) => {
+  if (hash !== STATUS_PANEL_PLAN_HASH) return
+  viewMode.value = 'day'
+  weekSelection.value = null
+  planPopover.value = null
+  timeline.selectCard(null)
+}, { immediate: true })
+
 const resumeCard = takeRestoredCardID()
-if (resumeCard > 0) {
+if (resumeCard > 0 && route.hash !== STATUS_PANEL_PLAN_HASH) {
   const stop = watch(day, loaded => {
     if (!loaded) return
     stop()

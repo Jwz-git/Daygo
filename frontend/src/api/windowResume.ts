@@ -1,8 +1,9 @@
 import { shallowRef, triggerRef, watchPostEffect } from 'vue'
-import { ConfirmWindowRelease, TakeWindowResumeState } from '../../bindings/github.com/Jwz-git/Daygo/internal/app/backend'
+import { ConfirmWindowRelease, TakeWindowResumeState, TakeStatusPanelPlanDay } from '../../bindings/github.com/Jwz-git/Daygo/internal/app/backend'
 import { desktopRuntime, hasDesktopBridge } from './desktopBridge'
 import type { WindowResumeDTO } from '../../bindings/github.com/Jwz-git/Daygo/internal/app/models'
 import { restoreWindow, windowSnapshot } from '@/lib/windowResume'
+import { calendarDayQuery } from '@/lib/calendarDate'
 
 export async function recoverWindow(): Promise<WindowResumeDTO | null> {
   if (!hasDesktopBridge() || new URLSearchParams(location.search).get('resume') !== '1') return null
@@ -45,4 +46,20 @@ export function onWindowRelease(isVisible: () => boolean, canRelease: () => bool
     }
   }, -1)
   return () => { unsubscribe?.(); cancelPending() }
+}
+
+// The native action can arrive before a released WebView finishes bootstrapping.
+export async function connectStatusPanelPlanNavigation(open: (day: string) => Promise<unknown>): Promise<void> {
+  const runtime = desktopRuntime()
+  if (!runtime) return
+  let pending = Promise.resolve()
+  function drain(): Promise<void> {
+    pending = pending.then(async () => {
+      const day = calendarDayQuery(await TakeStatusPanelPlanDay())
+      if (day) await open(day)
+    }).catch(() => {})
+    return pending
+  }
+  runtime.EventsOnMultiple('ui:show-status-panel-plans', () => { void drain() }, -1)
+  await drain()
 }

@@ -2,8 +2,8 @@ import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 
 import App from './App.vue'
-import { recoverWindow } from './api/windowResume'
-import { trackWindowAction } from './lib/windowResume'
+import { connectStatusPanelPlanNavigation, recoverWindow } from './api/windowResume'
+import { clearWindowRestore, STATUS_PANEL_PLAN_HASH, trackWindowAction } from './lib/windowResume'
 import { i18n } from './i18n'
 import { clearFatalError, reportFatalError } from './lib/fatalError'
 import { resolveDesktopPlatform } from './lib/desktopPlatform'
@@ -36,7 +36,8 @@ window.addEventListener('unhandledrejection', (event) => {
 
 async function bootstrap(): Promise<void> {
   await initializeDesktopBridge()
-  document.documentElement.dataset.dgPlatform = await resolveDesktopPlatform()
+  const platform = await resolveDesktopPlatform()
+  document.documentElement.dataset.dgPlatform = platform
   const resume = await recoverWindow()
   const app = createApp(App, { resumed: resume !== null })
 
@@ -71,6 +72,12 @@ async function bootstrap(): Promise<void> {
   router.afterEach(() => clearFatalError())
   await router.isReady()
 
+  if (platform === 'darwin') {
+    await connectStatusPanelPlanNavigation((day) => {
+      clearWindowRestore()
+      return router.push({ name: 'timeline', query: { day }, hash: STATUS_PANEL_PLAN_HASH })
+    })
+  }
   app.mount('#app')
 }
 

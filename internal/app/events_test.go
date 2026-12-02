@@ -17,6 +17,7 @@ func TestEventNameContract(t *testing.T) {
 		"recap:updated",
 		"ui:visibility-changed",
 		"plan:updated",
+		"ui:show-status-panel-plans",
 	}
 
 	got := EventNames()

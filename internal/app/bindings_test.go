@@ -15,6 +15,7 @@ var contractBindings = []string{
 	"ConfirmChatGPTPlan",
 	"ConfirmWindowRelease",
 	"TakeWindowResumeState",
+	"TakeStatusPanelPlanDay",
 	"CancelChatGPTLogin",
 	"GetChatGPTConnection",
 	"SaveChatGPTProvider",

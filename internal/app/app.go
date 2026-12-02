@@ -299,6 +299,42 @@ func Run() error {
 			dialog.SetDefaultButton(ok).SetCancelButton(ok)
 			dialog.Show()
 		}
+		if panelHost, ok := backend.system.(platform.StatusPanelHost); ok {
+			panelHost.SetStatusPanelCallbacks(platform.StatusPanelCallbacks{
+				Visibility: func(id uint64, visible bool) {
+					if !visible {
+						backend.closeStatusPanel(id)
+						return
+					}
+					session := backend.openStatusPanel(ctx, id)
+					go func() {
+						if err := backend.pushStatusPanel(session); err != nil && session.ctx.Err() == nil {
+							log.Printf("status panel refresh unavailable: %v", err)
+						}
+					}()
+				},
+				TogglePlan: func(id uint64, day string, blockID int64, previous string) {
+					session := backend.statusPanelSession.Load()
+					if session == nil || session.id != id {
+						return
+					}
+					go func() {
+						if err := backend.toggleStatusPanelPlan(session, day, blockID, previous); err != nil &&
+							session.ctx.Err() == nil && !errors.Is(err, errStatusPanelPlanChanged) {
+							reportActionError(err)
+						}
+					}()
+				},
+				ShowPlans: func(id uint64) {
+					if backend.requestStatusPanelPlans(id) {
+						go func() {
+							showWindow()
+							emitter.Emit(EventShowStatusPanelPlans, nil)
+						}()
+					}
+				},
+			})
+		}
 		// Reopen a backgrounded window; leave ordinary activation to the system.
 		backend.setActivationAction(func() { backend.restoreOnActivation(showWindow) })
 		backend.setStatusAction(func(action string) {

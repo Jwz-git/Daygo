@@ -37,6 +37,7 @@ for arch in arm64 x86_64; do
     -framework CoreMedia \
     -framework VideoToolbox \
     -framework WebKit \
+    -framework SwiftUI \
     "${SOURCES[@]}" \
     -o "$archive"
   ARCHIVES+=("$archive")

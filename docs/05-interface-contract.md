@@ -273,6 +273,7 @@ export function toApiError(e: unknown): ApiError {
 | `GetCapabilities() (CapabilitiesDTO, error)` | preferences | 实际功能 / 锁状态 | 读 | — | — |
 | `GetUIVisibility() UIVisibilityDTO` | preferences | UI 宿主 | 读 | `ui:visibility-changed` | — |
 | `ConfirmWindowRelease(token, state)` / `TakeWindowResumeState()` | preferences | UI 宿主 | 确认回收 / 一次性读取内存快照 | `ui:prepare-window-release` | — |
+| `TakeStatusPanelPlanDay() string` | plan | macOS 状态栏 | 一次性读取内存中的逻辑日，无待办跳转时返回空串 | `ui:show-status-panel-plans` | — |
 | `GetDiagnostics() (DiagnosticsDTO, error)` | data | diagnostics / db-core | 读 | — | `database_error` |
 
 `day` 传空串表示"当前逻辑日"。其余所有接受 `day` 的方法**必须**收到合法 `yyyy-MM-dd`，
@@ -394,7 +395,10 @@ webview 之外渲染，vue-i18n 无法直达）；后端存储该 bundle 并按 
 只读 / 不可用实例禁用录制操作，系统阻塞暂停不允许手动恢复；`starting` 与捕获重试失败分别
 呈现忙碌与警告图标。macOS 菜单首行显示当前状态，完全相同的快照不重建菜单。
 
-`StatusItemLabelsDTO` 必须全量下发，包含操作、状态、错误反馈及收尾失败的退出选择文案。
+`StatusItemLabelsDTO` 必须全量下发，包含操作、状态、错误反馈、收尾失败的退出选择文案及
+macOS 状态栏 Popover 短文案（`panelToday` 含 `{date}`、`panelMorePlans` 含 `{count}`、
+`panelPause15`/`30`/`60`/`Indefinite`、`panelFocus`/`Distraction`/`Tracked`、
+`panelPlanTitle`/`Active`、`panelQuitShort` 和复用 `common.duration` 的三个时长模板）。
 每项须为非空 UTF-8、无 NUL、最多 4096 字节，`keepOpen` 与 `quitAnyway` 不得相同；不合格
 返回 `invalid_argument` 且保留上一套文案。`pausedUntil` 使用 `{time}` 占位符，前端通过
 vue-i18n 保留该字面 token，再由 Go 替换为本地 `HH:mm`。`GetRecordingState.userPaused` 和
@@ -1231,6 +1235,7 @@ Windows 的错误、取消与关闭更新弹窗回调均清除 `checking`。安�
 | `journal:updated` | 失效 | `{day: string}` | 日记保存或 AI 摘要生成 |
 | `goal:updated` | 失效 | `{day: string}` | 目标保存或外部写入 |
 | `plan:updated` | 失效 | `{day: string}` | 计划块新增 / 编辑 / 标记 / 删除，含 CLI、MCP 与 chat 的外部写入 |
+| `ui:show-status-panel-plans` | 导航唤醒 | — | macOS 状态栏请求定位今日计划，前端经 `TakeStatusPanelPlanDay()` 取出目标 |
 | `recap:updated` | 失效 | `{standupDay: string}` | 日报生成或保存成功（含后台补生成，见 §5.5.1 补生成触发） |
 | `settings:changed` | 失效 | `{keys: string[]}` | 设置、分类或 provider 写入成功后 |
 | `chat:updated` | 失效 | `{conversationId: string}` | chat 会话或消息落库（新建 / 删除 / 回合内每条消息 / 回合结束） |
@@ -1265,6 +1270,9 @@ macOS 红叉与 Cmd+H 均由 `didHide` / `didUnhide` 更新应用隐藏状态，
 已开始 / 播放 / 展开布尔值。快照只存宿主内存，重建的窗口调用 `TakeWindowResumeState()` 一次取走。
 表单、未保存编辑、未结束的 store 操作、未知页面或未确认状态保留原窗口。请求期间，前端在页面状态变化或保存结束后重新检查，窗口仍隐藏且状态可恢复时用同一 token 确认。重开取消回收，
 Cmd+H 与最小化不启动回收。设置、聊天、首次引导和工具窗口沿用隐藏恢复行为。
+
+状态栏「还有 N 项」将 Go 计算的当前逻辑日存入宿主，唤起或重建主窗口，通知前端一次性读出。
+前端在 macOS 启动时也主动读取，事件早于订阅时仍能定位到该日时间线的计划区。
 
 ### 5.5.4 资源契约
 
@@ -1643,6 +1651,12 @@ Windows 的静态库 / DLL 必须与 Go 桥一起重建。System ABI 1.6 另提�
 不阻塞系统事件泵，System 关闭时移除；收尾失败的退出选择仍在独立 Wails 退出回调中等待。
 
 2026-10-13：前端设置页已移除 Dock 显示开关；以下后台字段与策略保留，继续尊重已有保存值。
+
+2026-12-02：macOS 左键点击状态栏打开 SwiftUI `NSPopover`，右键及 Ctrl+左键保留原生菜单。
+可选端口 `StatusPanelHost` 和 macOS 专用 `daygo_status_panel.h` ABI v1 传递会话可见性、计划动作和快照。
+JSON 上限 64 KiB，原生只接受当前可见会话的快照。Go 在关闭时取消会话查询，串行发布打开、文案更新和写入后的快照。
+勾选写入复核 04:00 逻辑日、写入所有权及数据库中的计划状态。面板目标分类与时间线同口径，
+已完成计划按完成时间倒序，超过三条可从折叠入口定位到主窗口的今日计划。
 
 2026-11-23 macOS System ABI 1.9 新增 `dg_main_window_prepare_release(void *window)`。在回收关闭
 主窗口前于主线程清除原生关闭按钮关联、左键事件保留引用并拆除 `WKWebView` 消息处理器，打破
