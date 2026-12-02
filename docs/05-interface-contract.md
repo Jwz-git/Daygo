@@ -862,8 +862,8 @@ type RecordingStateDTO struct {
     Permission      string  `json:"permission"`    // granted|denied|not_determined
     IsCaptureOwner  bool    `json:"isCaptureOwner"`
     ActiveDisplayID *string `json:"activeDisplayId"` // 平台 opaque ID，不解析其格式
-    LastFrameAtTs   *int64  `json:"lastFrameAtTs"` // 看门狗依据，见风险 C-2
-    Warning         *RecordingWarningDTO `json:"warning"` // 规划中；无告警时为 null
+    LastFrameAtTs   *int64  `json:"lastFrameAtTs"` // 最近已提交帧的采集时间
+    Warning         *RecordingWarningDTO `json:"warning"` // 无告警时为 null
 }
 
 type RecordingWarningDTO struct {
@@ -1277,12 +1277,12 @@ Windows 的错误、取消与关闭更新弹窗回调均清除 `checking`。安�
 | `recording:state` | 状态 | `{state, lastFrameAtTs?}` | 状态变动、错误及恢复时重读状态。健康帧只携带状态与最新帧时间戳 |
 | `batch:progress` | 状态 | `{batchId: number, step: string, day: string}` | 流水线阶段推进（**规划中，当前不发送**） |
 | `batch:failed` | 状态 | `TimelineFailureDTO` | 批次进入失败终态 |
-| `recording:warning` | 状态 | `{kind: string, sinceTs: number}` | 看门狗置位时发送一次，清除前不重复发送（**规划中，当前不发送**） |
+| `recording:warning` | 状态 | `{kind: string, sinceTs: number}` | 看门狗置位时发送一次，清除前不重复发送 |
 | `update:available` | 状态 | `UpdaterStateDTO` | 发现新版本 |
 
-不设 `capabilities:changed` / `permission:changed`：写入 / 捕获所有者锁只在启动时获取，运行期间能力不变，前端以 `Get*` 返回的 `CapabilitiesDTO` 为准；授权状态由前端在开始录制前经 `GetPermissionState` 主动查询；macOS 新授予的屏幕录制权限要重启进程才生效（`RelaunchForPermission`），会话内没有需要推送的授权变化。`batch:progress` 与 `recording:warning` 已定常量但尚无发送方，前端不得依赖它们；在实现前进度与失败只能经 `timeline:updated` / `batch:failed` 后重新拉取获得。
+不设 `capabilities:changed` / `permission:changed`：写入 / 捕获所有者锁只在启动时获取，运行期间能力不变，前端以 `Get*` 返回的 `CapabilitiesDTO` 为准；授权状态由前端在开始录制前经 `GetPermissionState` 主动查询；macOS 新授予的屏幕录制权限要重启进程才生效（`RelaunchForPermission`），会话内没有需要推送的授权变化。`batch:progress` 已定常量但尚无发送方，前端在收到 `timeline:updated` / `batch:failed` 后重新拉取。
 
-捕获看门狗（规划中）独立于捕获循环，只在 `capturing` 时计时。取最近一次提交帧与最近一次
+捕获看门狗独立于捕获循环，只在 `capturing` 时计时。取最近一次提交帧与最近一次
 进入 `capturing` 两者中较晚的时间为 `anchor`。进入包括首次开始、用户暂停到期以及系统唤醒 /
 解锁恢复。当 `now - anchor > 5 × captureIntervalSeconds` 时置位 `no_frames`，`sinceTs`
 为 `anchor` 的 Unix 秒。修改捕获间隔后按新间隔重新判定。新帧提交或离开

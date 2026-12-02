@@ -182,8 +182,9 @@ func (b *Backend) statusItemPresentation(state recorder.State) platform.StatusIt
 	r := b.recorder
 	b.recorderMu.Unlock()
 	if r != nil {
-		view.state = r.State()
-		view.failed = r.LastError() != nil
+		state, warning := r.StateAndWarning()
+		view.state = state
+		view.failed = warning != nil || r.LastError() != nil
 		pause := r.PauseInfo()
 		view.userPaused, view.systemBlocked, view.until = pause.UserPaused, pause.SystemBlocked, pause.Until
 	}

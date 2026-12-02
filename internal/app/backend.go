@@ -779,12 +779,19 @@ func (b *Backend) GetRecordingState() (RecordingStateDTO, error) {
 		return RecordingStateDTO{}, err
 	}
 	_, isCaptureOwner := b.instanceOwnership()
-	state := RecordingState(b.recorderState())
+	state := RecordingStateIdle
 	var lastFrameAtTs *int64
+	var warning *RecordingWarningDTO
 	b.recorderMu.Lock()
 	activeRecorder := b.recorder
 	b.recorderMu.Unlock()
 	if activeRecorder != nil {
+		currentState, currentWarning := activeRecorder.StateAndWarning()
+		state = RecordingState(currentState)
+		if currentWarning != nil {
+			value := recordingWarningDTO(*currentWarning)
+			warning = &value
+		}
 		if lastFrameAt := activeRecorder.LastFrameAt(); lastFrameAt != nil {
 			value := lastFrameAt.Unix()
 			lastFrameAtTs = &value
@@ -812,7 +819,7 @@ func (b *Backend) GetRecordingState() (RecordingStateDTO, error) {
 			}
 		}
 	}
-	return RecordingStateDTO{State: state, Reason: reason, StopCause: stopCause, UserPaused: userPaused, PauseEndsAtTs: pauseEndsAtTs, Permission: permission, IsCaptureOwner: isCaptureOwner, LastFrameAtTs: lastFrameAtTs}, nil
+	return RecordingStateDTO{State: state, Reason: reason, StopCause: stopCause, UserPaused: userPaused, PauseEndsAtTs: pauseEndsAtTs, Permission: permission, IsCaptureOwner: isCaptureOwner, LastFrameAtTs: lastFrameAtTs, Warning: warning}, nil
 }
 
 // recordingPermission is GetRecordingState's single query: system unavailability

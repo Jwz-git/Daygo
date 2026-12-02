@@ -2,11 +2,12 @@ package app
 
 import (
 	"context"
-	"github.com/Jwz-git/Daygo/internal/app/apperr"
-	"github.com/Jwz-git/Daygo/internal/recorder"
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/Jwz-git/Daygo/internal/app/apperr"
+	"github.com/Jwz-git/Daygo/internal/recorder"
 )
 
 func (b *Backend) ensureRecorder() (*recorder.Recorder, error) {
@@ -43,8 +44,15 @@ func (b *Backend) ensureRecorder() (*recorder.Recorder, error) {
 }
 
 func (b *Backend) handleRecorderEvent(event recorder.Event) {
+	if event.Warning != nil {
+		b.emitter.Emit(EventRecordingWarning, recordingWarningDTO(*event.Warning))
+		b.updateStatus(event.State)
+		return
+	}
 	if event.FrameAt == nil {
-		b.emitter.Emit(EventRecordingState, map[string]any{"state": string(event.State)})
+		if !event.WarningCleared {
+			b.emitter.Emit(EventRecordingState, map[string]any{"state": string(event.State)})
+		}
 		b.updateStatus(event.State)
 		return
 	}
@@ -56,9 +64,13 @@ func (b *Backend) handleRecorderEvent(event recorder.Event) {
 	b.statusPaintMu.Lock()
 	retry := b.paintedStatus == nil && b.statusUpdater != nil
 	b.statusPaintMu.Unlock()
-	if retry {
+	if retry || event.WarningCleared {
 		b.updateStatus(event.State)
 	}
+}
+
+func recordingWarningDTO(warning recorder.Warning) RecordingWarningDTO {
+	return RecordingWarningDTO{Kind: warning.Kind, SinceTs: warning.Since.Unix()}
 }
 
 func (b *Backend) SetRecording(enabled bool) error {

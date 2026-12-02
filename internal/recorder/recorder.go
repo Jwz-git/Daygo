@@ -54,10 +54,12 @@ type realClock struct{}
 func (realClock) Now() time.Time { return time.Now() }
 
 type Event struct {
-	State   State
-	At      time.Time
-	Err     error
-	FrameAt *time.Time // Present for a frame that does not change other state.
+	State          State
+	At             time.Time
+	Err            error
+	FrameAt        *time.Time // Present for a frame that does not change other state.
+	Warning        *Warning
+	WarningCleared bool // Native health changed. Clearing has no dedicated wire event.
 }
 
 type Config struct {
@@ -73,6 +75,7 @@ type Config struct {
 type Recorder struct {
 	mu                  sync.Mutex
 	captureMu           sync.Mutex // append/commit and container finalization have one owner
+	eventMu             sync.Mutex // publish warning and recovery events in order
 	cfg                 Config
 	state               State
 	userPaused          bool
@@ -80,6 +83,8 @@ type Recorder struct {
 	done                chan struct{}
 	settingsChanged     chan struct{}
 	lastFrameAt         *time.Time
+	watchdogAnchor      time.Time
+	warning             *Warning
 	lastError           error
 	pauseUntil          *time.Time
 	shutdownErr         error
@@ -283,11 +288,15 @@ func (r *Recorder) Pause(duration time.Duration) error {
 	r.userPaused = true
 	r.pauseUntil = nil
 	r.state = StatePaused
+	cleared := r.clearWarningLocked()
 	r.segmentFinalizing++
 	r.resumeAfterFinalize = false
 	r.resumeGeneration++
 	generation := r.resumeGeneration
 	r.mu.Unlock()
+	if cleared {
+		r.publish(Event{State: StatePaused, At: r.cfg.Clock.Now(), WarningCleared: true})
+	}
 	if err := r.finishSegment(); err != nil {
 		r.fail(err)
 		return err
@@ -331,7 +340,7 @@ func (r *Recorder) resumeAfterUserPause(generation uint64) {
 		r.mu.Unlock()
 		return
 	}
-	r.state = StateCapturing
+	r.enterCapturingLocked()
 	r.mu.Unlock()
 	r.emit(StateCapturing, nil)
 }
@@ -360,7 +369,7 @@ func (r *Recorder) Resume() error {
 	}
 	r.userPaused = false
 	r.pauseUntil = nil
-	r.state = StateCapturing
+	r.enterCapturingLocked()
 	r.resumeGeneration++
 	r.mu.Unlock()
 	r.emit(StateCapturing, nil)
@@ -403,9 +412,13 @@ func (r *Recorder) HandleSystemEvent(event platform.SystemEvent) {
 		// below would refuse to re-arm, freezing a timed pause forever.
 		if r.state == StateCapturing || r.state == StatePaused {
 			r.state = StatePaused
+			cleared := r.clearWarningLocked()
 			r.segmentFinalizing++
 			r.resumeAfterFinalize = false
 			r.mu.Unlock()
+			if cleared {
+				r.publish(Event{State: StatePaused, At: r.cfg.Clock.Now(), WarningCleared: true})
+			}
 			if err := r.finishSegment(); err != nil {
 				r.fail(err)
 			} else {
@@ -460,13 +473,19 @@ func (r *Recorder) resumeAfterSystemEvent(generation uint64) {
 		r.mu.Unlock()
 		return
 	}
-	r.state = StateCapturing
+	r.enterCapturingLocked()
 	r.mu.Unlock()
 	r.emit(StateCapturing, nil)
 }
 func (r *Recorder) emit(s State, e error) {
+	r.publish(Event{State: s, At: r.cfg.Clock.Now(), Err: e})
+}
+
+func (r *Recorder) publish(event Event) {
 	if r.cfg.OnEvent != nil {
-		r.cfg.OnEvent(Event{State: s, At: r.cfg.Clock.Now(), Err: e})
+		r.eventMu.Lock()
+		defer r.eventMu.Unlock()
+		r.cfg.OnEvent(event)
 	}
 }
 
@@ -507,7 +526,7 @@ func (r *Recorder) finishSegment() error {
 		r.resumeAfterFinalize = false
 	}
 	if resume {
-		r.state = StateCapturing
+		r.enterCapturingLocked()
 	}
 	r.mu.Unlock()
 	r.captureMu.Unlock()
@@ -546,6 +565,7 @@ func (r *Recorder) run(ctx context.Context) {
 		}
 		r.cancel = nil
 		r.state = StateIdle
+		r.clearWarningLocked()
 		r.mu.Unlock()
 		r.emit(StateIdle, nil)
 	}()
@@ -559,10 +579,19 @@ func (r *Recorder) run(ctx context.Context) {
 	if blocked || startPaused {
 		r.state = StatePaused
 	} else {
-		r.state = StateCapturing
+		r.enterCapturingLocked()
 	}
 	state := r.state
 	r.mu.Unlock()
+
+	watchCtx, stopWatchdog := context.WithCancel(ctx)
+	watchdogDone := make(chan struct{})
+	go r.watchCapture(watchCtx, watchdogDone)
+	defer func() {
+		stopWatchdog()
+		<-watchdogDone
+	}()
+
 	r.emit(state, nil)
 	current := r.captureSettings()
 	ticker := time.NewTicker(time.Duration(current.CaptureIntervalSeconds) * time.Second)
@@ -759,16 +788,21 @@ func (r *Recorder) captureLegacy(ctx context.Context, now time.Time, current set
 
 func (r *Recorder) frameCommitted(now time.Time) {
 	r.mu.Lock()
+	committedAt := r.cfg.Clock.Now()
 	recovered := r.lastError != nil
 	r.lastFrameAt = &now
 	r.lastError = nil
 	state := r.state
+	if state == StateCapturing {
+		r.watchdogAnchor = committedAt
+	}
+	cleared := r.clearWarningLocked()
 	r.mu.Unlock()
 
 	if recovered {
 		r.emit(state, nil)
-	} else if r.cfg.OnEvent != nil {
-		r.cfg.OnEvent(Event{State: state, At: r.cfg.Clock.Now(), FrameAt: &now})
+	} else {
+		r.publish(Event{State: state, At: committedAt, FrameAt: &now, WarningCleared: cleared})
 	}
 }
 

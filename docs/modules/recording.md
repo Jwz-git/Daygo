@@ -32,6 +32,7 @@
 | Windows 捕获与分段 | DXGI / WGC；Media Foundation HEVC → H.264 → 单帧 JPEG 降级，Source Reader 按帧读取，单帧命中后停止读取；build 26100+ 用 WGC `SetWindowExclusionList` 排除屏蔽窗口，更旧系统返回 `privacy_unsupported`；无旋转 / 缩放时复用 BGRA；不合成鼠标指针 | 已实现能力用户确认；11-21 单帧停止、BGRA 复用只有提取生产代码的 C++ 替身夹具，Windows 真机解码、旋转与延迟未验证 |
 | Windows 系统能力 | 睡眠 / 唤醒 / 锁屏 / 解锁 / 屏保、`WM_DISPLAYCHANGE`、通知区；隐私应用从 App Paths 与 Uninstall 注册表枚举，图标经 `IShellItemImageFactory` 取 96px，DLL 图标缓存上限 256 条 / 8 MiB；`LockFileEx` 实例锁；`SetActivationPolicy` 为幂等等价语义 | 用户确认；图标缓存上限仅匿名 C++ 夹具，真实提取耗时未测 |
 | recorder 状态机 | `idle → starting → capturing`，`paused` 可自动恢复；Capture 前写 pending intent，完成后幂等提交；暂停时在途帧 `Abandon`；连续失败保持 `capturing` 并按间隔重试，`GetRecordingState.reason` 只含稳定错误码 / 类别；系统暂停与在途追加串行收尾，收尾失败保留活跃路径、阻止自动恢复、手动 Resume 可重试；唤醒 5 秒、解锁 0.5 秒恢复 | 用户确认；真实 Windows 捕获故障的根因与 WC-8 长时观察无记录 |
+| 缺帧看门狗（AUD-02） | 独立监控 `capturing`；以进入该状态或帧提交的较晚时间为起点，超过当前间隔 5 倍后发一次 `recording:warning`，`GetRecordingState.warning` 可读；帧提交或离开该状态清除，状态栏与 macOS 面板复用现有警告样式 | 匿名阻塞 Capture / 虚拟时钟与 Go 绑定 / 原生呈现入口夹具；真实故障注入、连续一天的睡眠 / 锁屏 / 暂停 / 隐私占位回归未经用户确认，WebView 告警待接线 |
 | 启动与恢复 | 启动时 `Captures().Reconcile` 先于分析流水线运行：提交已落盘 intent、丢弃缺文件或缺 moov 的残段；`maybeAutoStartRecording` 需捕获所有权、屏幕授权、路由主 Provider 三者齐备；手动停止不跨重启保存（AUD-04，用户决定保持） | 用户确认 |
 | macOS 宿主 | 红叉隐藏窗口与 Dock 运行标记、捕获继续；Dock「退出」、Cmd+Q、状态栏退出走同一收尾后终止；普通退出遇收尾失败默认保留应用，关机 / 注销独立放行且不触发授权自重启；状态栏不可用时保留 Dock 恢复入口；激活策略以主线程读回值判断成功；登录启动推迟首次建窗，红叉隐藏 120 秒后按请求与前端可恢复状态回收窗口（复杂编辑保留原窗口），回收前清除 Wails 鼠标引用并释放 `WKWebView`（System ABI 1.9）；隐藏期间健康帧不唤醒窗口 | 11-08 关窗 / 退出与 11-20 Wails v3.1.0 宿主有匿名真实宿主回归（见下）；11-23 / 11-24 窗口回收有匿名 Wails 宿主测量。均**未经用户确认**；正式安装身份下的真实鼠标关窗、旧 WebContent 退出与持续捕获未验证 |
 | macOS 状态栏 | 状态首行与五类图标（启动 / 录制 / 暂停 / 空闲 / 警告），只读 / 不可用禁用操作，相同快照不重建菜单；12-02 起左键打开 264 pt SwiftUI `NSPanel`（录制状态、四档暂停、今日目标或已记录时长、最多三条计划可勾选），右键 / Ctrl+左键打开原生菜单；面板按凌晨 4 点逻辑日取数，关闭期间不查 SQLite，打开 / 语言更新 / 勾选串行刷新，计划写入核对逻辑日、原状态与写入所有权 | 菜单部分用户确认。12-02 面板有 race 定向测试、匿名原生 smoke 与匿名 Wails 夹具，**未经用户确认**；实际宿主的外部点击收起、完整退出收尾、浅深色视觉与已安装版本重启读回未验证 |
@@ -39,8 +40,7 @@
 | 测试专用绑定 | `production` 且无 `daygo_test_tools` 时 `CaptureTest`、`OpenCaptureTestFolder`、`ClearHistoryData` 返回 `permission_denied`，`PollSystemEvents` 返回空列表；`VITE_DAYGO_TEST_TOOLS=1` 构建保留测试页 | 三种构建标签下 `internal/app` 测试通过；Windows 构建脚本断言未在 Windows 主机运行，未在已安装正式包上实测 |
 | Windows 录制目录迁移 | 停写、分段收尾后复制到空目录，状态与有效目录持久化，重启续做复制或旧目录清理；recorder 以 `storage_migration` 停止并按原状态恢复，`GetRecordingState.stopCause` 仅在 `idle` 时提供；持写锁宿主按设置代次缓存已校验的媒体根 | 用户确认；11-21 媒体根缓存只有 Go 夹具 |
 
-**未实现**：真实空闲采样（分段与 legacy 路径都写 NULL，AUD-01）；独立缺帧看门狗与
-`recording:warning` 发送方（AUD-02）；Linux Capture（`unsupported`）/ System（nil）；
+**未实现**：真实空闲采样（分段与 legacy 路径都写 NULL，AUD-01）；Linux Capture（`unsupported`）/ System（nil）；
 darwin `System.Displays` / `FrontmostApplication` 返回 `ErrCapabilityUnavailable`（无业务消费者）。
 
 **已知未解决问题**：2026-10-01 用户报告“红叉关窗 → Dock 软退出 → 重开 → 切到其他应用 →
@@ -75,7 +75,7 @@ internal/storage。recording 协调 System 公共端口，daily 自行交付通�
 ## 实现切片与集成
 
 1. 空闲采样：先在 `System` 或 `Capture` 端口落定采样决策（09 §9.8），再按 AUD-01 的输入验证。
-2. 缺帧看门狗：先用阻塞 Capture 夹具固定告警 / 恢复 / 取消预期，再实现并接 `recording:warning`（AUD-02）。
+2. 缺帧看门狗：后端与原生状态栏呈现已接入，待 WebView 消费 `recording:warning` 并做实机故障注入（AUD-02）。
 3. Linux Capture / System：按 [Linux 截图决策](../decisions/recording-screen-capture-linux.md) 逐项推进。
 4. 状态栏正式形态：补 09 §9.8 #5 决策记录，并对 12-02 面板做真实宿主回归。
 

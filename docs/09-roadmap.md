@@ -15,7 +15,7 @@
 
 | 模块 / 执行册 | 已实现（摘要） | 缺口与待验证 |
 |---|---|---|
-| [recording 常驻录制](modules/recording.md) | macOS ScreenCaptureKit 离散截图 + HEVC 分段；Windows DXGI/WGC + HEVC → H.264 → JPEG 降级；recorder 与 pending 对账、隐私双保护、自启、系统暂停收尾、状态栏 / Dock / 关窗留后台与真退出、Windows 录制目录迁移 | 空闲采样（AUD-01）、缺帧看门狗（AUD-02）、Linux Capture / System 未实现；11-08 关窗 / 退出、11-21 后窗口回收与性能改动、12-02 macOS 状态栏面板未经真实宿主确认 |
+| [recording 常驻录制](modules/recording.md) | macOS ScreenCaptureKit 离散截图 + HEVC 分段；Windows DXGI/WGC + HEVC → H.264 → JPEG 降级；recorder 与 pending 对账、隐私双保护、自启、系统暂停收尾、状态栏 / Dock / 关窗留后台与真退出、Windows 录制目录迁移、独立缺帧看门狗后端与状态栏呈现（AUD-02） | 空闲采样（AUD-01）、WebView 缺帧告警、Linux Capture / System 未实现；缺帧看门狗只有匿名夹具，11-08 关窗 / 退出、11-21 后窗口回收与性能改动、12-02 macOS 状态栏面板未经真实宿主确认 |
 | [providers AI 接入](modules/providers.md) | 五种协议（OpenAI Chat / Responses、Anthropic、Gemini 含 MP4 输入、ChatGPT 订阅 OAuth）、重试与有序回退链、三平台凭据存储、CRUD / 模型列表 / 连接测试 / 模型试用、Token 用量开关（默认关） | 订阅长期调用未验收；11-21 后请求编码与 Gemini 流式上传的真实 Provider 闭环未确认 |
 | [timeline 自动时间线](modules/timeline.md) | 两阶段分析（转录 → 卡片）、分批与积压调度、失败批次重试 / 删除、卡片编辑 / 删除 / 合并 / 审阅 / 重处理、人工卡片保留、分类、帧回放、跨 4 点投影、真退出取消手动分析 | 搜索未实现（AUD-07，下一优先，先落决策）；11-07 提示词与 12-01 转录调整（采样帧合并发送、输出上限、分段恢复）的真实 Provider 闭环未确认 |
 | [daily 每日复盘](modules/daily.md) | 日记 / 目标、日报手动生成与后台补生成 / 当天刷新、工作流与指标、日记提醒（macOS / Windows 原生投递）、Token 图 | 录制后即时日报、通知点击唤回暂缓 |
@@ -54,7 +54,7 @@
 | ID / 优先级 | 模块 / 能力 | 现状 | 下一步与完成标准 |
 |---|---|---|---|
 | AUD-01 / 高 | recording 空闲采样；timeline 空闲短路 | recorder 的分段与 legacy 路径都给 `CaptureStore.Begin` 传 nil，`DetectIdle` 因无样本返回 false，生产空闲短路不生效；调用量未量化 | 先落定采样端口与平台决策；用离席、静态阅读、视频观看及采样不可用输入验证判定与 LLM 调用次数；不可用时保持 NULL |
-| AUD-02 / 高 | recording 捕获健康；data 诊断 | 返回的错误经 LastError / 状态事件可见并持续重试；缺独立的长时间无新帧监控，`recording:warning` 与 `batch:progress` 没有生产发送方 | 先用阻塞 Capture 夹具固定告警 / 恢复 / 取消预期，再实现看门狗；按 C-2 的 `interval × 5` 验证 |
+| AUD-02 / 高 | recording 捕获健康；data 诊断 | 独立看门狗在 `capturing` 中超过 `interval × 5` 无帧提交时发 `recording:warning`，绑定与原生状态栏可见；返回错误仍经 LastError / 状态事件可见。匿名阻塞 Capture 夹具覆盖告警 / 恢复 / 取消 | 待前端接线、目标平台故障注入及日常使用实测；写入方静默失败与诊断计数仍待处理 |
 | AUD-03 / 已关闭 | delivery 工程门禁 | 2026-12-01 起 `gate.sh` 对未格式化 Go 文件失败、列出跳过项，[`core-checks.yml`](../.github/workflows/core-checks.yml) 在 Ubuntu 干净检出运行 | 无剩余代码项；发布打包是否依赖该检查需用户另行决定 |
 | AUD-04 / 已关闭 | recording 停止意图 | 2026-11-30 用户决定保持现状：手动停止不跨重启保存 | 若改变语义须重新决策并补契约 / 迁移夹具；系统事件仍不得把 `idle` 变为 `capturing` |
 | AUD-05 / 已关闭 | agent / chat 范围 | 2026-11-30 用户决定不按版本分期，文档已与代码一致 | 外部写入仍受 `agentEditsEnabled`（默认关）门禁 |
@@ -69,7 +69,7 @@
 [`gate.sh`](../scripts/gate.sh)、[Linux Capture 桩](../internal/platform/factory/capture_unavailable.go)、
 [Linux System 桩](../internal/platform/factory/system_unavailable.go)。
 
-建议顺序：AUD-06 发布包核对 → 空闲采样与捕获看门狗；产品增量中时间线搜索优先，其余暂缓项不排期。
+建议顺序：AUD-06 发布包核对 → 空闲采样与捕获看门狗实机回归；产品增量中时间线搜索优先，其余暂缓项不排期。
 先落盘相关未决设计，不把建议当作已决定方案。
 
 ### 9.1.3 2026-11-21 性能审查进度
