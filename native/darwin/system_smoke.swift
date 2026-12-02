@@ -145,7 +145,7 @@ struct SystemSmoke {
     precondition(panel.styleMask.contains(.nonactivatingPanel) && !panel.styleMask.contains(.titled))
     precondition(!panel.isOpaque && panel.hasShadow && panel.contentView?.layer?.cornerRadius == 18)
     let initialFrame = panel.frame
-    precondition(abs(initialFrame.width - 288) < 1)
+    precondition(abs(initialFrame.width - 264) < 1)
     let anchor = statusPanelAnchorForSmoke()!
     precondition(abs(initialFrame.minX - max(anchor.visibleFrame.minX, min(anchor.iconLeft, anchor.visibleFrame.maxX - initialFrame.width))) < 1)
     precondition(abs(initialFrame.maxY - (min(anchor.menuBottom, anchor.visibleFrame.maxY) - 4)) < 1)
@@ -159,6 +159,7 @@ struct SystemSmoke {
       RunLoop.current.run(until: Date().addingTimeInterval(0.01))
     }
     precondition(panel.frame.height > initialFrame.height, "panel must grow when plan and summary arrive")
+    precondition(abs(panel.frame.width - initialFrame.width) < 1, "summary must stay within the panel width")
     precondition(abs(panel.frame.minX - initialFrame.minX) < 1 && abs(panel.frame.maxY - initialFrame.maxY) < 1)
     let panelDetails = statusPanelDetailsForSmoke()!
     precondition(panelDetails.dayBadge == "Today 12/02" && panelDetails.plans.count == 1 && panelDetails.plans[0].id == 42)
@@ -276,11 +277,11 @@ struct SystemSmoke {
 
   private static func verifyStatusPanelPlacement() {
     let screen = NSRect(x: -1280, y: 30, width: 1280, height: 700)
-    let size = NSSize(width: 288, height: 220)
+    let size = NSSize(width: 264, height: 220)
     let aligned = statusPanelFrame(size: size, iconLeft: -430, menuBottom: 736, visibleFrame: screen)
-    precondition(aligned == NSRect(x: -430, y: 506, width: 288, height: 220))
+    precondition(aligned == NSRect(x: -430, y: 506, width: 264, height: 220))
     let nearRight = statusPanelFrame(size: size, iconLeft: -50, menuBottom: 726, visibleFrame: screen)
-    precondition(nearRight.origin.x == -288 && nearRight.maxY == 722)
+    precondition(nearRight.origin.x == -264 && nearRight.maxY == 722)
   }
 
   @MainActor private static func verifyMessageLayout(_ alert: NSAlert) {

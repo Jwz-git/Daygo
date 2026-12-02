@@ -60,7 +60,7 @@ final class StatusPanelModel: ObservableObject {
 }
 
 struct StatusPanelView: View {
-    static let width: CGFloat = 288
+    static let width: CGFloat = 264
     static let cornerRadius: CGFloat = 18
 
     @ObservedObject var model: StatusPanelModel
@@ -174,6 +174,7 @@ struct StatusPanelView: View {
                 .font(.system(size: 11.5, weight: .medium))
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
+                .fixedSize(horizontal: model.details != nil, vertical: false)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 5)
                 .padding(.horizontal, 4)
@@ -182,28 +183,37 @@ struct StatusPanelView: View {
     }
 
     private func summarySection(_ details: StatusPanelPayload) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(details.focusCaption)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-                    Text(details.focusValue)
-                        .font(.system(size: 12, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(details.focusFulfilled ? .green : .primary)
-                }
-                Spacer(minLength: 8)
-                if details.showDistraction {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(details.distractionCaption)
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.secondary)
-                        Text(details.distractionValue)
-                            .font(.system(size: 12, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(details.distractionOver ? .orange : .primary)
+        let focus = HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(details.focusCaption)
+                .font(.system(size: 11.5))
+                .foregroundStyle(.secondary)
+            Text(details.focusValue)
+                .font(.system(size: 12, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(details.focusFulfilled ? .green : .primary)
+        }
+        let distraction = HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(details.distractionCaption)
+                .font(.system(size: 11.5))
+                .foregroundStyle(.secondary)
+            Text(details.distractionValue)
+                .font(.system(size: 12, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(details.distractionOver ? .orange : .primary)
+        }
+
+        return VStack(alignment: .leading, spacing: 7) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    focus.fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 8)
+                    if details.showDistraction {
+                        distraction.fixedSize(horizontal: true, vertical: false)
                     }
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    focus
+                    if details.showDistraction { distraction }
                 }
             }
 
