@@ -29,5 +29,5 @@ Sparkle / WinSparkle 及九语言 NSIS 安装链路。
 
 macOS 匿名宿主 IT-14 已通过，Linux arm64 的纯 Go 测试和带 GTK4 / WebKitGTK 6.0 的宿主构建通过。
 Windows amd64 宿主交叉编译及本地 NSIS 匿名夹具通过，安装链路仍需目标平台验证。
-详见 [录制宿主实测](../modules/recording.md#2026-11-20-wails-v310-宿主验收)和
+详见 [录制宿主实测](../modules/recording.md#验证记录)和
 [安装与更新验证记录](../modules/delivery.md#验证记录)。
