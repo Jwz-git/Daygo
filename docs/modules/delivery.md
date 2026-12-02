@@ -16,6 +16,17 @@ Windows 安装器、安装升级及原待验收身份于 10-13 用户确认已�
 
 ## 当前状态与证据
 
+2026-12-02 Linux 应用图标修复：桌面宿主从 `build/appicon.png` 嵌入图标并传给
+Wails，GTK 应用 ID 使用 `io.github.jwz-git.Daygo`。GTK4 不支持从字节设置窗口
+图标，新增 `scripts/install-linux-desktop.py`，为当前用户注册同名 desktop 入口，
+以绝对路径引用复制的 PNG，避免依赖图标主题尺寸和缓存。脚本支持含空格和 `%`
+的可执行路径；匿名临时目录夹具通过，入口回归 4 项通过。Linux amd64 上使用
+本机已有 Go 1.26.11（项目声明为 1.26.10）完成 GTK4 桌面构建；
+`CGO_ENABLED=0 go test ./internal/app` 通过（缓存），文档检查通过。
+未运行全量 gate，未完成重启后的 GNOME 图标目视验收，不代表 G-host / G-native
+新增能力已验收。回退撤销宿主图标配置并删除本次注册的 desktop / PNG 文件；
+操作命令见 [Linux application icon](../../scripts/README.md#linux-application-icon)。
+
 2026-12-01 Ubuntu 24.04 GTK4 启动排查：开发日志出现 `bwrap: setting up uid map:
 Permission denied`、`Failed to fully launch dbus-proxy` 和 `SIGTRAP`；同期内核日志
 确认 `bwrap` 转入 `unprivileged_userns` 后被拒绝 capability / `uid_map` 操作。

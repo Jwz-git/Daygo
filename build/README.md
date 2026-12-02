@@ -7,6 +7,7 @@ Wails v3 桌面构建资源、平台清单与本地产物目录。根 [`Taskfile
 | 路径 | 用途 | Git 跟踪 |
 |---|---|:--:|
 | `config.yml` | Wails v3 应用元数据（`io.github.jwz-git.Daygo`）与 `dev_mode` 编排 | ✅ |
+| `assets.go` | 桌面宿主嵌入共用 PNG 图标（`daygo_desktop`） | ✅ |
 | `appicon.png` | 桌面应用图标源文件 | ✅ |
 | `darwin/` | macOS 资源：`Info.plist`（开发与打包共用；`Info.dev.plist` 为停用的 v2 历史模板） | ✅ |
 | `windows/` | Windows 资源：`icon.ico`、`info.json`、`wails.exe.manifest` | ✅ |

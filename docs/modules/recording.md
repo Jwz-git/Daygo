@@ -31,7 +31,7 @@ Daygo 的录制按钮，确认其状态为 capturing；同一进程存活，最�
 隐私边界：前台命中返回脱敏单帧；其它非空屏蔽名单返回 privacy_unsupported，
 不读取像素、不降级成只查前台。九语言设置页明确显示限制，Supported=false。
 锁屏 / 登录界面拒绝截图，会话和显示器变化丢弃在途帧；订阅 logind 睡眠信号，
-睡眠拒绝、唤醒等 5 秒、解锁等 0.5 秒。未实现完整 Linux System / 托盘 / 自启。
+睡眠拒绝、唤醒等 5 秒、解锁等 0.5 秒。完整 Linux System / 自启仍未实现；基础托盘恢复入口见下方 2026-12-02 记录。
 独立 CapturePermissionReporter 允许已启用扩展报告截图权限，不伪造其它系统能力。
 
 验证使用本机 Linux amd64、Go 1.26.11（go.mod 的 1.26.10 未改）：
@@ -566,3 +566,24 @@ Swift 截图、HEVC 分段、Go recorder 和原生菜单均走真实路径。测
 
 对应 G-host / IT-14 通过的是匿名输入的真实宿主回归。安装、升级和回退范围见
 [Wails v3 GA 迁移](../decisions/wails-v3-migration.md)及 [delivery 执行册](delivery.md#验证记录)。
+
+## 2026-12-02 Linux 托盘恢复入口
+
+Linux 桌面宿主使用 Wails SystemTray 保留 Daygo 小图标，主点击或菜单中的
+“打开 Daygo”复用现有显示窗口逻辑；菜单退出复用现有安全收尾流程。关窗仍隐藏
+窗口，不停止后台录制。托盘由应用持有，菜单对象在语言更新时复用，沿用已有九语言
+状态栏文案。范围为 recording 的常驻恢复入口，不代表完整 Linux System 已实现。
+选型与边界见 [Linux 常驻窗口恢复入口](../decisions/linux-resident-tray.md)。
+
+本机 D-Bus 查询确认 StatusNotifierWatcher 已存在。无托盘宿主的 GNOME 会话仍需
+AppIndicator 扩展；桌面可将主点击解释为展开菜单，此时选择打开菜单项。
+G-host / G-native 的关窗后持续录制、托盘重开与语言持久化重启仍需真机交互验收。
+回退可撤销 Linux 托盘接入，不涉及数据库与录制状态机。
+
+验证记录：Linux amd64 / 本机已有 Go 1.26.11（项目声明 1.26.10），
+`CGO_ENABLED=1 go build -tags daygo_desktop,production -o build/bin/Daygo ./cmd/daygo`
+通过；`CGO_ENABLED=1 go test -tags daygo_desktop,server ./internal/app -run
+'TestResidentTray|TestPlatformWindowChrome|TestResident' -count=1` 通过；
+`CGO_ENABLED=0 go test ./internal/app` 通过（缓存）。菜单夹具验证语言变更保留
+恢复入口且移除旧文案；`check-docs.py` 与 `git diff --check` 通过。未运行全量 gate，
+未完成真实托盘关窗重开、语言切换与退出验收，不将 server 测试记为原生交互通过。

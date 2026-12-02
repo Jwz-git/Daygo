@@ -268,3 +268,25 @@ gnome-extensions uninstall daygo-capture@io.github.jwz-git.Daygo
 ```
 
 不变更现有截图、数据库或隐私设置。完整门禁见[Linux 捕获决策](../docs/decisions/recording-screen-capture-linux.md#7-2026-12-01-增量决策gnome-扩展离散截图试点)。
+
+## Linux application icon
+
+The desktop host embeds `build/appicon.png` and uses `io.github.jwz-git.Daygo`
+as its GTK application ID. GTK4 / GNOME resolves its icon through a matching
+desktop entry, rather than the embedded window icon used by GTK3.
+After building locally, register the executable for the current user:
+
+```bash
+python3 scripts/install-linux-desktop.py
+# Or register an executable in another location:
+python3 scripts/install-linux-desktop.py /absolute/path/to/Daygo
+python3 scripts/test-linux-desktop.py
+```
+
+This writes `applications/io.github.jwz-git.Daygo.desktop` and
+`icons/io.github.jwz-git.Daygo.png` under
+`${XDG_DATA_HOME:-$HOME/.local/share}` and refreshes the desktop database when available. The absolute icon path avoids dependence on icon-theme sizes and caches.
+The entry points to this checkout by default; rerun registration after moving it.
+Restart Daygo to apply the application ID; recreate an old pinned launcher if needed.
+This is local desktop registration, not release packaging. To undo registration,
+remove those two files and refresh the desktop database.
