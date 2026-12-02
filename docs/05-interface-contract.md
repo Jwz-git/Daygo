@@ -64,7 +64,7 @@ flowchart TD
 
 | 负责模块 | 绑定能力 | 真实接入条件 |
 |---|---|---|
-| preferences | GetCapabilities、GetSettings / UpdateSettings、公共前端 wrapper | 功能 / 锁状态真实提供；设置需 settings-store / settings-access |
+| preferences | GetCapabilities、GetSettings / UpdateSettings、设置搜索、公共前端 wrapper | 功能与锁状态真实提供。设置读写需 settings-store / settings-access。搜索匹配界面文案 |
 | recording | 录制开关 / 暂停 / 状态、权限与系统入口 | System / Capture、G-host / G-native / G-data |
 | providers | Provider 配置、路由、密钥与连接测试 | db-core、settings-access、Secrets、真实协议客户端 |
 | timeline | GetDayContext、时间线 / 分类 / 搜索、媒体、重试和重处理 | 各自需要的 time / cards / capture / media-read / provider-client |
@@ -75,25 +75,29 @@ flowchart TD
 
 当前挂在 `Backend` 上、属于正式契约的绑定方法仍按 §5.2.1 计数；另有明确标注为临时用途的
 `CaptureTest` 与 `OpenCaptureTestFolder` 联调绑定，用于隔离验证真实 Capture ABI。它们不读写
-数据库、不读取正式配置，且不应被正式产品页面依赖。录制联调面板与设置页共用
+数据库、不读取正式配置，且不应被正式产品页面依赖。前端 `__DAYGO_TEST_TOOLS__` 只移除测试页，
+绑定仍注册在 Wails 上，因此 Go 侧另设构建门：带 `production` 且不带 `daygo_test_tools` 标签的
+正式构建中，`CaptureTest`、`OpenCaptureTestFolder` 与 `ClearHistoryData` 在执行任何操作前返回
+`permission_denied`，`PollSystemEvents` 返回空列表；开发 / 测试构建及 `VITE_DAYGO_TEST_TOOLS=1`
+的 QA 构建（构建脚本同时加 `daygo_test_tools`）保持可用。录制联调面板与设置页共用
 `PickApplication`（正式绑定）打开原生应用选择器。
 Windows 联调面板另通过正式 recording bindings 驱动共享 recorder，以验证文件与数据库提交闭环。
 
 | 模块 | 已实现的绑定 | 真实程度 |
 |---|---|---|
 | agent | `GetAgentConnection` | 读写实例启动时监听 `agent.sock`（0600），写入经与 chat 同源的共享执行器（同校验、同事件），每次请求服务端校验 `agentEditsEnabled`，成功写入追加 `agent-writes.log`；绑定只报告可执行路径与 socket 是否在监听 |
-| preferences | `GetCapabilities`、`GetSettings / UpdateSettings`、`SetWindowBackground`、`GetUIVisibility` | 真实读写 `app_settings`；`canWrite` / `isCaptureOwner` 来自真实实例锁；`SetWindowBackground` 把 `#rrggbb` 颜色刷到原生窗口背景，供前端跟随主题过渡 |
-| timeline | `GetDayContext`、`GetTimelineDay`、`GetCardMedia`、卡片写操作、`SaveCategories`、`RetryBatches`、`StopRetries`、`DeleteBatches`、`DeleteDayFailures`、`ReprocessDay`、`ReprocessCard`、`SaveCardReview`、`ClearCardReview`、`GetCardVerdict`、`GetReviewTotals`、`SaveCardRating`、`ClearCardRating`、`GetCardRating` | 真实 4 点边界与周边界计算；卡片查询 / 写操作走 `timeline_cards`，写后发合并的 `timeline:updated`；失败批次可手动重试、停止自动重试或软删除，可按所选逻辑日批量软删除，整日按批次重处理，单张卡片重写其自己的时间窗；审阅判定持久化在 `card_reviews` 并可按卡片读回 / 按日聚合，摘要拇指评分持久化在 `card_ratings` 并可按卡片读回（两者都不改写卡片，因此都不发事件）；`GetCardMedia` 返回卡片时间窗内的帧引用（上限 600，经固定尺寸预览或原帧资源回放，§5.5.4）；搜索未实现。`ClearHistoryData` 是开发测试入口，详见下文 |
+| preferences | `GetCapabilities`、`GetSettings / UpdateSettings`、`GetSettingsSearchCatalog`、`SearchSettings`、`SetWindowBackground`、`GetUIVisibility` | 真实读写 `app_settings`。`canWrite` / `isCaptureOwner` 来自真实实例锁。设置搜索基于静态条目与当前语言文案。`SetWindowBackground` 把 `#rrggbb` 颜色刷到原生窗口背景，供前端跟随主题过渡 |
+| timeline | `GetDayContext`、`GetTimelineDay`、`SearchCards`、`GetCardMedia`、卡片写操作、`SaveCategories`、`RetryBatches`、`StopRetries`、`DeleteBatches`、`DeleteDayFailures`、`ReprocessDay`、`ReprocessCard`、`SaveCardReview`、`ClearCardReview`、`GetCardVerdict`、`GetReviewTotals`、`SaveCardRating`、`ClearCardRating`、`GetCardRating` | 真实 4 点边界与周边界计算；卡片查询 / 写操作走 `timeline_cards`，写后发合并的 `timeline:updated`；失败批次可手动重试、停止自动重试或软删除，可按所选逻辑日批量软删除，整日按批次重处理，单张卡片重写其自己的时间窗；审阅判定持久化在 `card_reviews` 并可按卡片读回 / 按日聚合，摘要拇指评分持久化在 `card_ratings` 并可按卡片读回（两者都不改写卡片，因此都不发事件）；`GetCardMedia` 返回卡片时间窗内的帧引用（上限 600，经固定尺寸预览或原帧资源回放，§5.5.4）。`SearchCards` 在只读实例中也按相同规则查库和分页。`ClearHistoryData` 是开发测试入口，详见下文 |
 | daily | `GetDailyRecap`、`GenerateDailyRecap`、`SaveDailyRecap`、`GetJournalDay`、`SaveJournalDay`、`GetDayGoal`、`SaveDayGoal` | 真实读写 `journal_entries` / `day_goals` / `daily_standup_entries`；`GenerateDailyRecap` 走分析 Provider 生成并覆盖重写；日报站会即当日 AI 摘要，日记不再单独存 AI summary |
 | daily / weekly | `GetTokenUsage` | 全部已记录模型尝试的只读用量；逻辑日按小时、周按逻辑日，统一缓存口径并提示未报告数量 |
 | weekly | `GetWeeklyDashboard` | 真实只读聚合（`CategoryMinutesInRange` + `CardSpansInRange` + insight 排除 System / isIdle，含按日明细与洞察）；周边界周一 4 点对齐（decisions/weekly-boundary-monday） |
 | data | `GetDiagnostics` | 真实数据库统计；无数据源的字段经 `unavailable` 说明原因 |
 | recording | `GetRecordingState`、`SetRecording`、`PauseRecording`、`ResumeRecording`、`GetRecordingDirectory`、`SetStatusItemLabels`、`SetNativeUiLabels`、`GetPermissionState`、`RequestScreenRecordingPermission`、`OpenSystemSettings`、`SetPermissionRestartArmed`、`RelaunchForPermission`、`PickApplication`、`GetBlockedApplications`、`DescribeApplications`、`ListInstalledApplications`、`GetPrivacyCompatibility` | recorder 使用当前平台 Capture、正式 settings 与 CaptureStore；Windows 无 macOS TCC 提示时只对录制状态报告 `granted`；`SetPermissionRestartArmed` / `RelaunchForPermission` 承载授权后的完全退出 + 自动重启（见权限组说明）；隐私名单读取 `privacy.blockedApplicationIds`，名称与图标由 `ApplicationInspector` 解析，未解析到的条目只回 ID；`ListInstalledApplications` 供隐私页应用网格枚举（只含 ID 与名称，不含图标，图标经 `DescribeApplications` 按批解析；平台无枚举能力时返回 `native_unavailable`，前端保留 picker 兜底）；Windows 设置页同时显示真实系统 build 与 26100 隐私能力门禁 |
-| recording（联调） | `CaptureTest`、`OpenCaptureTestFolder`、`PollSystemEvents` | 直接调用平台 `Capture` 或排空系统事件广播缓冲；均不接 recorder / storage / config。`PollSystemEvents` 是共享广播缓冲的排空口（recorder 与测试页都要观察全部原生事件，直接消费会互相抢），**会消费缓冲**，正式产品页面不得调用 |
+| recording（联调） | `CaptureTest`、`OpenCaptureTestFolder`、`PollSystemEvents` | 直接调用平台 `Capture` 或排空系统事件广播缓冲；均不接 recorder / storage / config。`PollSystemEvents` 是共享广播缓冲的排空口（recorder 与测试页都要观察全部原生事件，直接消费会互相抢），**会消费缓冲**，正式产品页面不得调用。正式构建中前两者返回 `permission_denied`，`PollSystemEvents` 返回空列表（见上文构建门） |
 | providers | `ListProviders / AddProvider / UpdateProvider / DeleteProvider`、`GetProviderRouting / SetProviderRouting`、`DeleteProviderSecret`、`ListProviderModels`、`TryProvider` | 真实读写 `providers` 表与路由链；密钥随新增 / 更新经 Secrets 端口进钥匙串；模型列表单次请求无缓存；`TryProvider` 单次发送用户图文并返回文本，只保存 attempt 元数据 |
 | chat | `ListChatConversations`、`CreateChatConversation`、`DeleteChatConversation`、`RenameChatConversation`、`SetChatConversationProvider`、`SetChatConversationModel`、`GetChatMessages`、`SendChatMessage`、`CancelChatTurn` | 真实多会话读写 v4/v6 表；`SendChatMessage` 异步发起工具循环回合（信封解析、`chat.editMode` 门禁、8 次调用 / 64 KiB / 120 s 预算），回合内每条消息落库后发 `chat:updated`；写工具经与绑定同源的共享路径；HTTP attempt 计入 `llm_calls`（purpose=`chat`） |
 
-没有数据库时（第二实例或打开失败）设置与诊断返回 `database_error`，不返回编造的默认值。
+没有数据库时（第二实例或打开失败），设置值与诊断返回 `database_error`，设置搜索可独立调用。
 上表只说明绑定与本地实现已存在。2026-10-13 用户确认此前仍待验收的已实现能力及后续增量、
 长期观察与真实安装升级均已验收；未附逐项运行记录，未实现功能与待定设计保持原状态。
 原待验收正式身份按用户确认已验收，证书 / 公证 / CI 材料本轮未独立核验或补录。
@@ -269,6 +273,7 @@ export function toApiError(e: unknown): ApiError {
 | `GetCapabilities() (CapabilitiesDTO, error)` | preferences | 实际功能 / 锁状态 | 读 | — | — |
 | `GetUIVisibility() UIVisibilityDTO` | preferences | UI 宿主 | 读 | `ui:visibility-changed` | — |
 | `ConfirmWindowRelease(token, state)` / `TakeWindowResumeState()` | preferences | UI 宿主 | 确认回收 / 一次性读取内存快照 | `ui:prepare-window-release` | — |
+| `TakeStatusPanelPlanDay() string` | plan | macOS 状态栏 | 一次性读取内存中的逻辑日，无待办跳转时返回空串 | `ui:show-status-panel-plans` | — |
 | `GetDiagnostics() (DiagnosticsDTO, error)` | data | diagnostics / db-core | 读 | — | `database_error` |
 
 `day` 传空串表示"当前逻辑日"。其余所有接受 `day` 的方法**必须**收到合法 `yyyy-MM-dd`，
@@ -280,7 +285,7 @@ export function toApiError(e: unknown): ApiError {
 |------|----------|----------|------|------|-----------|
 | `GetTimelineDay(day string) (TimelineDayDTO, error)` | timeline | time / cards | 读 | — | `invalid_argument` `database_error` |
 | `GetCard(cardID int64) (TimelineCardDTO, error)` | timeline | cards | 读 | — | `not_found` |
-| `SearchCards(query string, limit int) ([]TimelineCardDTO, error)` | timeline | cards 搜索 | 读 | — | `invalid_argument` |
+| `SearchCards(req CardSearchRequestDTO) (CardSearchResultDTO, error)` | timeline | cards 搜索 | 读（含只读实例） | — | `invalid_argument` `database_error` |
 | `UpdateCardCategory(cardID int64, category string) error` | timeline | cards / 分类 / 写入锁 | 写·幂等 | `timeline:updated` | `not_found` `invalid_argument` |
 | `UpdateCardTitle(cardID int64, title string) error` | timeline | cards / 写入锁 | 写·幂等 | `timeline:updated` | 同上 |
 | `UpdateCardSummary(cardID int64, text string) error` | timeline | cards / 写入锁 | 写·幂等（空串清除） | `timeline:updated` | `not_found` |
@@ -302,8 +307,11 @@ export function toApiError(e: unknown): ApiError {
 | `GetCardRating(cardID int64) (string, error)` | timeline | card_ratings | 读 | — | `invalid_argument` `database_error` |
 | `SaveCardRating(cardID int64, rating string) error` | timeline | card_ratings / 写入锁 | 写·幂等 | — | `invalid_argument` `not_capture_owner` `not_found` |
 | `ClearCardRating(cardID int64) error` | timeline | card_ratings / 写入锁 | 写·幂等 | — | `invalid_argument` `not_capture_owner` |
-| `ClearHistoryData() error`（测试专用） | timeline | storage / 写入锁 / 录制空闲 | 写·非幂等 | `timeline:updated` `journal:updated` `goal:updated` | `not_capture_owner` `conflict` `database_error` |
+| `ClearHistoryData() error`（测试专用） | timeline | storage / 写入锁 / 录制空闲 | 写·非幂等 | `timeline:updated` `journal:updated` `goal:updated` | `permission_denied`（正式构建） `not_capture_owner` `conflict` `database_error` |
 
+- `SearchCards` 的空白查询、查询超长、拆词超限、非法日期、倒序日期、越界页大小或非法游标
+  返回 `invalid_argument`。读库失败返回 `database_error`。
+  匹配、排序、分页与片段规则见 [时间线搜索决策](decisions/timeline-search.md)。
 - `UpdateCardCategory` 的 `category` 必须是现有**用户**分类**名称**；不存在或为内置
   分类（`System` / `Idle`，由流水线赋值）时返回 `invalid_argument`，**不得**自动创建
   分类。
@@ -334,7 +342,7 @@ export function toApiError(e: unknown): ApiError {
   截图及批次成员。跨 4 点的失败批次在两侧日期一起消失，均发 `timeline:updated`。没有匹配项时直接成功。
 - `ClearHistoryData` 一键清空录制与分析历史（帧 / 批次 / 观测 / 卡片 / 日记 / 目标 /
   聊天 + recordings 文件），**保留** `app_settings`、`providers`、`categories` 等配置；
-  仅限开发测试场景，录制运行中返回 `conflict`。
+  仅限开发测试场景（正式构建返回 `permission_denied`，不删除任何数据），录制运行中返回 `conflict`。
 - 审阅判定与摘要评分**不发** `timeline:updated`：两者都不改写任何卡片、分类或帧，
   时间线数据未失效。前端局部更新自己的状态即可（审阅判定另需重拉当日统计，
   由详情页向父级发内部事件完成，见 [modules/timeline](modules/timeline.md)）。
@@ -365,8 +373,8 @@ export function toApiError(e: unknown): ApiError {
 
 Windows 的有效录制目录由 `app_settings.storage.recordingsDirectory` 决定，空值回退到默认目录；迁移状态由 `storage.recordingsMigration` 保存。macOS 不提供迁移入口，继续使用默认目录。流程见[决策](decisions/recording-directory-windows.md)。
 `RecordingDirectoryMigrationDTO` 返回 `source`、`target`、`phase` 和 `available`；`available=false` 表示自定义录制目录当前不可访问。`phase=copying` 可继续复制，`phase=committed` 表示新目录已生效但旧文件清理待重试。
-| `CaptureTest(request CaptureTestRequestDTO) (CaptureTestResultDTO, error)` | recording（联调） | Capture 适配器 | 写·测试 | — | `invalid_argument` `permission_denied` `native_unavailable` |
-| `OpenCaptureTestFolder(path string) error` | recording（联调） | 系统文件管理器 | 写·测试 | — | `invalid_argument` `not_found` `native_unavailable` |
+| `CaptureTest(request CaptureTestRequestDTO) (CaptureTestResultDTO, error)` | recording（联调） | Capture 适配器 | 写·测试 | — | `invalid_argument` `permission_denied`（含正式构建拒绝） `native_unavailable` |
+| `OpenCaptureTestFolder(path string) error` | recording（联调） | 系统文件管理器 | 写·测试 | — | `permission_denied`（正式构建） `invalid_argument` `not_found` `native_unavailable` |
 | `PickApplication() (*ApplicationDTO, error)` | recording | Wails picker / ApplicationInspector | 写·用户交互 | — | `invalid_argument` `not_found` `native_unavailable` |
 | `GetBlockedApplications() ([]ApplicationDTO, error)` | recording | settings-access / ApplicationInspector | 读 | — | `database_error` |
 | `GetPrivacyCompatibility() (PrivacyCompatibilityDTO, error)` | recording | CapturePrivacyReporter | 读 | — | `native_unavailable` |
@@ -390,7 +398,10 @@ webview 之外渲染，vue-i18n 无法直达）；后端存储该 bundle 并按 
 只读 / 不可用实例禁用录制操作，系统阻塞暂停不允许手动恢复；`starting` 与捕获重试失败分别
 呈现忙碌与警告图标。macOS 菜单首行显示当前状态，完全相同的快照不重建菜单。
 
-`StatusItemLabelsDTO` 必须全量下发，包含操作、状态、错误反馈及收尾失败的退出选择文案。
+`StatusItemLabelsDTO` 必须全量下发，包含操作、状态、错误反馈、收尾失败的退出选择文案及
+macOS 状态栏 Popover 短文案（`panelToday` 含 `{date}`、`panelMorePlans` 含 `{count}`、
+`panelPause15`/`30`/`60`/`Indefinite`、`panelFocus`/`Distraction`/`Tracked`、
+`panelPlanTitle`/`Active`、`panelQuitShort` 和复用 `common.duration` 的三个时长模板）。
 每项须为非空 UTF-8、无 NUL、最多 4096 字节，`keepOpen` 与 `quitAnyway` 不得相同；不合格
 返回 `invalid_argument` 且保留上一套文案。`pausedUntil` 使用 `{time}` 占位符，前端通过
 vue-i18n 保留该字面 token，再由 Go 替换为本地 `HH:mm`。`GetRecordingState.userPaused` 和
@@ -416,10 +427,6 @@ type NativeUiLabelsDTO struct {                                     // §5.5.1
 }
 ```
 
-- Linux 应用列表由独立的 `ApplicationLister` 能力提供，不依赖 Linux System。
-  ID 为 XDG desktop-file ID（含 `.desktop` 后缀），用户目录优先；列表遵循隐藏及桌面环境过滤，
-  名称按请求语言解析。手动选择过滤 `*.desktop`，只解析已注册入口；未解析的 ID 保留，
-  图标当前为空。应用可枚举不代表 Linux 捕获或隐私排除能力已实现。
 - `PickApplication` 在调起面板时读取前两个字段；面板不渲染标题的平台（macOS）不下发标题，
   过滤器只是可用性提示，权威校验始终在 `ApplicationInspector`。
 - `updateOwnerRequired` 转发给实现 `platform.UpdateCopySink` 的更新适配器（§5.7）；由平台
@@ -449,7 +456,18 @@ type NativeUiLabelsDTO struct {                                     // §5.5.1
 |------|----------|----------|------|------|-----------|
 | `GetSettings() (SettingsDTO, error)` | preferences | settings-store / settings-access | 读 | — | — |
 | `UpdateSettings(patch SettingsPatchDTO) (SettingsDTO, error)` | preferences | settings-access / 写入锁 | 写·幂等 | `settings:changed` | `invalid_argument` |
+| `GetSettingsSearchCatalog() []SettingsSearchItemDTO` | preferences | 无 | 读 | — | — |
+| `SearchSettings(query string, messages map[string]string) []SettingsSearchItemDTO` | preferences | 当前界面语言已解析的文案 | 读 | — | — |
 | `GetAgentConnection() (AgentConnectionDTO, error)` | agent | 宿主 agent.sock 接线 | 读 | — | — |
+
+- 设置搜索条目包含稳定定位 `id`、分区 `section`（`general` / `recording` / `providers` /
+  `storage` / `agentAccess`）、`titleKey`，以及可省略的 `hintKey`、`keywordKeys`。视图从目录收集
+  这些 key，将当前语言的翻译以 `messages[key] = t(key)` 传入 `SearchSettings`。语言切换后重建映射。
+  条目须有标题文案才能参与匹配。录制目录迁移条目仅 Windows 返回。更新操作与测试工具取决于
+  宿主接线或构建标签。对于运行时暂未渲染的条目（例如无 Provider 时的使用顺序），视图可定位到所属分区。
+- 查询在本机内存匹配标题、说明和关键词。忽略大小写、全半角和拉丁字母变音符号，空白和标点分词，
+  每个词都需匹配。依次返回标题完全匹配、标题前缀匹配、仅标题匹配和依赖说明或关键词的条目，
+  同级按目录顺序。空白、仅标点或无命中返回 `[]`。搜索过程中不读取设置值或记录查询。
 
 - `SaveCategories` 已随时间线绑定实现（§5.2.1 timeline 表）：整体覆盖，重命名在
   同一事务内同步改写已有卡片的 `category` 字符串并按触及日期触发 `timeline:updated`。
@@ -740,6 +758,32 @@ type TimelineCardDTO struct {
     DurationMinutes       float64          `json:"durationMinutes"`   // 当前日可见时间片的分钟数
 }
 
+// SearchCards 的匹配与分页规则见时间线搜索决策。
+type CardSearchRequestDTO struct {
+    Query    string `json:"query"`    // 去首尾空白后 1–100 rune，按空白拆分后最多 8 个词
+    FromDay  string `json:"fromDay"`  // 可空，包含当天，yyyy-MM-dd 逻辑日
+    ToDay    string `json:"toDay"`    // 可空，包含当天，不能早于 fromDay
+    Category string `json:"category"` // 可空，按存储名精确匹配
+    Limit    int    `json:"limit"`    // 0 表示 20，显式上限允许 1–50
+    Cursor   string `json:"cursor"`   // 不透明串，空表示第一页
+}
+
+type CardSearchResultDTO struct {
+    Items      []CardSearchHitDTO `json:"items"`      // 没有命中时为 []
+    NextCursor string             `json:"nextCursor"` // 空表示没有更多
+}
+
+type CardSearchHitDTO struct {
+    CardID     int64  `json:"cardId"`
+    Day        string `json:"day"`     // 卡片归属逻辑日
+    StartTs    int64  `json:"startTs"` // 直接返回持久化时间戳
+    EndTs      int64  `json:"endTs"`
+    Category   string `json:"category"`
+    Title      string `json:"title"`
+    MatchField string `json:"matchField"` // title | summary | detailedSummary | appSite | category | subcategory
+    Snippet    string `json:"snippet"`    // 最多 160 rune，截断处含 …
+}
+
 type DistractionDTO struct {
     ID              string  `json:"id"`        // metadata 中缺失时由 Go 生成，保持稳定
     StartTime       string  `json:"startTime"` // 时钟串
@@ -815,10 +859,16 @@ type RecordingStateDTO struct {
     StopCause       *string `json:"stopCause"`     // idle 时最近停止来源：requested|shutdown|update|storage_migration|capture_failure|context_cancelled；启动时清空
     UserPaused      bool    `json:"userPaused"`    // 用户主动暂停，区别于系统事件暂停
     PauseEndsAtTs   *int64  `json:"pauseEndsAtTs"` // 定时暂停到期时刻；无限期为 null
-    Permission      string  `json:"permission"`    // granted|denied|not_determined|unknown
+    Permission      string  `json:"permission"`    // granted|denied|not_determined
     IsCaptureOwner  bool    `json:"isCaptureOwner"`
     ActiveDisplayID *string `json:"activeDisplayId"` // 平台 opaque ID，不解析其格式
-    LastFrameAtTs   *int64  `json:"lastFrameAtTs"` // 看门狗依据，见风险 C-2
+    LastFrameAtTs   *int64  `json:"lastFrameAtTs"` // 最近已提交帧的采集时间
+    Warning         *RecordingWarningDTO `json:"warning"` // 无告警时为 null
+}
+
+type RecordingWarningDTO struct {
+    Kind    string `json:"kind"`    // 封闭集：no_frames
+    SinceTs int64  `json:"sinceTs"` // 看门狗计时起点的 Unix 秒
 }
 
 // ---------- 设置与分类 ----------
@@ -981,7 +1031,7 @@ type ProviderDTO struct {
     Protocol    string   `json:"protocol"` // openai / openai_responses / anthropic / gemini / chatgpt
     Endpoint    string   `json:"endpoint"` // 绝对 http(s) 基地址，不含凭据
     Models      []string `json:"models"`   // → providers.models：有序模型列表，至少 1 个
-    MaxImages   int      `json:"maxImages"` // → providers.max_images：单请求图片上限，0 = 默认
+    MaxImages   int      `json:"maxImages"` // → providers.max_images：单请求图片上限，0 = 默认 15
     UserAgent   string   `json:"userAgent"` // → providers.user_agent：请求携带的 User-Agent 覆盖，空串 = Go/SDK 默认
     HasSecret   bool     `json:"hasSecret"` // 只暴露"是否已配置"，永不返回密钥内容
 }
@@ -1220,16 +1270,26 @@ Windows 的错误、取消与关闭更新弹窗回调均清除 `checking`。安�
 | `journal:updated` | 失效 | `{day: string}` | 日记保存或 AI 摘要生成 |
 | `goal:updated` | 失效 | `{day: string}` | 目标保存或外部写入 |
 | `plan:updated` | 失效 | `{day: string}` | 计划块新增 / 编辑 / 标记 / 删除，含 CLI、MCP 与 chat 的外部写入 |
+| `ui:show-status-panel-plans` | 导航唤醒 | — | macOS 状态栏请求定位今日计划，前端经 `TakeStatusPanelPlanDay()` 取出目标 |
 | `recap:updated` | 失效 | `{standupDay: string}` | 日报生成或保存成功（含后台补生成，见 §5.5.1 补生成触发） |
 | `settings:changed` | 失效 | `{keys: string[]}` | 设置、分类或 provider 写入成功后 |
 | `chat:updated` | 失效 | `{conversationId: string}` | chat 会话或消息落库（新建 / 删除 / 回合内每条消息 / 回合结束） |
 | `recording:state` | 状态 | `{state, lastFrameAtTs?}` | 状态变动、错误及恢复时重读状态。健康帧只携带状态与最新帧时间戳 |
 | `batch:progress` | 状态 | `{batchId: number, step: string, day: string}` | 流水线阶段推进（**规划中，当前不发送**） |
 | `batch:failed` | 状态 | `TimelineFailureDTO` | 批次进入失败终态 |
-| `recording:warning` | 状态 | `{kind: string, sinceTs: number}` | 看门狗：`capturing` 但超过 `interval × 5` 无帧（**规划中，当前不发送**） |
+| `recording:warning` | 状态 | `{kind: string, sinceTs: number}` | 看门狗置位时发送一次，清除前不重复发送 |
 | `update:available` | 状态 | `UpdaterStateDTO` | 发现新版本 |
 
-不设 `capabilities:changed` / `permission:changed`：写入 / 捕获所有者锁只在启动时获取，运行期间能力不变，前端以 `Get*` 返回的 `CapabilitiesDTO` 为准；授权状态由前端在开始录制前经 `GetPermissionState` 主动查询；macOS 新授予的屏幕录制权限要重启进程才生效（`RelaunchForPermission`），会话内没有需要推送的授权变化。`batch:progress` 与 `recording:warning` 已定常量但尚无发送方，前端不得依赖它们；在实现前进度与失败只能经 `timeline:updated` / `batch:failed` 后重新拉取获得。
+不设 `capabilities:changed` / `permission:changed`：写入 / 捕获所有者锁只在启动时获取，运行期间能力不变，前端以 `Get*` 返回的 `CapabilitiesDTO` 为准；授权状态由前端在开始录制前经 `GetPermissionState` 主动查询；macOS 新授予的屏幕录制权限要重启进程才生效（`RelaunchForPermission`），会话内没有需要推送的授权变化。`batch:progress` 已定常量但尚无发送方，前端在收到 `timeline:updated` / `batch:failed` 后重新拉取。
+
+捕获看门狗独立于捕获循环，只在 `capturing` 时计时。取最近一次提交帧与最近一次
+进入 `capturing` 两者中较晚的时间为 `anchor`。进入包括首次开始、用户暂停到期以及系统唤醒 /
+解锁恢复。当 `now - anchor > 5 × captureIntervalSeconds` 时置位 `no_frames`，`sinceTs`
+为 `anchor` 的 Unix 秒。修改捕获间隔后按新间隔重新判定。新帧提交或离开
+`capturing` 时清除，告警清除无独立事件。前端在本地 `warning` 非空且收到带
+`lastFrameAtTs` 的 `recording:state` 时调用 `GetRecordingState` 重读；状态变化沿用既有重读路径。
+原生状态栏和 macOS 状态面板在告警中使用现有失败文案与警告图标。置位和清除各记一行，
+仅含告警类型和时间。停止录制时看门狗退出。
 
 三条实现约束：
 
@@ -1254,6 +1314,9 @@ macOS 红叉与 Cmd+H 均由 `didHide` / `didUnhide` 更新应用隐藏状态，
 已开始 / 播放 / 展开布尔值。快照只存宿主内存，重建的窗口调用 `TakeWindowResumeState()` 一次取走。
 表单、未保存编辑、未结束的 store 操作、未知页面或未确认状态保留原窗口。请求期间，前端在页面状态变化或保存结束后重新检查，窗口仍隐藏且状态可恢复时用同一 token 确认。重开取消回收，
 Cmd+H 与最小化不启动回收。设置、聊天、首次引导和工具窗口沿用隐藏恢复行为。
+
+状态栏「还有 N 项」将 Go 计算的当前逻辑日存入宿主，唤起或重建主窗口，通知前端一次性读出。
+前端在 macOS 启动时也主动读取，事件早于订阅时仍能定位到该日时间线的计划区。
 
 ### 5.5.4 资源契约
 
@@ -1373,6 +1436,7 @@ type TimelineRepository interface {
     CardsForDay(ctx context.Context, day string) ([]domain.TimelineCard, error)
     CardsInRange(ctx context.Context, from, to time.Time) ([]domain.TimelineCard, error)
     CardByID(ctx context.Context, id int64) (domain.TimelineCard, error)
+    SearchCards(ctx context.Context, req CardSearchRequest) (CardSearchResult, error)
 
     // 显式单卡重新生成：完整替换所拥有的行，旧卡反馈退出统计。
     ReplaceCardsInRange(ctx context.Context, from, to time.Time,
@@ -1426,7 +1490,7 @@ type ReplaceResult struct {
 
 1. `internal/ai` 暴露统一 `Generate(ctx, Request)`：`Request.Parts` 是有序文本 / 内存图片，
    可附带 JSON Schema；媒体由流水线经 `platform.Media` 准备，provider 不读路径或自行解码。
-   目前图片仅接受 JPEG / PNG / WebP，最多 5 张、单张 5 MiB、原始总量 20 MiB。
+   目前图片仅接受 JPEG / PNG / WebP，最多 15 张、单张 5 MiB、原始总量 20 MiB。
    Chat Completions 的正数 `MaxOutputTokens` 映射到 `max_completion_tokens`（包含推理
    tokens），0 时不发送该字段；不发送已弃用且不兼容 o 系列的 `max_tokens`。
    兼容端若拒绝该参数，按 `invalid_request` 返回；不猜模型别名、不额外重发或移除输出上限。
@@ -1632,6 +1696,13 @@ Windows 的静态库 / DLL 必须与 Go 桥一起重建。System ABI 1.6 另提�
 不阻塞系统事件泵，System 关闭时移除；收尾失败的退出选择仍在独立 Wails 退出回调中等待。
 
 2026-10-13：前端设置页已移除 Dock 显示开关；以下后台字段与策略保留，继续尊重已有保存值。
+
+2026-12-02：macOS 左键点击状态栏打开无尖角的 SwiftUI `NSPanel`，其左缘与状态栏图标左缘对齐。
+显示空间不足时将面板向左移入可见区域。再次点击、点击外部或按 Esc 收起，右键及 Ctrl+左键打开原生菜单。
+可选端口 `StatusPanelHost` 和 macOS 专用 `daygo_status_panel.h` ABI v1 传递会话可见性、计划动作和快照。
+JSON 上限 64 KiB，原生只接受当前可见会话的快照。Go 在关闭时取消会话查询，串行发布打开、文案更新和写入后的快照。
+勾选写入复核 04:00 逻辑日、写入所有权及数据库中的计划状态。面板目标分类与时间线同口径，
+已完成计划按完成时间倒序，超过三条可从折叠入口定位到主窗口的今日计划。
 
 2026-11-23 macOS System ABI 1.9 新增 `dg_main_window_prepare_release(void *window)`。在回收关闭
 主窗口前于主线程清除原生关闭按钮关联、左键事件保留引用并拆除 `WKWebView` 消息处理器，打破
@@ -1895,9 +1966,12 @@ MCP 让外部 LLM 客户端（Claude Desktop、Claude Code 等）把 Daygo 当�
 
 ### 5.10.1 版本号
 
-2026-10-13 实现复核：`CapabilitiesDTO.appVersion` 当前来自 `internal/app/backend.go`
-的固定常量 `0.0.0`，未注入构建版本；它不能用于确认已安装产物的真实版本。
-后续统一能力接口与包元数据的版本来源并补一致性夹具（[09 AUD-06](09-roadmap.md#912-当前不足与改进清单)）。
+`CapabilitiesDTO.appVersion` 来自 `internal/app` 的字符串变量 `appVersion`。桌面构建与写入包元数据
+同源：macOS / Linux 的 `scripts/build-desktop.sh` 读取 `DAYGO_VERSION`（`package-macos.sh` 传入发布
+版本，同时写 `Info.plist`），Windows 的 `Build-DaygoWindowsDesktop -Version`（同时写版本资源）；
+两者都以 `-ldflags "-X github.com/Jwz-git/Daygo/internal/app.appVersion=<版本>"` 注入，只接受
+`[0-9A-Za-z][0-9A-Za-z.+-]*`。未注入的开发构建与测试报告 `0.0.0`。2026-12-01 前该值为固定常量，
+因此 v0.6.2 及更早的安装包都报告 `0.0.0`（[09 AUD-06](09-roadmap.md#912-当前不足与改进清单)）。
 `apiRevision` 仍是独立的接口修订号，生产校验待定，不把软件版本接线当作已实现兼容协商。
 
 | 版本 | 作用域 | 策略 |
@@ -2048,22 +2122,3 @@ type ChatMessageDTO struct {
 | provider 路由 | **已定：会话级选择（必选）** | `chat_conversations.provider_id` 存用户显式选择；新会话默认路由链首位；不回退到链 |
 | 消息留存 | 无限期 vs 按天数 / 条数上限（仍待定） | 上限策略与 [07 §7.6](07-privacy-security.md#76-数据留存与删除) 的留存原则一并定 |
 | 审计来源标记 | `agent-writes.log` 中区分 UI / agent.sock / MCP / chat 来源（仍待定） | 与 §5.9.3 的候选共通，一并定 |
-
-### Linux GNOME 捕获试点（2026-12-01）
-
-`CapturePermissionReporter` 为可选能力：独立截图桥可在缺少 `System` 时报告是否启用。
-`GetPermissionState` 只在查询成功时返回截图权限，通知权限为 denied，CanRequest 为 false；
-缺扩展仍报告能力不可用，不伪造完整 System。Linux JPEG 每文件一帧，仍使用既有
-`CaptureResult` 的相对路径、frameIndex=0 与真实尺寸，无新绑定 DTO。
-GNOME 内部 D-Bus 返回状态与有界 PNG，不接收输出路径；Go 负责 JPEG 和原子落盘。
-隐私兼容性 Supported=false：非空名单无法排除画面时返回 privacy_unsupported，
-前台命中返回 blocked 并生成脱敏单帧段。详见[Linux 决策](decisions/recording-screen-capture-linux.md#7-2026-12-01-增量决策gnome-扩展离散截图试点)。
-
-### 2026-12-02 录制状态与截图服务可用性
-
-`GetRecordingState` 在截图权限查询失败时仍返回 recorder 状态、所有权、暂停和最近帧信息；
-`permission=unknown` 表示无法确认权限，不代表授权通过；`reason` 为脱敏错误码。
-`GetPermissionState` 仍返回原有错误。前端显示可点击的服务不可用提示和重新检查入口，
-unknown 时不发送开始 / 恢复请求；重新查询成功后恢复正常控制。
-明确更新原 `TestM1BindingErrorsAreAppErrors` 中“缺 System 时整个状态查询报错”的期望，
-保留权限查询失败和其它绑定错误原契约。

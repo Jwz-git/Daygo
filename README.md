@@ -125,9 +125,7 @@ macOS 为主线开发平台，Windows 提供 x64 安装包；其他架构与 Lin
 - Node.js `20.19+`（20.x）或 `22.12+`（含 npm）
 - **macOS**：Xcode Command Line Tools
 - **Windows**：另需 MinGW-w64（含 binutils）、Visual Studio 2022 C++ 工具、Windows SDK 26100 及 WebView2 Runtime，详见 [Windows 构建依赖](scripts/README.md#windows-build-dependencies)
-- **Linux**：默认使用 GTK4 与 WebKitGTK 6.0 开发包（arm64 宿主构建已验证，GNOME 46 截图扩展试点已接入，需显式安装启用；真实桌面与其它系统集成待验）；保存 API key 另需运行时依赖 `secret-tool` 和可用的 Secret Service 密钥环，见 [Linux 密钥存储依赖与排查](scripts/README.md#linux-secret-storage-runtime-dependencies)。
-
-Linux 启动时若出现 `bwrap` 权限拒绝、`dbus-proxy` 启动失败及 `exit status 2`，参见 [AppArmor 与 WebKit 沙箱排查](scripts/README.md#linux-startup-apparmor-and-webkit-sandbox)。
+- **Linux**：默认使用 GTK4 与 WebKitGTK 6.0 开发包（arm64 宿主构建已验证，截图与系统集成尚待实现）
 
 ### 克隆、验证与运行
 
@@ -152,7 +150,7 @@ cd Daygo
 ## 后续计划
 
 - 插件功能开发
-- Linux GNOME 46 截图试点的真实桌面验收与其它系统集成
+- Linux 截图与系统集成
 
 ---
 

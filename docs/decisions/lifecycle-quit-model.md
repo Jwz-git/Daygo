@@ -52,7 +52,7 @@ Dock「退出」、应用菜单「退出 Daygo」（Cmd+Q）及状态栏「停�
 
 ## 3. 验证
 
-新增的宿主增量及回退见 [recording 执行册](../modules/recording.md#2026-11-08-macos-关窗与退出回归)。
+新增的宿主增量及回退见 [recording 执行册](../modules/recording.md#验证记录)。
 2026-09-22 与 2026-10-13 用户确认保留为历史证据，10 分钟持续离散捕获门禁见
 [架构 §2.6.3](../02-architecture.md#263-后台-agent-语义)。
 

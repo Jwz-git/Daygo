@@ -5,7 +5,7 @@
 > 下文旧日期的失败 / 跳过 / 未运行结果是历史记录，不倒填为通过；后续新改动需独立验收。
 > 正式身份与签名材料的证据边界、统一范围见 [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)。
 
-> **状态：GNOME 46 扩展试点已决定（§7）；其它路径继续决策。** Linux 从「仅可移植 / CI 目标」升级为
+> **状态：已排期，决策进行中（尚未落定单一方案）。** Linux 从「仅可移植 / CI 目标」升级为
 > 一等发布目标（[09 §9.8 #24](../09-roadmap.md#98-待定设计清单)），本文收拢 Linux 屏幕捕获与
 > 适配器形态的候选、硬约束与验证门槛。**在本文把某条路径标为「已决定」之前，不得按单一候选
 > 大规模实现，也不得删除其它候选路径**（AGENTS.md 待定设计纪律）。
@@ -19,7 +19,7 @@
 > 方案仍未实现 / 未决定，不因本轮确认改标为已支持。统一范围见
 > [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)。
 
-## 1. 试点前基线（2026-12-01 以前）
+## 1. 当前事实（不是规划）
 
 - Linux 桌面壳（Wails v2 + GTK3 + WebKit2GTK）可启动并加载 Vue 前端；Go Core 与 SQLite
   在 Linux 上与 macOS 等价，`options_linux.go` 已拆分窗口选项。
@@ -108,27 +108,3 @@
 - 回退：composition root 不注入 Linux `Capture` / `System`，保留 `factory/*_unavailable.go` 的
   `unsupported` 路径即回到当前「可移植核心 + 桌面壳」状态。
 - 不为让 Linux 出图而放宽 §2 任一约束；任何降低隐私或引入常亮录制指示器的路径直接否决。
-
-## 7. 2026-12-01 增量决策：GNOME 扩展离散截图试点
-
-用户批准在当前 GNOME 46 / Wayland 电脑验证配套扩展路径。选择范围仅为此试点，
-不删除 X11 / Portal / 其它桌面候选，不改变持续流禁令，不宣称 Linux 全平台已支持。
-扩展显式启用后提供一次请求一张主屏 PNG，Go 适配器转为原子发布的单帧 JPEG，
-复用现有 Capture / Media 端口与 recorder；内部 D-Bus 桥不增加前端 DTO 或公共原生 ABI。
-无定时器、无 PipeWire 会话、无数据库、无网络和日志像素；扩展不接收输出路径。
-会话运行目录内的 0600 随机令牌用于桥接授权，禁用扩展即撤销令牌。
-这不隔离同一 Unix 用户下可读取其文件的恶意程序，沿用本地用户信任边界。
-
-隐私采用保守失败关闭：锁屏、非用户会话或截图期间会话变化即拒绝；前台应用命中
-屏蔽名单返回 blocked，由 Go 写脱敏占位。非空名单的其它情况返回 privacy_unsupported，
-不通过仅检查前台来声称支持画面排除。空名单才允许像素捕获。
-当前试点支持可选鼠标叠加，不支持多帧 HEVC、其它 GNOME 版本或完整 System 生命周期订阅。
-锁屏保护由每次捕获前后检查和会话状态变化使在途帧失效实现；订阅 logind PrepareForSleep，睡眠期间拒绝、唤醒等待 5 秒、会话解锁等待 0.5 秒。无活跃视频段需收尾。
-
-验收先使用匿名 PNG / D-Bus 替身和扩展策略夹具，真实 Shell 另验：主屏比例、非黑帧、
-锁屏拒绝、扩展启停、关窗十分钟捕获与重开。缺真实记录不提升 G-host / G-native。
-回退：禁用扩展并撤销 Linux factory 接入；既有 JPEG 与配置仍可读取，无 schema 迁移。
-
-实现依据：GNOME 46 的 [Screenshot 实现](https://gitlab.gnome.org/GNOME/gnome-shell/-/blob/gnome-46/js/ui/screenshot.js)
-（主屏裁切与可选鼠标纹理合成）以及 [logind Manager](https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.login1.html)
-的 PrepareForSleep 信号。这里使用一次性 Shell 截图，不创建 ScreenCast / PipeWire 会话。

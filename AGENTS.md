@@ -108,7 +108,7 @@ internal/platform           Capture / Media / System / Secrets / Updater / Notif
 ```
 
 - **干净检出引导顺序**：`internal/app` 导入 `frontend`，后者的 `go:embed all:dist` 要求 `frontend/dist` 存在，而 `vue-tsc` 又需要 `frontend/bindings`（生成绑定要求 Go 可编译）。因此必须先运行 `./scripts/bootstrap-frontend.sh`（占位 dist → 生成绑定 → 真实 bundle），`gate.sh` 会自动处理。
-- **格式与脚本检查注意**：`gate.sh` 中 `gofmt -l .` 只打印未格式化文件而不返回非零退出码，**必须人工确认其无输出**；缺少 `python3` 时 `check-docs.py`、`test-entrypoints.py` 和 `test_installer.py` 会被跳过，不得将跳过报成通过。
+- **格式与脚本检查注意**：`gate.sh` 经 `scripts/check-gofmt.sh` 检查 Git 跟踪及未忽略的新增 Go 文件，任一未格式化即非零退出（`.tmp/` 等忽略目录不计入，`check-docs.py` 的文件范围相同），并运行 `git diff --check HEAD`；缺少 `python3` 时 `check-docs.py`、`test-entrypoints.py`、`test-build-flags.py` 和 `test_installer.py` 会被跳过，末行显示 `gate: passed with skipped checks` 并列出跳过项，不得将跳过报成通过。常规核心 CI [`core-checks.yml`](.github/workflows/core-checks.yml) 在 Ubuntu 干净检出上运行同一 `gate.sh`。
 - **纯文档改动**：至少运行 `python3 scripts/check-docs.py` 与 `git diff --check`，并核对涉及的代码 / 命令事实。
 
 ### 分层命令
@@ -237,7 +237,7 @@ Daygo 是常驻后台 Agent，而非「关窗即退出」的普通应用：
 4. 不在无关改动中顺手清理旧代码、改状态机、换重试策略或动 schema。
 5. 遇「待定设计」项不擅自拍板；需要推进时先落一份 `docs/decisions/` 记录。
 6. 临时诊断、性能采样与一次性脚本及输出只放本地忽略目录（如 `.tmp/`），不提交仓库；可维护的正式单元 / 契约测试随代码提交。
-7. 完成任务时报告：实现内容、模块 / 能力、对应门禁、运行命令与实际结果、未验证风险与回退方式，并同步模块执行册（区分未运行、交叉编译、fake、匿名原生 smoke、真实集成与用户确认）。
+7. 完成任务时报告：实现内容、模块 / 能力、对应门禁、运行命令与实际结果、未验证风险与回退方式；运行命令、结果与回退写入提交说明。同步模块执行册时**原地覆盖**对应能力的当前状态与未验证边界（区分未运行、交叉编译、fake、匿名原生 smoke、真实集成与用户确认），不追加带日期的运行日志段落。
 
 ### 分支、提交与发布
 
