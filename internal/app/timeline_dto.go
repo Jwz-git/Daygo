@@ -44,6 +44,31 @@ type TimelineCardDTO struct {
 	DurationMinutes       float64            `json:"durationMinutes"`
 }
 
+type CardSearchRequestDTO struct {
+	Query    string `json:"query"`
+	FromDay  string `json:"fromDay"`
+	ToDay    string `json:"toDay"`
+	Category string `json:"category"`
+	Limit    int    `json:"limit"`
+	Cursor   string `json:"cursor"`
+}
+
+type CardSearchResultDTO struct {
+	Items      []CardSearchHitDTO `json:"items"`
+	NextCursor string             `json:"nextCursor"`
+}
+
+type CardSearchHitDTO struct {
+	CardID     int64  `json:"cardId"`
+	Day        string `json:"day"`
+	StartTs    int64  `json:"startTs"`
+	EndTs      int64  `json:"endTs"`
+	Category   string `json:"category"`
+	Title      string `json:"title"`
+	MatchField string `json:"matchField"`
+	Snippet    string `json:"snippet"`
+}
+
 type AppSitesDTO struct {
 	Primary   *string `json:"primary"`
 	Secondary *string `json:"secondary"`

@@ -91,6 +91,7 @@ var contractBindings = []string{
 	"SaveDailyRecap",
 	"SaveDayGoal",
 	"SaveJournalDay",
+	"SearchCards",
 	"SearchSettings",
 	"SendChatMessage",
 	"SetAutomaticUpdateChecks",

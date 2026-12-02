@@ -19,6 +19,7 @@ import (
 )
 
 const timelineTimeout = 10 * time.Second
+const cardSearchTimeout = 5 * time.Second
 
 // cardRegenerationTimeout bounds the synchronous single-card rewrite, which
 // spends one model call on top of its storage reads. It is far longer than the
@@ -194,6 +195,33 @@ func (b *Backend) emitTimelineInvalidation(day string) {
 // TimelineUpdatedPayload is the invalidation-only payload (docs/05 §5.5.3).
 type TimelineUpdatedPayload struct {
 	Day string `json:"day"`
+}
+
+// SearchCards returns one page using the same read path for both owner and
+// read-only instances.
+func (b *Backend) SearchCards(req CardSearchRequestDTO) (CardSearchResultDTO, error) {
+	store := b.store()
+	if store == nil {
+		return CardSearchResultDTO{}, apperr.E(apperr.DatabaseError, "card search requires a database", b.storageFailure())
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), cardSearchTimeout)
+	defer cancel()
+
+	result, err := store.Cards().SearchCards(ctx, storage.CardSearchRequest(req))
+	if errors.Is(err, storage.ErrInvalidCardSearch) {
+		return CardSearchResultDTO{}, apperr.E(apperr.InvalidArgument, "invalid card search request", err)
+	}
+	if err != nil {
+		return CardSearchResultDTO{}, apperr.E(apperr.DatabaseError, "search cards failed", err)
+	}
+	dto := CardSearchResultDTO{
+		Items:      make([]CardSearchHitDTO, len(result.Items)),
+		NextCursor: result.NextCursor,
+	}
+	for i, hit := range result.Items {
+		dto.Items[i] = CardSearchHitDTO(hit)
+	}
+	return dto, nil
 }
 
 // GetTimelineDay returns one logical day's cards, categories, totals, and

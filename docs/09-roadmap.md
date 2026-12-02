@@ -17,7 +17,7 @@
 |---|---|---|
 | [recording 常驻录制](modules/recording.md) | macOS ScreenCaptureKit 离散截图 + HEVC 分段；Windows DXGI/WGC + HEVC → H.264 → JPEG 降级；recorder 与 pending 对账、隐私双保护、自启、系统暂停收尾、状态栏 / Dock / 关窗留后台与真退出、Windows 录制目录迁移、独立缺帧看门狗后端与状态栏呈现（AUD-02） | 空闲采样（AUD-01）、WebView 缺帧告警、Linux Capture / System 未实现；缺帧看门狗只有匿名夹具，11-08 关窗 / 退出、11-21 后窗口回收与性能改动、12-02 macOS 状态栏面板未经真实宿主确认 |
 | [providers AI 接入](modules/providers.md) | 五种协议（OpenAI Chat / Responses、Anthropic、Gemini 含 MP4 输入、ChatGPT 订阅 OAuth）、重试与有序回退链、三平台凭据存储、CRUD / 模型列表 / 连接测试 / 模型试用、Token 用量开关（默认关） | 订阅长期调用未验收；11-21 后请求编码与 Gemini 流式上传的真实 Provider 闭环未确认 |
-| [timeline 自动时间线](modules/timeline.md) | 两阶段分析（转录 → 卡片）、分批与积压调度、失败批次重试 / 删除、卡片编辑 / 删除 / 合并 / 审阅 / 重处理、人工卡片保留、分类、帧回放、跨 4 点投影、真退出取消手动分析 | 搜索未实现（AUD-07，下一优先，先落决策）；11-07 提示词与 12-01 转录调整（采样帧合并发送、输出上限、分段恢复）的真实 Provider 闭环未确认 |
+| [timeline 自动时间线](modules/timeline.md) | 两阶段分析（转录 → 卡片）、分批与积压调度、失败批次重试 / 删除、卡片编辑 / 删除 / 合并 / 审阅 / 重处理、人工卡片保留、分类、帧回放、跨 4 点投影、真退出取消手动分析、卡片搜索存储与绑定（AUD-07） | 搜索待接界面并用真实库验证。11-07 提示词与 12-01 转录调整（采样帧合并发送、输出上限、分段恢复）的真实 Provider 闭环未确认 |
 | [daily 每日复盘](modules/daily.md) | 日记 / 目标、日报手动生成与后台补生成 / 当天刷新、工作流与指标、日记提醒（macOS / Windows 原生投递）、Token 图 | 录制后即时日报、通知点击唤回暂缓 |
 | [weekly 每周复盘](modules/weekly.md) | `GetWeeklyDashboard` 只读聚合（周一 4 点）、六张周报图、Token 图 | 更丰富图表待 §9.8 #13 决策 |
 | [data 数据管理与诊断](modules/data.md) | db-core、实例锁与只读降级、迁移链（当前 v28）、备份 7 份 / 损坏恢复、磁盘上限与整段清理、诊断计数 | 遥测消费者未实现；已提交意图与软删截图的物理留存策略未定（§9.1.3 P0-1） |
@@ -59,7 +59,7 @@
 | AUD-04 / 已关闭 | recording 停止意图 | 2026-11-30 用户决定保持现状：手动停止不跨重启保存 | 若改变语义须重新决策并补契约 / 迁移夹具；系统事件仍不得把 `idle` 变为 `capturing` |
 | AUD-05 / 已关闭 | agent / chat 范围 | 2026-11-30 用户决定不按版本分期，文档已与代码一致 | 外部写入仍受 `agentEditsEnabled`（默认关）门禁 |
 | AUD-06 / 中 | delivery 构建版本 | `appVersion` 已由 `build-desktop.sh` / Windows 构建入口经 `-ldflags -X` 注入（开发构建为 `0.0.0`）；Windows 脚本与 `test-build-flags.ps1` 未在 Windows 主机运行 | 在发布包上核对 `Info.plist` / Windows 版本资源与 `GetCapabilities.appVersion` 一致，并在 Windows 主机运行 `test-build-flags.ps1` |
-| AUD-07 / 中 | timeline 搜索；daily 即时触发与点击唤回；recording Linux；agent Windows CLI | 均未实现；Linux Capture 返回 unsupported、System 为 nil | 2026-11-30 用户决定：时间线搜索为下一优先，先在 `docs/decisions/` 落定匹配字段与语义，再补查询 / 分页 / 匿名夹具与绑定；其余暂缓，Linux 按各自决策推进 |
+| AUD-07 / 中 | timeline 搜索；daily 即时触发与点击唤回；recording Linux；agent Windows CLI | 时间线搜索已实现只读存储、分页与绑定，匿名功能和 20 万卡性能夹具通过。其余未实现，Linux Capture 返回 unsupported，System 为 nil | 搜索待界面接线、真实库验证及 CLI / MCP / Chat 入口。其余暂缓，Linux 按各自决策推进 |
 | AUD-08 / 中 | timeline 识别质量；daily 摘要；providers 调用量 | 缺识别准确率、摘要事实错误率、统计偏差和单位时间调用量指标 | 建小规模匿名人工标注集与固定场景，对模型 / 提示词变更比较分类错误、时间偏差、遗漏与调用量 |
 
 其他已知缺口：`Media.EncodeVideo` 未实现；版本字段与 `apiRevision` 没有前端消费者。

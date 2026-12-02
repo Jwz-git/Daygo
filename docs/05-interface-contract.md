@@ -87,7 +87,7 @@ Windows 联调面板另通过正式 recording bindings 驱动共享 recorder，�
 |---|---|---|
 | agent | `GetAgentConnection` | 读写实例启动时监听 `agent.sock`（0600），写入经与 chat 同源的共享执行器（同校验、同事件），每次请求服务端校验 `agentEditsEnabled`，成功写入追加 `agent-writes.log`；绑定只报告可执行路径与 socket 是否在监听 |
 | preferences | `GetCapabilities`、`GetSettings / UpdateSettings`、`GetSettingsSearchCatalog`、`SearchSettings`、`SetWindowBackground`、`GetUIVisibility` | 真实读写 `app_settings`。`canWrite` / `isCaptureOwner` 来自真实实例锁。设置搜索基于静态条目与当前语言文案。`SetWindowBackground` 把 `#rrggbb` 颜色刷到原生窗口背景，供前端跟随主题过渡 |
-| timeline | `GetDayContext`、`GetTimelineDay`、`GetCardMedia`、卡片写操作、`SaveCategories`、`RetryBatches`、`StopRetries`、`DeleteBatches`、`DeleteDayFailures`、`ReprocessDay`、`ReprocessCard`、`SaveCardReview`、`ClearCardReview`、`GetCardVerdict`、`GetReviewTotals`、`SaveCardRating`、`ClearCardRating`、`GetCardRating` | 真实 4 点边界与周边界计算；卡片查询 / 写操作走 `timeline_cards`，写后发合并的 `timeline:updated`；失败批次可手动重试、停止自动重试或软删除，可按所选逻辑日批量软删除，整日按批次重处理，单张卡片重写其自己的时间窗；审阅判定持久化在 `card_reviews` 并可按卡片读回 / 按日聚合，摘要拇指评分持久化在 `card_ratings` 并可按卡片读回（两者都不改写卡片，因此都不发事件）；`GetCardMedia` 返回卡片时间窗内的帧引用（上限 600，经固定尺寸预览或原帧资源回放，§5.5.4）；搜索未实现。`ClearHistoryData` 是开发测试入口，详见下文 |
+| timeline | `GetDayContext`、`GetTimelineDay`、`SearchCards`、`GetCardMedia`、卡片写操作、`SaveCategories`、`RetryBatches`、`StopRetries`、`DeleteBatches`、`DeleteDayFailures`、`ReprocessDay`、`ReprocessCard`、`SaveCardReview`、`ClearCardReview`、`GetCardVerdict`、`GetReviewTotals`、`SaveCardRating`、`ClearCardRating`、`GetCardRating` | 真实 4 点边界与周边界计算；卡片查询 / 写操作走 `timeline_cards`，写后发合并的 `timeline:updated`；失败批次可手动重试、停止自动重试或软删除，可按所选逻辑日批量软删除，整日按批次重处理，单张卡片重写其自己的时间窗；审阅判定持久化在 `card_reviews` 并可按卡片读回 / 按日聚合，摘要拇指评分持久化在 `card_ratings` 并可按卡片读回（两者都不改写卡片，因此都不发事件）；`GetCardMedia` 返回卡片时间窗内的帧引用（上限 600，经固定尺寸预览或原帧资源回放，§5.5.4）。`SearchCards` 在只读实例中也按相同规则查库和分页。`ClearHistoryData` 是开发测试入口，详见下文 |
 | daily | `GetDailyRecap`、`GenerateDailyRecap`、`SaveDailyRecap`、`GetJournalDay`、`SaveJournalDay`、`GetDayGoal`、`SaveDayGoal` | 真实读写 `journal_entries` / `day_goals` / `daily_standup_entries`；`GenerateDailyRecap` 走分析 Provider 生成并覆盖重写；日报站会即当日 AI 摘要，日记不再单独存 AI summary |
 | daily / weekly | `GetTokenUsage` | 全部已记录模型尝试的只读用量；逻辑日按小时、周按逻辑日，统一缓存口径并提示未报告数量 |
 | weekly | `GetWeeklyDashboard` | 真实只读聚合（`CategoryMinutesInRange` + `CardSpansInRange` + insight 排除 System / isIdle，含按日明细与洞察）；周边界周一 4 点对齐（decisions/weekly-boundary-monday） |
@@ -285,7 +285,7 @@ export function toApiError(e: unknown): ApiError {
 |------|----------|----------|------|------|-----------|
 | `GetTimelineDay(day string) (TimelineDayDTO, error)` | timeline | time / cards | 读 | — | `invalid_argument` `database_error` |
 | `GetCard(cardID int64) (TimelineCardDTO, error)` | timeline | cards | 读 | — | `not_found` |
-| `SearchCards(req CardSearchRequestDTO) (CardSearchResultDTO, error)`（规划中） | timeline | cards 搜索 | 读（含只读实例） | — | `invalid_argument` `database_error` |
+| `SearchCards(req CardSearchRequestDTO) (CardSearchResultDTO, error)` | timeline | cards 搜索 | 读（含只读实例） | — | `invalid_argument` `database_error` |
 | `UpdateCardCategory(cardID int64, category string) error` | timeline | cards / 分类 / 写入锁 | 写·幂等 | `timeline:updated` | `not_found` `invalid_argument` |
 | `UpdateCardTitle(cardID int64, title string) error` | timeline | cards / 写入锁 | 写·幂等 | `timeline:updated` | 同上 |
 | `UpdateCardSummary(cardID int64, text string) error` | timeline | cards / 写入锁 | 写·幂等（空串清除） | `timeline:updated` | `not_found` |
@@ -309,8 +309,8 @@ export function toApiError(e: unknown): ApiError {
 | `ClearCardRating(cardID int64) error` | timeline | card_ratings / 写入锁 | 写·幂等 | — | `invalid_argument` `not_capture_owner` |
 | `ClearHistoryData() error`（测试专用） | timeline | storage / 写入锁 / 录制空闲 | 写·非幂等 | `timeline:updated` `journal:updated` `goal:updated` | `permission_denied`（正式构建） `not_capture_owner` `conflict` `database_error` |
 
-- `SearchCards`（规划中）的空白查询、查询超长、拆词超限、非法日期、倒序日期、
-  越界页大小或非法游标返回 `invalid_argument`；读库失败返回 `database_error`。
+- `SearchCards` 的空白查询、查询超长、拆词超限、非法日期、倒序日期、越界页大小或非法游标
+  返回 `invalid_argument`。读库失败返回 `database_error`。
   匹配、排序、分页与片段规则见 [时间线搜索决策](decisions/timeline-search.md)。
 - `UpdateCardCategory` 的 `category` 必须是现有**用户**分类**名称**；不存在或为内置
   分类（`System` / `Idle`，由流水线赋值）时返回 `invalid_argument`，**不得**自动创建
@@ -758,7 +758,7 @@ type TimelineCardDTO struct {
     DurationMinutes       float64          `json:"durationMinutes"`   // 当前日可见时间片的分钟数
 }
 
-// 以下三个为规划中的 SearchCards 契约；匹配与分页规则见时间线搜索决策。
+// SearchCards 的匹配与分页规则见时间线搜索决策。
 type CardSearchRequestDTO struct {
     Query    string `json:"query"`    // 去首尾空白后 1–100 rune，按空白拆分后最多 8 个词
     FromDay  string `json:"fromDay"`  // 可空，包含当天，yyyy-MM-dd 逻辑日
@@ -769,14 +769,14 @@ type CardSearchRequestDTO struct {
 }
 
 type CardSearchResultDTO struct {
-    Items      []CardSearchHitDTO `json:"items"`
+    Items      []CardSearchHitDTO `json:"items"`      // 没有命中时为 []
     NextCursor string             `json:"nextCursor"` // 空表示没有更多
 }
 
 type CardSearchHitDTO struct {
     CardID     int64  `json:"cardId"`
-    Day        string `json:"day"`
-    StartTs    int64  `json:"startTs"`
+    Day        string `json:"day"`     // 卡片归属逻辑日
+    StartTs    int64  `json:"startTs"` // 直接返回持久化时间戳
     EndTs      int64  `json:"endTs"`
     Category   string `json:"category"`
     Title      string `json:"title"`
@@ -1436,6 +1436,7 @@ type TimelineRepository interface {
     CardsForDay(ctx context.Context, day string) ([]domain.TimelineCard, error)
     CardsInRange(ctx context.Context, from, to time.Time) ([]domain.TimelineCard, error)
     CardByID(ctx context.Context, id int64) (domain.TimelineCard, error)
+    SearchCards(ctx context.Context, req CardSearchRequest) (CardSearchResult, error)
 
     // 显式单卡重新生成：完整替换所拥有的行，旧卡反馈退出统计。
     ReplaceCardsInRange(ctx context.Context, from, to time.Time,
