@@ -15,6 +15,12 @@ export default {
     pause: 'Mettre en pause',
     resume: 'Reprendre',
   },
+  warning: {
+    railLabel: 'Bloqué',
+    noFrames: 'Aucune nouvelle image depuis {minutes} min',
+    banner: 'Aucune nouvelle image capturée depuis {minutes} min. La capture d’écran est peut-être bloquée.',
+    viewDiagnostics: 'Voir le diagnostic',
+  },
   permission: {
     title: 'Autorisation d’enregistrement de l’écran requise',
     body: 'Daygo a besoin de l’autorisation d’enregistrement de l’écran pour consigner vos journées. Redémarrez Daygo après l’avoir accordée.',

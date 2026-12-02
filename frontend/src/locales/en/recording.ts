@@ -15,6 +15,12 @@ export default {
     pause: 'Pause',
     resume: 'Resume',
   },
+  warning: {
+    railLabel: 'Stalled',
+    noFrames: 'No new frames for {minutes} min',
+    banner: 'No new frames captured for {minutes} min. Screen capture may have stalled.',
+    viewDiagnostics: 'View diagnostics',
+  },
   permission: {
     title: 'Screen Recording permission needed',
     body: 'Daygo needs Screen Recording permission to capture your day. Restart Daygo after granting it.',

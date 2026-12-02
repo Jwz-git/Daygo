@@ -15,6 +15,12 @@ export default {
     pause: '暫停',
     resume: '繼續',
   },
+  warning: {
+    railLabel: '擷取異常',
+    noFrames: '已 {minutes} 分鐘沒有新畫面',
+    banner: '已 {minutes} 分鐘沒有收到新畫面，螢幕擷取可能已中斷。',
+    viewDiagnostics: '檢視診斷',
+  },
   permission: {
     title: '需要螢幕錄製權限',
     body: 'Daygo 需要螢幕錄製權限才能記錄你的一天。授權後重新啟動 Daygo 即可生效。',

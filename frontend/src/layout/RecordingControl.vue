@@ -3,13 +3,15 @@ import { computed, ref, watch } from 'vue'
 import { useVisibleInterval } from '@/lib/visibleInterval'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 
-import { useRecordingStore, type RecordingAction } from '@/stores/recording'
+import { stallWarningMinutes, useRecordingStore, type RecordingAction } from '@/stores/recording'
 import { useUIVisibilityStore } from '@/stores/uiVisibility'
 
 const store = useRecordingStore()
 const visibility = useUIVisibilityStore()
-const { lifecycle, loading, permissionRequired, snapshot } = storeToRefs(store)
+const router = useRouter()
+const { lifecycle, loading, permissionRequired, snapshot, warning } = storeToRefs(store)
 const { t, locale } = useI18n()
 
 const stateKey = computed(() => loading.value ? 'loading' : lifecycle.value ?? 'unknown')
@@ -36,8 +38,21 @@ const now = ref(Date.now())
 useVisibleInterval(() => { now.value = Date.now() }, 30_000)
 // A lifecycle change (including the backend's own auto-resume) dismisses the menu.
 watch(lifecycle, () => { menuOpen.value = false })
+watch(warning, () => { now.value = Date.now() })
+
+const hasWarning = computed(() => warning.value !== null)
+const canOpenMenu = computed(() => action.value === 'pause' || hasWarning.value)
+
+const warningText = computed<string | null>(() => {
+  const active = warning.value
+  if (active === null) return null
+  return t('recording.warning.noFrames', {
+    minutes: stallWarningMinutes(active.sinceTs, now.value),
+  })
+})
 
 const displayLabel = computed(() => {
+  if (hasWarning.value) return t('recording.warning.railLabel')
   const ends = snapshot.value?.pauseEndsAtTs
   if (lifecycle.value === 'paused' && ends != null && ends * 1000 > now.value) {
     const time = new Date(ends * 1000).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
@@ -46,18 +61,24 @@ const displayLabel = computed(() => {
   return t(`recording.state.${stateKey.value}`)
 })
 
+const triggerTitle = computed(() => warningText.value ?? displayLabel.value)
+
 function onSelectPause(minutes: number): void {
   menuOpen.value = false
   void store.perform('pause', minutes)
 }
 
+function onViewDiagnostics(): void {
+  menuOpen.value = false
+  void router.push({ name: 'settings', query: { section: 'storage' } })
+}
+
 function closeMenu(): void { menuOpen.value = false }
 
 function onTriggerClick(): void {
-  const a = action.value
-  // Pausing opens the duration menu; the other transitions are immediate.
-  if (a === 'pause') { menuOpen.value = !menuOpen.value; return }
+  if (canOpenMenu.value) { menuOpen.value = !menuOpen.value; return }
   menuOpen.value = false
+  const a = action.value
   if (a !== null) void store.perform(a)
 }
 
@@ -79,10 +100,10 @@ function onDismiss(): void {
     <button
       type="button"
       class="recording-control__trigger"
-      :class="`is-${stateKey}`"
-      :title="displayLabel"
-      :disabled="action === null"
-      :aria-expanded="action === 'pause' ? menuOpen : undefined"
+      :class="[`is-${stateKey}`, { 'has-warning': hasWarning }]"
+      :title="triggerTitle"
+      :disabled="action === null && !hasWarning"
+      :aria-expanded="canOpenMenu ? menuOpen : undefined"
       @click="onTriggerClick"
     >
       <span class="recording-control__glyph" aria-hidden="true">
@@ -94,16 +115,30 @@ function onDismiss(): void {
     <div v-if="menuOpen" class="pause-menu__backdrop" @click="closeMenu" />
     <Transition name="pause-menu">
       <div v-if="menuOpen" class="pause-menu dg-popover" role="menu" :aria-label="t('recording.menuBar.pauseMenu')">
-        <button
-          v-for="opt in PAUSE_OPTIONS"
-          :key="opt.minutes"
-          type="button"
-          role="menuitem"
-          class="pause-menu__item"
-          @click="onSelectPause(opt.minutes)"
-        >
-          {{ t(opt.labelKey) }}
-        </button>
+        <div v-if="warningText !== null" class="pause-menu__warning" role="status">
+          <p class="pause-menu__warning-text">{{ warningText }}</p>
+          <button
+            type="button"
+            role="menuitem"
+            class="dg-button dg-button--sm pause-menu__diagnostics"
+            @click="onViewDiagnostics"
+          >
+            {{ t('recording.warning.viewDiagnostics') }}
+          </button>
+        </div>
+        <div v-if="warningText !== null && action === 'pause'" class="pause-menu__divider" aria-hidden="true" />
+        <template v-if="action === 'pause'">
+          <button
+            v-for="opt in PAUSE_OPTIONS"
+            :key="opt.minutes"
+            type="button"
+            role="menuitem"
+            class="pause-menu__item"
+            @click="onSelectPause(opt.minutes)"
+          >
+            {{ t(opt.labelKey) }}
+          </button>
+        </template>
       </div>
     </Transition>
 
@@ -234,6 +269,47 @@ function onDismiss(): void {
 .is-starting .recording-control__dot,
 .is-loading .recording-control__dot { border-color: var(--dg-accent); background: var(--dg-accent); }
 .is-paused .recording-control__dot { border-color: var(--dg-warning); background: var(--dg-warning); }
+
+.has-warning .recording-control__dot {
+  border-color: var(--dg-warning);
+  background: var(--dg-warning);
+}
+
+.has-warning .recording-control__dot::after {
+  border-color: var(--dg-warning);
+}
+
+.has-warning .recording-control__label {
+  color: var(--dg-warning);
+}
+
+.pause-menu__warning {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 220px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--dg-warning) 35%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dg-warning) 13%, transparent);
+}
+
+.pause-menu__warning-text {
+  margin: 0;
+  color: var(--dg-text-primary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.pause-menu__diagnostics {
+  align-self: flex-start;
+}
+
+.pause-menu__divider {
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--dg-divider);
+}
 
 .pause-menu__backdrop {
   position: fixed;

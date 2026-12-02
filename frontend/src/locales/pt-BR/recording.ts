@@ -15,6 +15,12 @@ export default {
     pause: 'Pausar',
     resume: 'Retomar',
   },
+  warning: {
+    railLabel: 'Travada',
+    noFrames: 'Sem novos quadros há {minutes} min',
+    banner: 'Nenhum novo quadro capturado há {minutes} min. A captura de tela pode ter travado.',
+    viewDiagnostics: 'Ver diagnóstico',
+  },
   permission: {
     title: 'É preciso permitir a gravação de tela',
     body: 'O Daygo precisa da permissão de gravação de tela para registrar o seu dia. Reinicie o Daygo depois de conceder a permissão.',

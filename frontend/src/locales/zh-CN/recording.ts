@@ -15,6 +15,12 @@ export default {
     pause: '暂停',
     resume: '继续',
   },
+  warning: {
+    railLabel: '捕获异常',
+    noFrames: '已 {minutes} 分钟没有新画面',
+    banner: '已 {minutes} 分钟没有收到新画面，屏幕捕获可能已中断。',
+    viewDiagnostics: '查看诊断',
+  },
   permission: {
     title: '需要屏幕录制权限',
     body: 'Daygo 需要屏幕录制权限才能记录你的一天。授权后重启 Daygo 即可生效。',

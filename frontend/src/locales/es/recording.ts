@@ -15,6 +15,12 @@ export default {
     pause: 'Pausar',
     resume: 'Reanudar',
   },
+  warning: {
+    railLabel: 'Detenida',
+    noFrames: 'Sin nuevas capturas desde hace {minutes} min',
+    banner: 'No se han capturado nuevas imágenes desde hace {minutes} min. La captura de pantalla puede haberse detenido.',
+    viewDiagnostics: 'Ver diagnóstico',
+  },
   permission: {
     title: 'Se necesita permiso de grabación de pantalla',
     body: 'Daygo necesita el permiso de grabación de pantalla para registrar tu día. Reinicia Daygo después de concederlo.',

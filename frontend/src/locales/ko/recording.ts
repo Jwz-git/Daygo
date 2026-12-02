@@ -15,6 +15,12 @@ export default {
     pause: '일시 정지',
     resume: '재개',
   },
+  warning: {
+    railLabel: '중단됨',
+    noFrames: '{minutes}분 동안 새 화면이 없습니다',
+    banner: '{minutes}분 동안 새 화면을 받지 못했습니다. 화면 캡처가 중단되었을 수 있습니다.',
+    viewDiagnostics: '진단 보기',
+  },
   permission: {
     title: '화면 기록 권한이 필요합니다',
     body: '하루를 기록하려면 Daygo에 화면 기록 권한이 필요합니다. 허용한 뒤 Daygo를 다시 시작하세요.',

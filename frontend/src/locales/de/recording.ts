@@ -15,6 +15,12 @@ export default {
     pause: 'Pausieren',
     resume: 'Fortsetzen',
   },
+  warning: {
+    railLabel: 'Stockt',
+    noFrames: 'Seit {minutes} Min. keine neuen Bilder',
+    banner: 'Seit {minutes} Min. wurden keine neuen Bilder erfasst. Die Bildschirmaufnahme stockt möglicherweise.',
+    viewDiagnostics: 'Diagnose ansehen',
+  },
   permission: {
     title: 'Berechtigung zur Bildschirmaufnahme nötig',
     body: 'Daygo braucht die Berechtigung zur Bildschirmaufnahme, um deinen Tag festzuhalten. Starte Daygo nach dem Erteilen neu.',

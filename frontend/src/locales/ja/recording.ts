@@ -15,6 +15,12 @@ export default {
     pause: '一時停止',
     resume: '再開',
   },
+  warning: {
+    railLabel: '停止中',
+    noFrames: '{minutes} 分間新しい画面がありません',
+    banner: '{minutes} 分間新しい画面が取得できていません。画面キャプチャが停止している可能性があります。',
+    viewDiagnostics: '診断を見る',
+  },
   permission: {
     title: '画面収録の権限が必要です',
     body: '1 日を記録するには、Daygo に画面収録の権限が必要です。許可したあと Daygo を再起動してください。',

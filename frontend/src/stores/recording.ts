@@ -5,10 +5,12 @@ import { useUIVisibilityStore } from '@/stores/uiVisibility'
 import {
   getRecordingState,
   onRecordingState,
+  onRecordingWarning,
   pauseRecording,
   resumeRecording,
   setRecording,
   type RecordingState,
+  type RecordingWarning,
 } from '@/api/recording'
 import {
   getPermissionState,
@@ -28,6 +30,12 @@ export function lifecycleOf(value: string | undefined): RecordingLifecycle | nul
   return LIFECYCLES.includes(value as RecordingLifecycle) ? value as RecordingLifecycle : null
 }
 
+/** Elapsed minutes since a watchdog warning began; clamped to at least 1 minute. */
+export function stallWarningMinutes(sinceTs: number, nowMs: number): number {
+  const elapsedSeconds = Math.max(0, nowMs / 1000 - sinceTs)
+  return Math.max(1, Math.floor(elapsedSeconds / 60))
+}
+
 export const useRecordingStore = defineStore('recording', () => {
   const visibility = useUIVisibilityStore()
   const snapshot = ref<RecordingState | null>(null)
@@ -35,6 +43,7 @@ export const useRecordingStore = defineStore('recording', () => {
   const pendingAction = ref<RecordingAction | null>(null)
   const error = ref<string | null>(null)
   const lifecycle = computed(() => lifecycleOf(snapshot.value?.state))
+  const warning = computed<RecordingWarning | null>(() => snapshot.value?.warning ?? null)
   const canControl = computed(() => snapshot.value?.isCaptureOwner === true)
   // Set when a start was blocked because screen recording is not authorized.
   // The UI shows the grant-and-restart guidance while this is true.
@@ -135,16 +144,24 @@ export const useRecordingStore = defineStore('recording', () => {
     if (stopEvents !== null) return
     const stopRecording = onRecordingState((state, lastFrameAtTs) => {
       if (!visibility.visible) return
-      if (lastFrameAtTs !== undefined && snapshot.value?.state === state) {
+      if (
+        lastFrameAtTs !== undefined &&
+        snapshot.value?.state === state &&
+        snapshot.value.warning === null
+      ) {
         snapshot.value = { ...snapshot.value, lastFrameAtTs }
       } else {
         void refresh()
       }
     })
+    const stopWarning = onRecordingWarning(() => {
+      if (!visibility.visible) return
+      void refresh()
+    })
     const stopVisibility = watch(() => visibility.visible, (visible) => {
       if (visible) void refresh()
     })
-    stopEvents = () => { stopRecording(); stopVisibility() }
+    stopEvents = () => { stopRecording(); stopWarning(); stopVisibility() }
     if (visibility.visible) void refresh()
   }
 
@@ -176,6 +193,7 @@ export const useRecordingStore = defineStore('recording', () => {
   return {
     snapshot,
     lifecycle,
+    warning,
     loading,
     pendingAction,
     error,

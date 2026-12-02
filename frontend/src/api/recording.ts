@@ -2,10 +2,33 @@ import { desktopRuntime } from '@/api/desktopBridge'
 import { CancelRecordingDirectoryMove, GetRecordingDirectory, GetRecordingDirectoryMigration, GetRecordingState, MoveRecordingDirectory, PauseRecording, PickRecordingDirectory, ResumeRecording, SetRecording, SetStatusItemLabels } from '../../bindings/github.com/Jwz-git/Daygo/internal/app/backend'
 import type * as app from '../../bindings/github.com/Jwz-git/Daygo/internal/app/models'
 
-export type RecordingState = app.RecordingStateDTO
+export type RecordingWarningKind = 'no_frames'
+
+export interface RecordingWarning {
+  kind: RecordingWarningKind
+  sinceTs: number
+}
+
+export type RecordingState = Omit<app.RecordingStateDTO, 'warning'> & {
+  warning: RecordingWarning | null
+}
 export type StatusItemLabels = app.StatusItemLabelsDTO
 
-export async function getRecordingState(): Promise<RecordingState> { return GetRecordingState() }
+export function parseRecordingWarning(value: unknown): RecordingWarning | null {
+  if (typeof value !== 'object' || value === null) return null
+  const candidate = value as { kind?: unknown; sinceTs?: unknown }
+  if (candidate.kind !== 'no_frames') return null
+  if (typeof candidate.sinceTs !== 'number' || !Number.isFinite(candidate.sinceTs)) return null
+  return { kind: 'no_frames', sinceTs: candidate.sinceTs }
+}
+
+export async function getRecordingState(): Promise<RecordingState> {
+  const raw = await GetRecordingState()
+  return {
+    ...raw,
+    warning: parseRecordingWarning((raw as { warning?: unknown }).warning),
+  }
+}
 export async function setRecording(enabled: boolean): Promise<void> { return SetRecording(enabled) }
 export async function pauseRecording(minutes = 0): Promise<void> { return PauseRecording(minutes) }
 export async function resumeRecording(): Promise<void> { return ResumeRecording() }
@@ -39,5 +62,14 @@ export function onRecordingState(callback: (state: string, lastFrameAtTs?: numbe
     if (typeof state === 'string') {
       callback(state, typeof lastFrameAtTs === 'number' && Number.isFinite(lastFrameAtTs) ? lastFrameAtTs : undefined)
     }
+  }, -1) ?? (() => undefined)
+}
+
+export function onRecordingWarning(callback: (warning: RecordingWarning) => void): () => void {
+  const runtime = desktopRuntime()
+  if (typeof runtime?.EventsOnMultiple !== 'function') return () => undefined
+  return runtime.EventsOnMultiple('recording:warning', (...data: unknown[]) => {
+    const parsed = parseRecordingWarning(data[0])
+    if (parsed !== null) callback(parsed)
   }, -1) ?? (() => undefined)
 }

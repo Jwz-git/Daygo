@@ -20,9 +20,10 @@ import { formatTimelineForClipboard } from '@/lib/timelineClipboard'
 import { formatTimeZoneName } from '@/lib/timeFormat'
 import { STATUS_PANEL_PLAN_HASH, registerWindowView, takeRestoredCardID } from '@/lib/windowResume'
 import { safeTimeZone } from '@/lib/timeZone'
+import { useVisibleInterval } from '@/lib/visibleInterval'
 import { useDayGoalStore } from '@/stores/dayGoal'
 import { usePlanStore } from '@/stores/plan'
-import { useRecordingStore } from '@/stores/recording'
+import { stallWarningMinutes, useRecordingStore } from '@/stores/recording'
 import { useTimelineStore } from '@/stores/timeline'
 import { useUIVisibilityStore } from '@/stores/uiVisibility'
 import { getReviewTotals } from '@/api/review'
@@ -158,6 +159,28 @@ const weekTitle = computed(() => {
 const showPauseButton = computed(
   () => recording.lifecycle === 'capturing' || recording.lifecycle === 'paused',
 )
+
+const isViewingToday = computed(() => {
+  const current = context.value
+  if (current === null) return false
+  return current.nowTs >= current.dayStartTs && current.nowTs < current.dayEndTs
+})
+
+const warningNow = ref(Date.now())
+watch(() => recording.warning, () => { warningNow.value = Date.now() })
+useVisibleInterval(() => { warningNow.value = Date.now() }, 60_000, () => recording.warning !== null)
+
+const stallBannerMessage = computed<string | null>(() => {
+  const active = recording.warning
+  if (!isViewingToday.value || active === null) return null
+  return t('recording.warning.banner', {
+    minutes: stallWarningMinutes(active.sinceTs, warningNow.value),
+  })
+})
+
+function openStorageDiagnostics(): void {
+  void router.push({ name: 'settings', query: { section: 'storage' } })
+}
 
 /*
  * The placeholder card sits at the current time while the displayed day is the
@@ -667,6 +690,14 @@ onBeforeUnmount(() => {
       </template>
     </PageHeader>
 
+    <div v-if="stallBannerMessage !== null" class="stall-banner" role="status" aria-live="polite">
+      <span class="stall-banner__dot" aria-hidden="true" />
+      <p class="stall-banner__text">{{ stallBannerMessage }}</p>
+      <button type="button" class="dg-button dg-button--sm stall-banner__action" @click="openStorageDiagnostics">
+        {{ t('recording.warning.viewDiagnostics') }}
+      </button>
+    </div>
+
     <div class="filter-bar" :aria-label="t('timeline.filter.label')">
       <button
         type="button"
@@ -954,6 +985,39 @@ onBeforeUnmount(() => {
   color: var(--dg-text-muted);
   font-size: 11px;
   white-space: nowrap;
+}
+
+.stall-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 var(--dg-page-padding) 12px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--dg-warning) 36%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dg-warning) 13%, transparent);
+}
+
+.stall-banner__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dg-warning);
+}
+
+.stall-banner__text {
+  flex: 1 1 220px;
+  margin: 0;
+  color: var(--dg-text-primary);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.stall-banner__action {
+  flex: none;
+  margin-left: auto;
 }
 
 
