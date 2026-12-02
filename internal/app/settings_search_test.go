@@ -32,8 +32,8 @@ func TestSettingsSearchCatalog(t *testing.T) {
 	if ids["move-recording-directory"] != (runtime.GOOS == "windows") || ids["test-tools"] != testBindingsEnabled {
 		t.Errorf("catalog does not respect platform or build: %v", ids)
 	}
-	if !ids["software-update"] || ids["automatic-updates"] || ids["check-updates"] {
-		t.Errorf("unwired updater should offer only the group: %v", ids)
+	if ids["software-update"] || ids["automatic-updates"] || ids["check-updates"] {
+		t.Errorf("unwired updater should not expose updater items: %v", ids)
 	}
 
 	for _, item := range catalog {
@@ -48,11 +48,12 @@ func TestSettingsSearchCatalog(t *testing.T) {
 		}
 	}
 	backend.setUpdater(fake.NewUpdater())
+	wiredIDs := make(map[string]bool)
 	for _, item := range backend.GetSettingsSearchCatalog() {
-		ids[item.ID] = true
+		wiredIDs[item.ID] = true
 	}
-	if !ids["automatic-updates"] || !ids["check-updates"] {
-		t.Errorf("wired updater should expose its controls: %v", ids)
+	if wiredIDs["software-update"] || !wiredIDs["automatic-updates"] || !wiredIDs["check-updates"] {
+		t.Errorf("wired updater should expose only its controls: %v", wiredIDs)
 	}
 }
 
@@ -79,8 +80,8 @@ func TestSettingsSearchMatchesLocalizedText(t *testing.T) {
 			"settings.language.interface":          "Update interface language",
 			"settings.general.launchAtLogin":       "Startup update",
 			"settings.general.journalReminder":     "Update",
-			"settings.update.title":                "Software update",
-		}, []string{"journal-reminder", "interface-language", "launch-at-login", "software-update", "theme"}},
+			"settings.support.title":               "Support update",
+		}, []string{"journal-reminder", "interface-language", "launch-at-login", "support-daygo", "theme"}},
 		{"blank", "  \t　", nil, []string{}},
 		{"punctuation only", "… / _", nil, []string{}},
 	} {

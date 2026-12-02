@@ -9,7 +9,6 @@ import {
   setAutomaticUpdateChecks,
   type UpdaterState,
 } from '@/api/update'
-import SettingGroup from './SettingGroup.vue'
 import SettingRow from './SettingRow.vue'
 import SwitchControl from './SwitchControl.vue'
 
@@ -82,7 +81,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <SettingGroup data-setting-id="software-update" :title="t('settings.update.title')" :hint="t('settings.update.hint')">
+  <div class="update" data-setting-id="software-update">
     <template v-if="!unavailable">
       <SettingRow data-setting-id="automatic-updates" :title="t('settings.update.automatic')" :hint="t('settings.update.automaticHint')">
         <SwitchControl
@@ -105,10 +104,16 @@ onBeforeUnmount(() => {
     </template>
     <p v-else class="muted">{{ t('settings.update.unavailable') }}</p>
     <p v-if="failed" class="error" role="alert">{{ t('settings.update.failed') }}</p>
-  </SettingGroup>
+  </div>
 </template>
 
 <style scoped>
+.update {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .notice { color: var(--dg-text-primary); font-size: 13px; }
 .muted { color: var(--dg-text-secondary); font-size: 13px; }
 .error { color: var(--dg-danger); font-size: 13px; }

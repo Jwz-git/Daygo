@@ -97,8 +97,6 @@ export default {
     action: '在 GitHub 上支持',
   },
   update: {
-    title: '软件更新',
-    hint: '检查并安装 Daygo 的新版本。',
     automatic: '自动检查更新',
     automaticHint: '定期检查新版本，不会上传任何屏幕内容或使用数据。',
     check: '检查更新',

@@ -97,8 +97,6 @@ export default {
     action: 'GitHub에서 응원하기',
   },
   update: {
-    title: '소프트웨어 업데이트',
-    hint: 'Daygo의 새 버전을 확인하고 설치합니다.',
     automatic: '자동으로 업데이트 확인',
     automaticHint: '주기적으로 확인합니다. 화면 내용이나 사용 데이터는 전혀 전송되지 않습니다.',
     check: '업데이트 확인',

@@ -97,8 +97,6 @@ export default {
     action: 'Apoiar no GitHub',
   },
   update: {
-    title: 'Atualizações do aplicativo',
-    hint: 'Verificar e instalar novas versões do Daygo.',
     automatic: 'Verificar atualizações sozinho',
     automaticHint: 'Verifica de tempos em tempos. Nenhum conteúdo de tela nem dado de uso é enviado.',
     check: 'Verificar atualizações',

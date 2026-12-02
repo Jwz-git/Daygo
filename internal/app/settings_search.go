@@ -34,7 +34,6 @@ func (b *Backend) GetSettingsSearchCatalog() []SettingsSearchItemDTO {
 	if testBindingsEnabled {
 		items = append(items, searchItem("general", "test-tools", "settings.general.testTools", "settings.general.testToolsHint"))
 	}
-	items = append(items, searchItem("general", "software-update", "settings.update.title", "settings.update.hint"))
 	if b.updater != nil {
 		items = append(items,
 			searchItem("general", "automatic-updates", "settings.update.automatic", "settings.update.automaticHint"),

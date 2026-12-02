@@ -13,6 +13,8 @@
 
 ## 当前状态与证据
 
+2026-12-02 精简「通用与外观」软件更新分组标题与说明（`test`，macOS arm64）：按用户要求移除 `UpdateSection.vue` 外层的 `SettingGroup` 分组标题与说明，同步删除全部九语言的 `settings.update.title` 与 `settings.update.hint`，并从 `GetSettingsSearchCatalog` 移除 `software-update` 分组条目；保留「自动检查更新」开关、「检查更新」按钮、更新状态 / 不可用 / 失败提示、`automatic-updates` / `check-updates` 搜索条目及容器回退锚点 `data-setting-id="software-update"`。验证见下方记录。
+
 2026-12-01 设置搜索后端（`test`，macOS arm64）：`GetSettingsSearchCatalog` 提供五个设置分区的定位 ID 和现有翻译 key，`SearchSettings` 使用当前界面文案在本机匹配并排序。接口可在无数据库时调用。匿名契约夹具覆盖多语言匹配、排序、空结果 JSON、构建与更新器可用性。`./scripts/gate.sh` 通过，含 macOS 核心测试及 macOS、Linux、Windows 核心构建，Windows 安装器有 10 项仅限目标系统的用例跳过。搜索专项 production 与 race 测试通过，目录的 83 个 key 在九种语言中均解析为无需插值的文案。接口见 [05 设置与分类](../05-interface-contract.md#设置与分类)。
 
 2026-12-01 设置搜索界面（`test`，macOS arm64）：搜索框位于设置分区导航上方。搜索输入防抖，修改查询、切换语言或输入法组字时立即使旧结果失效。失败后可用键盘重试。选中结果后再次点击搜索框可重新展开当前结果。AI 服务列表加载完成后定位到模型顺序，无服务时回退到 AI 服务分区。前端单测覆盖防抖、过期结果与并发等待服务加载。Chrome 使用匿名 Wails 模拟接口，验证了 1060 px / 720 px 布局与点击、诊断区展开、旧结果拒绝、键盘重试、同一查询重新展开，以及慢速、空服务列表和离开分区的定位行为。真实 Wails WebView 与目标平台桌面交互待实测。回退为撤销设置搜索提交。
@@ -163,6 +165,8 @@ db-core 未就绪可推进纯设置和 wrapper fixture；G-host 不阻止维护�
 不能靠全清 localStorage 或把密钥写到本地偏好恢复状态。
 
 ## 验证记录
+
+2026-12-02（`test`，基于 `ee9e218` 工作树，macOS arm64）：移除「通用与外观」`UpdateSection.vue` 外层的 `SettingGroup` 标题与说明，改为 `.update` 容器并保留 `data-setting-id="software-update"` 回退锚点，同步删除全部九语言的 `settings.update.title` 与 `settings.update.hint`，并从 `internal/app/settings_search.go` 移除 `software-update` 分组条目；保留「自动检查更新」开关、「检查更新」按钮、更新状态 / 不可用 / 失败提示以及 `automatic-updates` / `check-updates` 搜索条目。完整 `./scripts/gate.sh` 退出 0：Go 纯核心测试 / build / vet、三平台无 cgo 核心交叉构建、`gofmt: clean (427 files)`、前端 329 项单测 / typecheck / build、`git diff --check`、文档检查（74 篇 / 0 处问题）、入口夹具 7 项与构建参数夹具 4 项通过；Windows 安装器 16 项中 6 项通过、10 项因需 Windows 主机跳过（不记为通过）。本次仅精简分组标题与说明，未运行真实 Wails 桌面视觉与更新器交互回归，不扩大 G-host / G-native 验收范围。回退：撤销本次改动即可恢复，无绑定、数据库或设置值变更。
 
 - 2026-11-20 Wails v3.1.0 迁移（基于 `c07a0cc`，macOS 26.0.1 arm64 / Go 1.26.10）。
   `wails3 generate bindings` 识别一个 service、97 个方法，`npm --prefix frontend run test:unit`

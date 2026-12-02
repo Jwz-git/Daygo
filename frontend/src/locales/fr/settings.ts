@@ -97,8 +97,6 @@ export default {
     action: 'Soutenir sur GitHub',
   },
   update: {
-    title: 'Mises à jour logicielles',
-    hint: 'Rechercher et installer les nouvelles versions de Daygo.',
     automatic: 'Rechercher automatiquement les mises à jour',
     automaticHint: 'Effectue des vérifications périodiques. Aucun contenu d’écran ni donnée d’usage n’est transmis.',
     check: 'Rechercher les mises à jour',
