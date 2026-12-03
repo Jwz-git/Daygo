@@ -147,12 +147,6 @@ Bitte melden Sie Fehler über ein [Issue](https://github.com/Jwz-git/Daygo/issue
 
 ---
 
-## Geplante Schritte
-
-- Linux: Abnahme des GNOME-46-Aufnahmepiloten auf einem echten Desktop sowie Systemereignisse, Benachrichtigungen, Autostart und weitere Desktops
-
----
-
 ## Lizenz
 
 Veröffentlicht unter der [MIT License](../LICENSE).
