@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/Jwz-git/Daygo/internal/platform"
+	"github.com/Jwz-git/Daygo/internal/platform/pixels"
 	"github.com/godbus/dbus/v5"
 )
 
@@ -101,14 +102,9 @@ func (c *Capture) Capture(ctx context.Context, req platform.CaptureRequest) (pla
 	if err != nil {
 		return platform.CaptureResult{}, captureFailure(platform.CaptureNative)
 	}
-	dst := image.NewRGBA(image.Rect(0, 0, width, req.TargetHeight))
-	for y := 0; y < req.TargetHeight; y++ {
-		if err := ctx.Err(); err != nil {
-			return platform.CaptureResult{}, err
-		}
-		for x := 0; x < width; x++ {
-			dst.Set(x, y, src.At(x*cfg.Width/width, y*cfg.Height/req.TargetHeight))
-		}
+	dst, err := pixels.Nearest(ctx, src, width, req.TargetHeight)
+	if err != nil {
+		return platform.CaptureResult{}, err
 	}
 	size, err := publishJPEG(ctx, req.OutputPath, dst, req.JPEGQuality)
 	if err != nil {
