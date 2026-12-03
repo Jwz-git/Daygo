@@ -90,7 +90,7 @@ Daygo 是面向 **macOS** 与 **Windows** 的本地优先工作记录与复盘�
 | Windows | Windows 11 24H2+（build 26100+），`amd64` / `arm64` | `Daygo-<版本>-amd64-installer.exe` / `Daygo-<版本>-arm64-installer.exe` |
 | Linux | Ubuntu 24.04, `amd64` / `arm64` | `Daygo-<版本>-ubuntu-24.04-amd64.deb` / `Daygo-<版本>-ubuntu-24.04-arm64.deb` |
 
-发布工作流生成下列安装包。现有正式版可能仍使用旧包名或只提供部分架构。 仓库源码进度可能领先于发布版，各模块实现与验收状态见 [模块总表](docs/09-roadmap.md#91-模块总表)，签名、公证与安装更新细节见 [安装与更新](docs/modules/delivery.md)。
+发布工作流生成上表所列安装包。现有正式版可能仍使用旧包名或只提供部分架构。仓库源码进度可能领先于发布版，各模块实现情况见 [模块总表](docs/09-roadmap.md#91-模块总表)，签名、公证与安装更新细节见 [安装与更新](docs/modules/delivery.md)。
 
 ---
 
@@ -118,7 +118,7 @@ Daygo 是面向 **macOS** 与 **Windows** 的本地优先工作记录与复盘�
 
 ## 参与开发
 
-日常开发分支 `test` 基于 **Go 1.26.10 + Wails v3.1.0 + Vue 3**，`main` 为稳定分支（迁移范围与验收边界见 [Wails v3 GA 迁移记录](docs/decisions/wails-v3-migration.md)）。Go 负责业务逻辑与 SQLite 写入，平台能力经接口隔离，Vue 通过生成的 TypeScript 绑定与 Go 通信。
+日常开发分支 `test` 基于 **Go 1.26.10 + Wails v3.1.0 + Vue 3**，`main` 为稳定分支（迁移详情见 [Wails v3 GA 迁移记录](docs/decisions/wails-v3-migration.md)）。Go 负责业务逻辑与 SQLite 写入，平台能力经接口隔离，Vue 通过生成的 TypeScript 绑定与 Go 通信。
 
 ### 环境要求
 
@@ -126,7 +126,7 @@ Daygo 是面向 **macOS** 与 **Windows** 的本地优先工作记录与复盘�
 - Node.js `20.19+`（20.x）或 `22.12+`（含 npm）
 - **macOS**：Xcode Command Line Tools
 - **Windows**：另需 MinGW-w64（含 binutils）、Visual Studio 2022 C++ 工具、Windows SDK 26100 及 WebView2 Runtime，详见 [Windows 构建依赖](scripts/README.md#windows-build-dependencies)
-- **Linux**：默认使用 GTK4 与 WebKitGTK 6.0 开发包（arm64 宿主构建已验证）；录制需要 GNOME 46 并显式启用 Daygo 截图扩展，保存 API key 需要 `secret-tool`，托盘图标需要 AppIndicator 支持，见 [Linux 运行环境](scripts/README.md#linux-runtime-setup)。尚未在真实桌面验收
+- **Linux**：默认使用 GTK4 与 WebKitGTK 6.0 开发包。录制需要 GNOME 46 并显式启用 Daygo 截图扩展，保存 API key 需要 `secret-tool`，托盘图标需要 AppIndicator 支持，见 [Linux 运行环境](scripts/README.md#linux-runtime-setup)。
 
 ### 克隆、验证与运行
 

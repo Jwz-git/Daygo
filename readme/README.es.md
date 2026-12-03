@@ -126,7 +126,7 @@ El desarrollo activo transcurre en la rama `test` con **Go 1.26.10 + Wails v3.1.
 - Node.js `20.19+` (20.x) o `22.12+` con npm
 - **macOS**: Xcode Command Line Tools
 - **Windows**: MinGW-w64 (con binutils), herramientas C++ de Visual Studio 2022, Windows SDK 26100 y WebView2 Runtime — consulta [Dependencias de compilación en Windows](../scripts/README.md#windows-build-dependencies)
-- **Linux**: paquetes de desarrollo GTK4 y WebKitGTK 6.0 por defecto (compilación host arm64 verificada). La grabación requiere GNOME 46 con la extensión de captura de Daygo habilitada explícitamente; guardar claves de API requiere `secret-tool`, y el icono de la bandeja, compatibilidad con AppIndicator — consulta [Entorno de ejecución en Linux](../scripts/README.md#linux-runtime-setup). Aún sin aceptación en un escritorio real
+- **Linux**: paquetes de desarrollo GTK4 y WebKitGTK 6.0 por defecto. La grabación requiere GNOME 46 con la extensión de captura de Daygo habilitada explícitamente; guardar claves de API requiere `secret-tool`, y el icono de la bandeja, compatibilidad con AppIndicator — consulta [Entorno de ejecución en Linux](../scripts/README.md#linux-runtime-setup).
 
 ### Clonar, verificar y ejecutar
 

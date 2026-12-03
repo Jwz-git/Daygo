@@ -126,7 +126,7 @@ Active development happens on `test` with **Go 1.26.10 + Wails v3.1.0 + Vue 3**;
 - Node.js `20.19+` (20.x) or `22.12+` with npm
 - **macOS**: Xcode Command Line Tools
 - **Windows**: MinGW-w64 (with binutils), Visual Studio 2022 C++ tools, Windows SDK 26100, and WebView2 Runtime — see [Windows build dependencies](../scripts/README.md#windows-build-dependencies)
-- **Linux**: GTK4 and WebKitGTK 6.0 development headers by default (arm64 host build verified). Recording needs GNOME 46 with the Daygo capture extension explicitly enabled, saving API keys needs `secret-tool`, and the tray icon needs AppIndicator support — see [Linux runtime setup](../scripts/README.md#linux-runtime-setup). Not yet accepted on a real desktop
+- **Linux**: GTK4 and WebKitGTK 6.0 development headers by default. Recording needs GNOME 46 with the Daygo capture extension explicitly enabled, saving API keys needs `secret-tool`, and the tray icon needs AppIndicator support — see [Linux runtime setup](../scripts/README.md#linux-runtime-setup).
 
 ### Clone, verify, and run
 

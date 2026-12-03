@@ -90,7 +90,7 @@ Daygo は **macOS** と **Windows** 向けのローカルファーストな作�
 | Windows | Windows 11 24H2+（build 26100+）、`amd64` / `arm64` | `Daygo-<バージョン>-amd64-installer.exe` / `Daygo-<バージョン>-arm64-installer.exe` |
 | Linux | Ubuntu 24.04, `amd64` / `arm64` | `Daygo-<バージョン>-ubuntu-24.04-amd64.deb` / `Daygo-<バージョン>-ubuntu-24.04-arm64.deb` |
 
-リリースワークフローは以下のパッケージを生成します。公開済みのバージョンでは、ファイル名や提供するアーキテクチャが異なる場合があります。 ソースコードはリリース版より先行している場合があるため、実装状況は [モジュール総表](../docs/09-roadmap.md#91-模块总表)、署名・公証・更新の検証記録は [インストールと更新](../docs/modules/delivery.md) を参照してください。
+リリースワークフローは上記のパッケージを生成します。公開済みのバージョンでは、ファイル名や提供するアーキテクチャが異なる場合があります。ソースコードはリリース版より先行している場合があるため、実装状況は [モジュール総表](../docs/09-roadmap.md#91-模块总表)、署名・公証・更新の詳細は [インストールと更新](../docs/modules/delivery.md) を参照してください。
 
 ---
 
@@ -126,7 +126,7 @@ Daygo は **macOS** と **Windows** 向けのローカルファーストな作�
 - npm 同梱の Node.js `20.19+`（20.x）または `22.12+`
 - **macOS**：Xcode Command Line Tools
 - **Windows**：MinGW-w64（binutils 含む）、Visual Studio 2022 C++ ツール、Windows SDK 26100、WebView2 Runtime（詳細は [Windows ビルド依存関係](../scripts/README.md#windows-build-dependencies)）
-- **Linux**：既定で GTK4 と WebKitGTK 6.0 開発パッケージ（arm64 ホストビルド検証済み）。記録には GNOME 46 と、明示的に有効化した Daygo キャプチャ拡張機能が必要です。API キーの保存には `secret-tool`、トレイアイコンには AppIndicator 対応が必要です（[Linux 実行環境](../scripts/README.md#linux-runtime-setup) を参照）。実デスクトップでの受け入れは未実施
+- **Linux**：既定で GTK4 と WebKitGTK 6.0 開発パッケージを使用します。記録には GNOME 46 と、明示的に有効化した Daygo キャプチャ拡張機能が必要です。API キーの保存には `secret-tool`、トレイアイコンには AppIndicator 対応が必要です（[Linux 実行環境](../scripts/README.md#linux-runtime-setup) を参照）。
 
 ### クローン・検証・起動
 

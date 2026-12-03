@@ -126,7 +126,7 @@ Daygo는 **macOS**와 **Windows**용 로컬 우선 업무 기록·회고 도구�
 - npm이 포함된 Node.js `20.19+`(20.x) 또는 `22.12+`
 - **macOS**: Xcode Command Line Tools
 - **Windows**: MinGW-w64(binutils 포함), Visual Studio 2022 C++ 도구, Windows SDK 26100, WebView2 Runtime([Windows 빌드 의존성](../scripts/README.md#windows-build-dependencies) 참고)
-- **Linux**: 기본 GTK4 및 WebKitGTK 6.0 개발 패키지(arm64 호스트 빌드 검증 완료). 기록하려면 GNOME 46과 명시적으로 활성화한 Daygo 캡처 확장이 필요하고, API 키 저장에는 `secret-tool`, 트레이 아이콘에는 AppIndicator 지원이 필요합니다([Linux 실행 환경](../scripts/README.md#linux-runtime-setup) 참고). 실제 데스크톱 검수는 아직 진행되지 않음
+- **Linux**: 기본적으로 GTK4 및 WebKitGTK 6.0 개발 패키지를 사용합니다. 기록하려면 GNOME 46과 명시적으로 활성화한 Daygo 캡처 확장이 필요하고, API 키 저장에는 `secret-tool`, 트레이 아이콘에는 AppIndicator 지원이 필요합니다([Linux 실행 환경](../scripts/README.md#linux-runtime-setup) 참고).
 
 ### 클론, 검증 및 실행
 
