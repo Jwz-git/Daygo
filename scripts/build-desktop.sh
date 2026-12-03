@@ -12,6 +12,12 @@ if [[ "${DAYGO_DEV:-0}" != 1 ]]; then
   DAYGO_BUILD_TAGS+=",production"
   DAYGO_LINKER_ARGS=(-ldflags '-s -w')
 fi
+if [[ -n "${DAYGO_VERSION:-}" ]]; then
+  [[ "$DAYGO_VERSION" =~ ^[0-9A-Za-z][0-9A-Za-z.+-]*$ ]] || { echo 'error: invalid DAYGO_VERSION' >&2; exit 1; }
+  DAYGO_VERSION_FLAGS="-X github.com/Jwz-git/Daygo/internal/app.appVersion=$DAYGO_VERSION"
+  if [[ "${DAYGO_DEV:-0}" != 1 ]]; then DAYGO_VERSION_FLAGS="-s -w $DAYGO_VERSION_FLAGS"; fi
+  DAYGO_LINKER_ARGS=(-ldflags "$DAYGO_VERSION_FLAGS")
+fi
 if [[ -n "${DAYGO_EXTRA_TAGS:-}" ]]; then DAYGO_BUILD_TAGS+=",$DAYGO_EXTRA_TAGS"; fi
 if [[ -n "${EXTRA_TAGS:-}" ]]; then DAYGO_BUILD_TAGS+=",$EXTRA_TAGS"; fi
 if [[ "${DAYGO_SKIP_FRONTEND:-0}" != 1 ]]; then

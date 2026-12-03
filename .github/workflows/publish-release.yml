@@ -207,6 +207,101 @@ jobs:
           if (-not (Test-Path $asset -PathType Leaf)) { throw "Windows installer not found: $asset" }
           gh release upload $env:RELEASE_TAG $asset --clobber
 
+  linux:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Check existing Linux installer
+        id: asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          REPOSITORY: ${{ github.repository }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          asset="Daygo-${VERSION}-linux-${ARCH}.deb"
+          assets="$(gh release view "$RELEASE_TAG" --repo "$REPOSITORY" --json assets --jq '.assets[].name')"
+          if grep -Fxq "$asset" <<<"$assets" && grep -Fxq "$asset.sha256" <<<"$assets"; then
+            echo 'build=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'build=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.asset.outputs.build == 'true'
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - uses: actions/setup-go@v5
+        if: steps.asset.outputs.build == 'true'
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v4
+        if: steps.asset.outputs.build == 'true'
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Linux build dependencies
+        if: steps.asset.outputs.build == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libsecret-tools desktop-file-utils
+
+      - name: Test packaging and build Linux installer
+        if: steps.asset.outputs.build == 'true'
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          python3 scripts/test-build-flags.py
+          python3 scripts/test-linux-package.py
+          ./scripts/package-linux.sh "$VERSION"
+
+      - name: Verify install and uninstall
+        if: steps.asset.outputs.build == 'true'
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          asset="Daygo-${VERSION}-linux-${ARCH}.deb"
+          (cd dist && sha256sum -c "$asset.sha256")
+          test "$(dpkg-deb -f "dist/$asset" Version)" = "$VERSION"
+          test "$(dpkg-deb -f "dist/$asset" Architecture)" = "$ARCH"
+          sudo apt-get install -y "./dist/$asset"
+          test -x /usr/bin/daygo
+          desktop-file-validate /usr/share/applications/io.github.jwz-git.Daygo.desktop
+          ldd /usr/bin/daygo > "$RUNNER_TEMP/daygo-ldd.txt"
+          cat "$RUNNER_TEMP/daygo-ldd.txt"
+          if grep -q 'not found' "$RUNNER_TEMP/daygo-ldd.txt"; then exit 1; fi
+          sudo apt-get remove -y daygo
+          test ! -e /usr/bin/daygo
+
+      - name: Upload Linux installer and checksum
+        if: steps.asset.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          asset="dist/Daygo-${VERSION}-linux-${ARCH}.deb"
+          gh release upload "$RELEASE_TAG" "$asset" "$asset.sha256" --clobber
+
   appcast:
     needs: [prepare, macos, windows]
     if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.is_prerelease == 'false' && (needs.macos.result == 'success' || needs.macos.result == 'skipped') && (needs.windows.result == 'success' || needs.windows.result == 'skipped') }}

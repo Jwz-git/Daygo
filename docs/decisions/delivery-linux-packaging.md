@@ -1,0 +1,25 @@
+# Linux Release 安装包
+
+## 决策与范围
+
+本次采用 Ubuntu 24.04 原生构建的 amd64 / arm64 `.deb`，由既有 Release published
+工作流上传同一 Release；版本沿用 `vX.Y.Z`，包版本和应用版本均为 `X.Y.Z`。
+这是首条有限分发路径，不代表所有 Linux 发行版或桌面环境均已支持。
+[原 Linux 分发候选](recording-screen-capture-linux.md#33-分发形态)中的 AppImage、Flatpak、rpm
+继续保留；本次不引入 Linux 应用内更新引擎，也不改变 macOS / Windows appcast。
+
+## 安装边界
+
+系统包只安装 `/usr/bin/daygo`、桌面入口和图标，依赖系统 GTK4 / WebKitGTK 6.0、
+Secret Service 命令行客户端。安装不启动应用、不启用 GNOME 扩展、不申请捕获权限，
+升级与卸载不操作用户数据库、录制、设置或凭据。GNOME 捕获扩展仍由现有独立安装流程处理。
+安装命令为 `sudo apt install ./Daygo-X.Y.Z-linux-amd64.deb`（arm64 替换架构）。
+每个包附独立 SHA-256 文件；校验和不是发行者签名。
+
+## 验证与回退
+
+匿名夹具检查版本拒绝、元数据、目录布局、桌面入口、执行权限及校验和。
+本地 Ubuntu 24.04 amd64 / Go 1.26.11 已通过真实打包、解包、桌面入口、动态依赖及校验和检查。
+CI 配置在各架构构建真实桌面二进制并检查动态依赖、包安装及卸载，实际运行待验证。
+这些检查不覆盖真实桌面启动、捕获、常驻生命周期、钥环或跨版本升级；仍须 G-host / G-native 验收。
+回退时移除 Linux job 与打包入口即可，其他平台发布链和用户数据格式不变。
