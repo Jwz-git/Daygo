@@ -89,7 +89,7 @@ Daygo 是面向 **macOS** 與 **Windows** 的本地優先工作記錄與覆盤�
 | macOS | macOS 14+，Apple Silicon（`arm64`） | `Daygo-<版本>-arm64.dmg` |
 | Windows | Windows 11 24H2+（build 26100+），x64（`amd64`） | `Daygo-<版本>-amd64-installer.exe` |
 
-macOS 為主線開發平台，Windows 提供 x64 安裝檔；其他架構與 Linux 暫無發佈安裝檔。原始碼進度可能領先於發佈版，各模組實作與驗收狀態見 [模組總表](../docs/09-roadmap.md#91-模块总表)，簽章、公證與安裝更新細節見 [安裝與更新](../docs/modules/delivery.md)。
+macOS 為主線開發平台，Windows 提供 x64 安裝檔；其他架構暫無發佈安裝檔，Linux 的 Ubuntu 24.04 `.deb` 已接入發佈流程，尚未隨正式版本發佈。原始碼進度可能領先於發佈版，各模組實作與驗收狀態見 [模組總表](../docs/09-roadmap.md#91-模块总表)，簽章、公證與安裝更新細節見 [安裝與更新](../docs/modules/delivery.md)。
 
 ---
 
@@ -125,7 +125,7 @@ macOS 為主線開發平台，Windows 提供 x64 安裝檔；其他架構與 Lin
 - Node.js `20.19+`（20.x）或 `22.12+`（含 npm）
 - **macOS**：Xcode Command Line Tools
 - **Windows**：另需 MinGW-w64（含 binutils）、Visual Studio 2022 C++ 工具、Windows SDK 26100 與 WebView2 Runtime，詳見 [Windows 建置相依](../scripts/README.md#windows-build-dependencies)
-- **Linux**：預設使用 GTK4 與 WebKitGTK 6.0 開發套件（arm64 宿主建置已驗證，截圖與系統整合待實作）
+- **Linux**：預設使用 GTK4 與 WebKitGTK 6.0 開發套件（arm64 宿主建置已驗證）；錄製需要 GNOME 46 並明確啟用 Daygo 截圖擴充功能，儲存 API key 需要 `secret-tool`，系統匣圖示需要 AppIndicator 支援，詳見 [Linux 執行環境](../scripts/README.md#linux-runtime-setup)。尚未在真實桌面驗收
 
 ### 複製、驗證與啟動
 
@@ -150,7 +150,7 @@ cd Daygo
 ## 後續計畫
 
 - 外掛功能開發
-- Linux 截圖與系統整合
+- Linux：GNOME 46 截圖試點的真實桌面驗收，以及系統事件、通知、開機自啟與其他桌面支援
 
 ---
 

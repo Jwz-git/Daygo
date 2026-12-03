@@ -89,7 +89,7 @@ Descarga el instalador correspondiente desde la [última versión oficial en Git
 | macOS | macOS 14+, Apple Silicon (`arm64`) | `Daygo-<versión>-arm64.dmg` |
 | Windows | Windows 11 24H2+ (build 26100+), x64 (`amd64`) | `Daygo-<versión>-amd64-installer.exe` |
 
-macOS es la plataforma principal de desarrollo y Windows dispone de instalador x64; otras arquitecturas y Linux aún no cuentan con paquetes de lanzamiento. El código fuente puede ir por delante de la versión publicada — consulta la [tabla de módulos](../docs/09-roadmap.md#91-模块总表) y [instalación y actualizaciones](../docs/modules/delivery.md).
+macOS es la plataforma principal de desarrollo y Windows dispone de instalador x64; otras arquitecturas aún no cuentan con paquetes de lanzamiento, y el `.deb` de Ubuntu 24.04 para Linux ya está integrado en el flujo de publicación, pero todavía no se ha publicado en ninguna versión. El código fuente puede ir por delante de la versión publicada — consulta la [tabla de módulos](../docs/09-roadmap.md#91-模块总表) y [instalación y actualizaciones](../docs/modules/delivery.md).
 
 ---
 
@@ -125,7 +125,7 @@ El desarrollo activo transcurre en la rama `test` con **Go 1.26.10 + Wails v3.1.
 - Node.js `20.19+` (20.x) o `22.12+` con npm
 - **macOS**: Xcode Command Line Tools
 - **Windows**: MinGW-w64 (con binutils), herramientas C++ de Visual Studio 2022, Windows SDK 26100 y WebView2 Runtime — consulta [Dependencias de compilación en Windows](../scripts/README.md#windows-build-dependencies)
-- **Linux**: paquetes de desarrollo GTK4 y WebKitGTK 6.0 por defecto (compilación host arm64 verificada; captura de pantalla e integración del sistema pendientes)
+- **Linux**: paquetes de desarrollo GTK4 y WebKitGTK 6.0 por defecto (compilación host arm64 verificada). La grabación requiere GNOME 46 con la extensión de captura de Daygo habilitada explícitamente; guardar claves de API requiere `secret-tool`, y el icono de la bandeja, compatibilidad con AppIndicator — consulta [Entorno de ejecución en Linux](../scripts/README.md#linux-runtime-setup). Aún sin aceptación en un escritorio real
 
 ### Clonar, verificar y ejecutar
 
@@ -150,7 +150,7 @@ Para reportar problemas abre un [Issue](https://github.com/Jwz-git/Daygo/issues)
 ## Próximos planes
 
 - Desarrollo del sistema de plugins
-- Captura de pantalla e integración de sistema en Linux
+- Linux: aceptación en un escritorio real del piloto de captura en GNOME 46, además de eventos del sistema, notificaciones, inicio automático y otros escritorios
 
 ---
 

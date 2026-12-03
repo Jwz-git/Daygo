@@ -28,21 +28,21 @@ Go 能做完这个产品的绝大部分：分批、调度、解析、存储、�
 | 2 | 触发授权申请 | 引导流程 | `System.RequestScreenRecordingPermission` | macOS 已实现；Windows no-op |
 | 3 | 跳转到系统设置的指定面板 | 授权被拒后的引导 | `System.OpenSystemSettings` | macOS / Windows 已实现 |
 | 4 | 枚举显示器 | 选择捕获目标 | `System.Displays` | Windows 已实现；macOS 此端口返回 ErrCapabilityUnavailable，Capture 内部独立选主屏 |
-| 5 | 截取当前主显示器的一帧 | 捕获 | `Capture.Capture` | macOS / Windows 已实现并经用户确认验收 |
-| 6 | 从捕获中排除指定应用 | 隐私屏蔽 | `CaptureRequest.BlockedApplicationIDs` | macOS / Windows 双保护已实现；Windows 非空名单要求 build 26100+ |
-| 7 | 持久化捕获像素 | 帧段写入 | `Capture.Capture` / `SegmentCloser` | macOS 直接追加 HEVC；Windows HEVC → H.264 → 单帧 JPEG；旧原子 JPEG ABI 保留 |
+| 5 | 截取当前主显示器的一帧 | 捕获 | `Capture.Capture` | macOS / Windows 已实现并经用户确认验收；Linux GNOME 46 扩展试点已接入，未经真实桌面验收 |
+| 6 | 从捕获中排除指定应用 | 隐私屏蔽 | `CaptureRequest.BlockedApplicationIDs` | macOS / Windows 双保护已实现；Windows 非空名单要求 build 26100+；Linux 无画面级排除，非空名单失败关闭（仅前台命中写脱敏帧） |
+| 7 | 持久化捕获像素 | 帧段写入 | `Capture.Capture` / `SegmentCloser` | macOS 直接追加 HEVC；Windows HEVC → H.264 → 单帧 JPEG；Linux 一帧一段 JPEG；旧原子 JPEG ABI 保留 |
 | 8 | 从分段解出单帧为 JPEG | 缩略图、帧条 | `Media.DecodeFrame(s)` | macOS / Windows 原生解码已实现；legacy JPEG 兼容 |
 | 9 | 把多帧合成为 mp4 | timelapse | `Media.EncodeVideo` | 未实现；录制帧段追加不等于 timelapse 合成 |
 | 10 | 探测分段的帧数与尺寸、可读性 | 崩溃恢复 | `Media.ProbeSegment` | macOS / Windows 已实现 |
 | 11 | 读取系统空闲秒数 | 空闲判定 | 端口待决定 | 未实现，录制行该字段为 NULL |
 | 12 | 解析调用时的系统主显示器 | 捕获目标 | `Capture.Capture`（内部） | macOS / Windows 已实现 |
 | 13 | 最前方可见应用标识 | 隐私屏蔽判定 | `Capture` 内部 / `System.FrontmostApplication` | Capture 内部已实现；公共 System 查询两平台均返回不可用 |
-| 14 | 已安装应用列表 | 隐私名单选择器 | `System.InstalledApplications` | 两平台均已实现；Windows 从当前用户/机器、32/64 位 App Paths 与 Uninstall 注册表枚举，去重规则见 [应用身份解析](decisions/recording-application-picker.md) |
+| 14 | 已安装应用列表 | 隐私名单选择器 | `System.InstalledApplications` / 可选 `ApplicationLister` | macOS / Windows 经 System 实现；Linux 经 `ApplicationLister` 读取 XDG desktop entry；Windows 从当前用户/机器、32/64 位 App Paths 与 Uninstall 注册表枚举，去重规则见 [应用身份解析](decisions/recording-application-picker.md) |
 | 15 | 睡眠 / 唤醒 / 锁屏 / 解锁 / 屏保事件 | 捕获状态机 | `System.Events` | macOS / Windows 已实现；正式订阅选型汇总仍待决策 |
 | 16 | 显示器配置变化事件 | 刷新捕获目标 | `System.Events` | macOS / Windows 已实现 |
 | 17 | 开机自启开关 | 设置 | `System.{,Set}LaunchAtLogin` | macOS SMAppService / Windows Run 键已实现 |
 | 18 | 激活策略切换（是否占 Dock） | 后台 Agent 语义 | `System.SetActivationPolicy` | macOS 已实现并消费 Dock 偏好；Windows 无同等进程策略，窗口由 app 管理 |
-| 19 | 状态栏项与其菜单 | 无窗口时的入口 | `System.SetStatusItem` | macOS 与 Windows ABI 均已实现并接入；两平台的完整宿主/长驻矩阵分别验收 |
+| 19 | 状态栏项与其菜单 | 无窗口时的入口 | `System.SetStatusItem` | macOS 与 Windows ABI 均已实现并接入；两平台的完整宿主/长驻矩阵分别验收；Linux 无 System，由宿主层 Wails 托盘提供打开 / 退出 |
 | 20 | 本地通知 | 日记提醒 | `System.ScheduleNotification` | macOS UNUserNotificationCenter 与 Windows C++/WinRT 已实现，权限独立查询；真实授权 / 桌面送达于 10-13 用户确认已验收，无逐项记录（[Windows 决策](decisions/notifications-windows-toast.md)） |
 | 21 | 系统钥匙串读写删 | provider 密钥 | `Secrets` | macOS Keychain / Windows Credential Manager / Linux Secret Service 已实现并经用户确认验收 |
 | 22 | 自动更新 | 版本分发 | `Updater` | macOS Sparkle / Windows WinSparkle 已实现；真实安装升级及后续增量于 10-13 用户确认已验收；正式身份与材料边界见 09 §9.1.1 |
@@ -135,7 +135,8 @@ Capture fake 需要能构造：正常 JPEG、授权拒绝、blocked、适配层�
 ## 6.7 平台实现状态
 
 macOS 是当前主线，Windows 与 Linux 是已排期的一等发布目标。macOS / Windows 已实现能力与
-真实安装升级及后续通知 / 更新增量于 10-13 用户确认已验收；正式证书材料本轮未独立核验，Linux Capture / System 尚未实现
+真实安装升级及后续通知 / 更新增量于 10-13 用户确认已验收；正式证书材料本轮未独立核验。Linux 已接入 GNOME 46 扩展截图
+试点、desktop entry 应用列表与托盘恢复入口，System 尚未实现，均未经真实桌面验收（见表后说明）
 （[09 §9.1](09-roadmap.md#91-模块总表)、[§9.8](09-roadmap.md#98-待定设计清单)）。
 把状态写在这里，是因为“仓库里有 Windows 代码”和“Windows 已验收可发布”是两件事，不写下来就会被混淆。
 
@@ -158,6 +159,20 @@ macOS 是当前主线，Windows 与 Linux 是已排期的一等发布目标。ma
 | 激活策略（第 18 项） | AppKit 同步应用并确认 | 保存请求策略，窗口由 app 管理 | Dock 偏好与窗口可见性分别建模 |
 | 空闲采样（第 11 项） | 未实现 | 未实现 | recorder 两条路径均写 NULL，生产空闲短路不生效；端口须先决策 |
 | 通知（第 20 项） | UNUserNotificationCenter 投递 / 排程 / 取消已实现 | C++/WinRT toast 身份 / 排程 / 取消已实现 | 两平台于 10-13 用户确认已验收（未附逐项记录）；能力与授权分别查询，点击唤回未实现 |
+
+**Linux（2026-12-03）**：只适用 GNOME Shell 46 用户会话，细节见 [Linux 截图决策 §7–§8](decisions/recording-screen-capture-linux.md#7-决策gnome-46-wayland-配套扩展离散截图试点)。
+
+| 能力 | 现状 |
+|---|---|
+| 单次截图 / 光标 | 纯 Go 适配器经显式启用的 Shell 扩展取主屏 PNG，Go 缩放并原子发布 JPEG；光标经 Shell 合成。扩展未启用时 `unsupported`，不回退持续流 |
+| 隐私屏蔽 | `Supported=false`：前台命中写脱敏帧，名单非空的其它情况 `privacy_unsupported` |
+| 录制授权 | 无 TCC；Capture 的可选 `CapturePermissionReporter` 以扩展启用状态报告 `granted` / `denied`，不可达时状态为 `unknown` |
+| 锁屏 / 睡眠 | 扩展内判定：锁屏、非用户会话、logind 睡眠中拒绝截图，唤醒后 5 秒、会话变化后 0.5 秒内拒绝；Go 侧无 System 事件，recorder 不因此进入 `paused` |
+| 应用枚举 / 身份 | XDG desktop entry，ID 为 desktop-file ID；图标为空 |
+| 状态栏 / 恢复入口 | 宿主层 Wails SystemTray（打开 / 退出）；GNOME 需 AppIndicator 扩展 |
+| 系统事件、通知、自启、显示器枚举、激活策略 | 未实现（`NewSystem()` 为 nil） |
+| 帧读取 | `mediafile` JPEG 单帧段 |
+| 发布 | Ubuntu 24.04 amd64 / arm64 `.deb`，见 [Linux 安装包决策](decisions/delivery-linux-packaging.md)；无应用内更新 |
 
 构建接线：`scripts/build-desktop.sh` 与 Windows 的构建 / 打包入口在对应平台上调用
 `native/darwin/build.sh` 或 `native/windows/build.ps1`；产物分别是

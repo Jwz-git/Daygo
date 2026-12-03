@@ -89,7 +89,7 @@ Téléchargez l’installeur adapté depuis la [dernière version GitHub](https:
 | macOS | macOS 14+, Apple Silicon (`arm64`) | `Daygo-<version>-arm64.dmg` |
 | Windows | Windows 11 24H2+ (build 26100+), x64 (`amd64`) | `Daygo-<version>-amd64-installer.exe` |
 
-macOS est la plateforme principale de développement et Windows propose un installeur x64 ; les autres architectures et Linux n’ont pas encore d’installeur publié. Le code source peut précéder la dernière version publiée — consultez le [tableau des modules](../docs/09-roadmap.md#91-模块总表) et [installation et mises à jour](../docs/modules/delivery.md).
+macOS est la plateforme principale de développement et Windows propose un installeur x64 ; les autres architectures n’ont pas encore d’installeur publié, et le `.deb` Ubuntu 24.04 pour Linux est intégré au flux de publication mais n’a encore accompagné aucune version. Le code source peut précéder la dernière version publiée — consultez le [tableau des modules](../docs/09-roadmap.md#91-模块总表) et [installation et mises à jour](../docs/modules/delivery.md).
 
 ---
 
@@ -125,7 +125,7 @@ Le développement actif se fait sur la branche `test` avec **Go 1.26.10 + Wails 
 - Node.js `20.19+` (20.x) ou `22.12+` avec npm
 - **macOS** : Xcode Command Line Tools
 - **Windows** : MinGW-w64 (avec binutils), outils C++ Visual Studio 2022, Windows SDK 26100 et WebView2 Runtime — voir [Dépendances de build Windows](../scripts/README.md#windows-build-dependencies)
-- **Linux** : paquets de développement GTK4 et WebKitGTK 6.0 par défaut (build hôte arm64 vérifié ; capture d’écran et intégration système à venir)
+- **Linux** : paquets de développement GTK4 et WebKitGTK 6.0 par défaut (build hôte arm64 vérifié). La capture nécessite GNOME 46 avec l’extension de capture Daygo explicitement activée ; la sauvegarde des clés d’API nécessite `secret-tool`, et l’icône de la zone de notification la prise en charge d’AppIndicator — voir [Environnement d’exécution Linux](../scripts/README.md#linux-runtime-setup). Pas encore validé sur un bureau réel
 
 ### Cloner, vérifier et lancer
 
@@ -150,7 +150,7 @@ Pour signaler un problème, ouvrez une [Issue](https://github.com/Jwz-git/Daygo/
 ## Feuille de route
 
 - Développement d’un système de plugins
-- Capture d’écran et intégration système sous Linux
+- Linux : validation sur un bureau réel du pilote de capture GNOME 46, ainsi qu’événements système, notifications, lancement à l’ouverture de session et autres bureaux
 
 ---
 

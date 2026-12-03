@@ -89,7 +89,7 @@ Baixe o instalador da sua plataforma na [última versão oficial no GitHub](http
 | macOS | macOS 14+, Apple Silicon (`arm64`) | `Daygo-<versão>-arm64.dmg` |
 | Windows | Windows 11 24H2+ (build 26100+), x64 (`amd64`) | `Daygo-<versão>-amd64-installer.exe` |
 
-macOS é a plataforma principal de desenvolvimento e o Windows conta com instalador x64; outras arquiteturas e Linux ainda não possuem pacotes de lançamento. O código-fonte pode estar à frente da versão publicada — veja a [tabela de módulos](../docs/09-roadmap.md#91-模块总表) e [instalação e atualizações](../docs/modules/delivery.md).
+macOS é a plataforma principal de desenvolvimento e o Windows conta com instalador x64; outras arquiteturas ainda não possuem pacotes de lançamento, e o `.deb` do Ubuntu 24.04 para Linux já está integrado ao fluxo de publicação, mas ainda não saiu em nenhuma versão. O código-fonte pode estar à frente da versão publicada — veja a [tabela de módulos](../docs/09-roadmap.md#91-模块总表) e [instalação e atualizações](../docs/modules/delivery.md).
 
 ---
 
@@ -125,7 +125,7 @@ O desenvolvimento ativo ocorre na branch `test` com **Go 1.26.10 + Wails v3.1.0 
 - Node.js `20.19+` (20.x) ou `22.12+` com npm
 - **macOS**: Xcode Command Line Tools
 - **Windows**: MinGW-w64 (com binutils), ferramentas C++ do Visual Studio 2022, Windows SDK 26100 e WebView2 Runtime — veja [Dependências de build no Windows](../scripts/README.md#windows-build-dependencies)
-- **Linux**: pacotes de desenvolvimento GTK4 e WebKitGTK 6.0 por padrão (build host arm64 verificado; captura de tela e integração de sistema pendentes)
+- **Linux**: pacotes de desenvolvimento GTK4 e WebKitGTK 6.0 por padrão (build host arm64 verificado). A gravação exige GNOME 46 com a extensão de captura do Daygo ativada explicitamente; salvar chaves de API exige `secret-tool`, e o ícone da bandeja, suporte a AppIndicator — veja [Ambiente de execução no Linux](../scripts/README.md#linux-runtime-setup). Ainda sem aceitação em um desktop real
 
 ### Clonar, validar e executar
 
@@ -150,7 +150,7 @@ Para relatar problemas, abra uma [Issue](https://github.com/Jwz-git/Daygo/issues
 ## Próximos passos
 
 - Desenvolvimento do sistema de plugins
-- Captura de tela e integração de sistema no Linux
+- Linux: aceitação em desktop real do piloto de captura no GNOME 46, além de eventos do sistema, notificações, início automático e outros desktops
 
 ---
 

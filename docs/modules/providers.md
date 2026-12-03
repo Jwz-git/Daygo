@@ -34,7 +34,7 @@
 | 响应状态与用量 | 截断、拒绝、工具 / 暂停回合、失败 / 未完成状态与空白正文返回 `invalid_output`，不回显正文；token 终止带 `ai.ErrTokenLimit`，同一 Provider 不原样重试，回退链继续；用量未知为 nil、显式 0 保留；失败 attempt 只保留已知用量与请求模型 | 匿名协议矩阵（78 个子用例）；用户确认。缺失完成字段只兼容，不证明生成完整 |
 | 重试与回退链 | `ai.Chain` 按 `providerID + "\x1f" + model` 复合键独立计数，循环降级；时间线重建客户端时复用链游标与失败计数（只含标识与计数，凭据按批次读取）；结构化输出复用编译后的 Schema（32 项有界缓存） | 匿名回环夹具与 race 测试；11-21 后改动的真实 Provider 恢复时长与配额未测 |
 | 配置与路由 | `providers` 表（v4）；多模型 JSON 数组上限 20（v17）；每 Provider 图片上限（v11）；User-Agent 覆盖（v21，trim、≤512、可打印 ASCII，空串用默认）；`providers.routing` 为有序对链，兼容旧的裸 id 数组与 `{primary,secondary}` 形状 | 迁移夹具；用户确认 |
-| 密钥 | macOS `security` CLI（列表只查条目是否存在并短时缓存，调用时读取）、Windows Credential Manager、Linux Secret Service / `secret-tool`；绑定只返回 `hasSecret` | 用户确认；macOS 有可选的真实钥匙串往返测试（见下方验证记录） |
+| 密钥 | macOS `security` CLI（列表只查条目是否存在并短时缓存，调用时读取）、Windows Credential Manager、Linux Secret Service / `secret-tool`（适配器只在启动时查找该命令，缺失即 `SecretUnsupported`，保存时统一报 `storing the api key failed`；安装后须完全退出重启，见 [运行时依赖](../../scripts/README.md#linux-secret-storage-runtime-dependencies)）；绑定只返回 `hasSecret` | 用户确认；macOS 有可选的真实钥匙串往返测试（见下方验证记录） |
 | 设置界面 | 新增服务只显示「ChatGPT 订阅 / 配置API Key」二选一，设置与首次引导共用；模型候选为可搜索下拉多选，已选为可移除标签，无候选时可手填，来源（协议 / 地址 / 密钥 / UA）变化清空候选并丢弃迟到结果；地址或协议未改时可用已存密钥获取模型；「允许对话修改」（`chat.editMode`）放在本页；`llm.showTokenUsage` 默认关，只决定日报 / 周报 Token 卡片是否渲染 | 下拉多选 11-30 用户确认；其余用户确认 |
 | 模型测试与试用 | 统一入口经 `TryProvider` 单次调用（无回退、无历史、非流式）；纯文字或单张 PNG/JPEG，上限 5 MiB / 2000 万像素 / 16000 字符 / 2048 输出 tokens / 30 秒；默认预填内置图标与本地化提示词；内容只在内存，只落 `llm_calls` 元数据，因此需要写入实例 | 用户确认。收到回复不等于图片理解或结构化能力认证 |
 

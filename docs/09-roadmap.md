@@ -15,14 +15,14 @@
 
 | 模块 / 执行册 | 已实现（摘要） | 缺口与待验证 |
 |---|---|---|
-| [recording 常驻录制](modules/recording.md) | macOS ScreenCaptureKit 离散截图 + HEVC 分段；Windows DXGI/WGC + HEVC → H.264 → JPEG 降级；recorder 与 pending 对账、隐私双保护、自启、系统暂停收尾、状态栏 / Dock / 关窗留后台与真退出、Windows 录制目录迁移、独立缺帧看门狗后端与状态栏呈现（AUD-02） | 空闲采样（AUD-01）、WebView 缺帧告警、Linux Capture / System 未实现；缺帧看门狗只有匿名夹具，11-08 关窗 / 退出、11-21 后窗口回收与性能改动、12-02 macOS 状态栏面板未经真实宿主确认 |
+| [recording 常驻录制](modules/recording.md) | macOS ScreenCaptureKit 离散截图 + HEVC 分段；Windows DXGI/WGC + HEVC → H.264 → JPEG 降级；recorder 与 pending 对账、隐私双保护、自启、系统暂停收尾、状态栏 / Dock / 关窗留后台与真退出、Windows 录制目录迁移、独立缺帧看门狗后端与状态栏呈现（AUD-02）；Linux GNOME 46 扩展截图试点、XDG 应用列表、托盘恢复入口与捕获服务不可用状态（12-01–02） | 空闲采样（AUD-01）、WebView 缺帧告警、Linux System 未实现；Linux 增量未经真实桌面验收；缺帧看门狗只有匿名夹具，11-08 关窗 / 退出、11-21 后窗口回收与性能改动、12-02 macOS 状态栏面板未经真实宿主确认 |
 | [providers AI 接入](modules/providers.md) | 五种协议（OpenAI Chat / Responses、Anthropic、Gemini 含 MP4 输入、ChatGPT 订阅 OAuth）、重试与有序回退链、三平台凭据存储、CRUD / 模型列表 / 连接测试 / 模型试用、Token 用量开关（默认关） | 订阅长期调用未验收；11-21 后请求编码与 Gemini 流式上传的真实 Provider 闭环未确认 |
 | [timeline 自动时间线](modules/timeline.md) | 两阶段分析（转录 → 卡片）、分批与积压调度、失败批次重试 / 删除、卡片编辑 / 删除 / 合并 / 审阅 / 重处理、人工卡片保留、分类、帧回放、跨 4 点投影、真退出取消手动分析、卡片搜索存储与绑定（AUD-07） | 搜索待接界面并用真实库验证。11-07 提示词与 12-01 转录调整（采样帧合并发送、输出上限、分段恢复）的真实 Provider 闭环未确认 |
 | [daily 每日复盘](modules/daily.md) | 日记 / 目标、日报手动生成与后台补生成 / 当天刷新、工作流与指标、日记提醒（macOS / Windows 原生投递）、Token 图 | 录制后即时日报、通知点击唤回暂缓 |
 | [weekly 每周复盘](modules/weekly.md) | `GetWeeklyDashboard` 只读聚合（周一 4 点）、六张周报图、Token 图 | 更丰富图表待 §9.8 #13 决策 |
 | [data 数据管理与诊断](modules/data.md) | db-core、实例锁与只读降级、迁移链（当前 v28）、备份 7 份 / 损坏恢复、磁盘上限与整段清理、诊断计数 | 遥测消费者未实现；已提交意图与软删截图的物理留存策略未定（§9.1.3 P0-1） |
 | [preferences 应用偏好](modules/preferences.md) | 外壳 / 路由、九语言、外观、偏好持久化、隐藏媒体暂停、设置搜索（12-01） | 统一错误模型、遥测消费者、`apiRevision` 生产检查未完成；设置搜索真实 Wails 定位未验证 |
-| [delivery 安装与更新](modules/delivery.md) | 首次引导、GitHub Actions 安装器与签名 appcast、Sparkle / WinSparkle、安装前收尾、九语言 NSIS、核心 CI、构建版本注入 | 版本注入待发布包核对（AUD-06）；Developer ID / 公证 / Authenticode 材料未独立核验 |
+| [delivery 安装与更新](modules/delivery.md) | 首次引导、GitHub Actions 安装器与签名 appcast、Sparkle / WinSparkle、安装前收尾、九语言 NSIS、核心 CI、构建版本注入、Linux `.deb` 打包（12-03） | 版本注入待发布包核对（AUD-06）；Linux `.deb` 未经真实 Release 上传与桌面验收；Developer ID / 公证 / Authenticode 材料未独立核验 |
 | [plan 计划与提醒](modules/plan.md) | 计划时间块、完成 / 跳过、派生分钟、绑定与外部写操作、提醒对账、两平台通知、检查器面板与时间栏标记、12-02 状态栏勾选 | 通知点击唤回不在范围内 |
 | [agent 对外程序化接口](modules/agent.md) | CLI 读写、`agent.sock` 共享执行器、stdio MCP 六读十一写（含 `card_merge`）、来源审计 | search 与 Windows 终端 CLI（§9.8 #25）未实现 |
 | [chat 应用内对话](modules/chat.md) | 多会话、会话级 Provider / 模型、16 个封闭工具的 agent 循环、只读双门禁、调用预算 / 取消、`llm_calls` 审计元数据 | search / status 工具、独立写入审计与诊断计数未实现；消息留存待 §9.8 #23 |
@@ -44,10 +44,11 @@
 - 不自动覆盖之后的增量；历史自动化失败 / 跳过 / 未运行记录不改写为通过。
 - 用户确认不等于 Gatekeeper / 签名身份认证，也不授权生成或发布 release 产物。
 
-**尚未被用户确认覆盖的增量**（截至 2026-12-02，按模块执行册的“当前状态”追踪）：
+**尚未被用户确认覆盖的增量**（截至 2026-12-03，按模块执行册的“当前状态”追踪）：
 11-07 转录提示词；11-08 macOS 关窗留后台与 Dock 真退出；11-20 起 Wails v3.1.0 宿主；
 11-21 前后的性能、请求编码与窗口回收改动；11-23 Gemini 流式上传；12-01 转录调整、
-测试专用绑定拒绝、构建版本注入、设置搜索；12-02 macOS 状态栏面板。
+测试专用绑定拒绝、构建版本注入、设置搜索；12-02 macOS 状态栏面板；12-01–03 Linux GNOME 截图试点、
+应用列表、托盘、捕获服务不可用状态与 `.deb` 打包（12-03 合入 `test`）。
 
 ### 9.1.2 当前不足与改进清单
 
@@ -59,14 +60,14 @@
 | AUD-04 / 已关闭 | recording 停止意图 | 2026-11-30 用户决定保持现状：手动停止不跨重启保存 | 若改变语义须重新决策并补契约 / 迁移夹具；系统事件仍不得把 `idle` 变为 `capturing` |
 | AUD-05 / 已关闭 | agent / chat 范围 | 2026-11-30 用户决定不按版本分期，文档已与代码一致 | 外部写入仍受 `agentEditsEnabled`（默认关）门禁 |
 | AUD-06 / 中 | delivery 构建版本 | `appVersion` 已由 `build-desktop.sh` / Windows 构建入口经 `-ldflags -X` 注入（开发构建为 `0.0.0`）；Windows 脚本与 `test-build-flags.ps1` 未在 Windows 主机运行 | 在发布包上核对 `Info.plist` / Windows 版本资源与 `GetCapabilities.appVersion` 一致，并在 Windows 主机运行 `test-build-flags.ps1` |
-| AUD-07 / 中 | timeline 搜索；daily 即时触发与点击唤回；recording Linux；agent Windows CLI | 时间线搜索已实现只读存储、分页与绑定，匿名功能和 20 万卡性能夹具通过。其余未实现，Linux Capture 返回 unsupported，System 为 nil | 搜索待界面接线、真实库验证及 CLI / MCP / Chat 入口。其余暂缓，Linux 按各自决策推进 |
+| AUD-07 / 中 | timeline 搜索；daily 即时触发与点击唤回；recording Linux；agent Windows CLI | 时间线搜索已实现只读存储、分页与绑定，匿名功能和 20 万卡性能夹具通过。其余未实现；Linux 已接入 GNOME 46 扩展 Capture 试点（扩展未启用时 unsupported），System 为 nil | 搜索待界面接线、真实库验证及 CLI / MCP / Chat 入口。其余暂缓，Linux 按各自决策推进 |
 | AUD-08 / 中 | timeline 识别质量；daily 摘要；providers 调用量 | 缺识别准确率、摘要事实错误率、统计偏差和单位时间调用量指标 | 建小规模匿名人工标注集与固定场景，对模型 / 提示词变更比较分类错误、时间偏差、遗漏与调用量 |
 
 其他已知缺口：`Media.EncodeVideo` 未实现；版本字段与 `apiRevision` 没有前端消费者。
 
 源码复核入口：[`recorder`](../internal/recorder/recorder.go)、[`DetectIdle`](../internal/analysis/idle.go)、
 [`auto_start`](../internal/app/auto_start.go)、[`GetCapabilities`](../internal/app/backend.go)、
-[`gate.sh`](../scripts/gate.sh)、[Linux Capture 桩](../internal/platform/factory/capture_unavailable.go)、
+[`gate.sh`](../scripts/gate.sh)、[Linux Capture 适配器](../internal/platform/linux/capture_linux.go)、
 [Linux System 桩](../internal/platform/factory/system_unavailable.go)。
 
 建议顺序：AUD-06 发布包核对 → 空闲采样与捕获看门狗实机回归；产品增量中时间线搜索优先，其余暂缓项不排期。
@@ -257,7 +258,7 @@ H-1（UI 范围）归每个界面模块；各模块承担自身的 i18n、空态
 | 21 | Windows 截图是否合成鼠标指针 | recording / 工程 | **已决定**：`ShowsCursor` 为平台尽力而为；Windows 当前不合成指针，置位为 no-op。见 [Windows 决策记录 §3](decisions/recording-screen-capture-windows.md#3-与-macos-的差异四条不能忽略) |
 | 22 | MCP 传输与进程模型 | agent / 工程，delivery 协作 | **已决定并实现**：stdio `daygo mcp`，读走只读 DB、写走 socket；来源封闭为 `agent.sock` / `cli` / `mcp`，只为审计标签。见 [决策](decisions/agent-mcp-transport.md)与 [05 §5.9.3](05-interface-contract.md#593-mcp-服务器) |
 | 23 | Chat 会话模型、流式输出、消息留存与 provider 路由 | chat / 产品 + 工程 | **会话模型、流式、provider 路由已决定**，见 [decisions/chat-session-model.md](decisions/chat-session-model.md)；消息留存与审计来源标记仍待定，与 #15 / #22 一并定 |
-| 24 | Linux 适配器形态 | recording / 工程，delivery 协作 | **已排期**。Secrets 已决定用 Secret Service / `secret-tool`，见 [Secret Service 决策](decisions/providers-secrets-linux.md)；Capture / System / 状态栏与发布包形态见 [Linux 截图决策](decisions/recording-screen-capture-linux.md)（逐项决策中） |
+| 24 | Linux 适配器形态 | recording / 工程，delivery 协作 | **已排期**。Secrets 已决定用 Secret Service / `secret-tool`，见 [Secret Service 决策](decisions/providers-secrets-linux.md)；[Linux 截图决策](decisions/recording-screen-capture-linux.md)已落定 GNOME 46 配套扩展截图试点（§7）与 Wails 托盘恢复入口（§8），发布包先做 Ubuntu 24.04 `.deb`（[决策](decisions/delivery-linux-packaging.md)）；X11 / 其它桌面捕获、System 与其它分发形态仍在决策中 |
 | 25 | Windows 终端 CLI 入口（发布构建为 GUI 子系统，终端无输出；候选：附带控制台子系统的 `daygo-cli.exe`，或维持仅 MCP） | agent / 工程，delivery 协作 | **待定**（2026-09-25 用户确认暂缓）；决策前不改安装包内容，见 [agent 执行册](modules/agent.md) |
 | 26 | play 小游戏范围：玩法选型、是否随应用提供、`play.enabled` 默认值与可选扩展「今日拼图」 | delivery / 范围，play 协作 | **提议，待用户确认**。见 [决策记录](decisions/play-game-style.md)与 [play 执行册](modules/play.md)；确认前不实现代码、迁移或绑定 |
 

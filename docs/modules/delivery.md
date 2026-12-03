@@ -14,7 +14,8 @@ CLI / agent socket / MCP 归 [agent 模块](agent.md)，Chat 归 [chat 模块](c
 [macOS 更新决策](../decisions/delivery-auto-update.md)、
 [Windows 更新决策](../decisions/delivery-auto-update-windows.md)、
 [macOS 签名身份决策](../decisions/delivery-macos-signing-identity.md)、
-[Wails v3 GA 迁移](../decisions/wails-v3-migration.md)。
+[Wails v3 GA 迁移](../decisions/wails-v3-migration.md)、
+[Linux 安装包决策](../decisions/delivery-linux-packaging.md)。
 
 ## 当前状态与证据
 
@@ -24,10 +25,11 @@ G-native 正式身份）于 10-13 用户确认已验收，无逐项记录；**�
 
 | 能力 | 当前实现 | 验证与未验证边界 |
 |---|---|---|
-| 工具链与构建 | Go 1.26.10、Wails v3.1.0；macOS `scripts/build-desktop.sh`（`DAYGO_DEV=1` 为 ad-hoc 签名开发包）；Windows `scripts/dev.ps1` / `build.ps1` 校验 EXE 与 `daygo_windows_native.dll` 同时产出，`objdump -p` 拒绝导入未随包提供的 MinGW 运行时（`libwinpthread` 与 `libstdc++` 静态链接）；Linux arm64 可用 GTK4 / WebKitGTK 6.0 构建；macOS 开发启动脚本只清理当前检出的开发可执行文件 | 11-20 Wails v3.1.0 构建切片通过门禁与 Linux 容器构建，**未经用户确认** |
+| 工具链与构建 | Go 1.26.10、Wails v3.1.0；macOS `scripts/build-desktop.sh`（`DAYGO_DEV=1` 为 ad-hoc 签名开发包）；Windows `scripts/dev.ps1` / `build.ps1` 校验 EXE 与 `daygo_windows_native.dll` 同时产出，`objdump -p` 拒绝导入未随包提供的 MinGW 运行时（`libwinpthread` 与 `libstdc++` 静态链接）；Linux 默认 GTK4 / WebKitGTK 6.0（`DAYGO_LINUX_WEBKIT_TAG=gtk3` 回退旧栈），`run_wails` 把选定的 GTK 标签放在 Wails CLI 包名前传给 `go run`，使 CLI 自身的 cgo WebKit 探测与应用一致；macOS 开发启动脚本只清理当前检出的开发可执行文件 | 11-20 Wails v3.1.0 构建切片通过门禁与 Linux 容器构建，**未经用户确认** |
 | 打包 | `scripts/package-macos.sh` 产出签名 DMG，发布 job 使用固定自签名证书（GitHub `release` 环境 Secret），上传前核对证书指纹与 DMG 内应用 DR；`scripts/package-windows.ps1` 先 `signtool` 签 EXE 与 DLL，再由仓库 NSIS 模板重封装并签安装器，输出含 commit、大小、SHA-256 的清单；脚本以带 BOM 的 UTF-8 保存以兼容 PowerShell 5.1 | 用户确认；签名材料未独立核验。首次自签名版本预计需要一次屏幕录制重授权 |
+| Linux 桌面运行环境 | 宿主嵌入 `build/appicon.png`，GTK 应用 ID 为 `io.github.jwz-git.Daygo`；GTK4 / GNOME 通过同名 desktop entry 找图标，本地构建用 [`install-linux-desktop.py`](../../scripts/install-linux-desktop.py) 为当前用户注册入口与绝对路径图标。运行时还需要 `secret-tool` 与可用的 Secret Service 钥环（保存 API key）、显式启用的 GNOME 46 捕获扩展（录制）、AppIndicator / StatusNotifier 宿主（托盘）。Ubuntu 24.04 限制非特权 user namespace 时 WebKit 沙箱的 `bwrap` 会启动失败，排查与仅限本机开发路径的 AppArmor 例外见 [脚本说明](../../scripts/README.md#linux-startup-apparmor-and-webkit-sandbox) | GTK3 / GTK4 入口与 CLI 标签夹具在 `gate.sh` 中通过；desktop entry 注册夹具只能在 Linux 主机运行（本仓库 macOS 环境未运行）。真实 GNOME 图标显示、AppArmor 例外加载后的启动与 G-host / G-native **未验收** |
 | Linux 安装包 | [`package-linux.sh`](../../scripts/package-linux.sh) 生成 Ubuntu 24.04 amd64 / arm64 `.deb` 与 SHA-256，包含桌面入口和图标；Release job 按架构补齐缺失的包 / 校验和；版本写入包和应用，见 [分发决策](../decisions/delivery-linux-packaging.md) | 匿名打包、版本参数与入口夹具通过；Ubuntu 24.04 amd64 / Go 1.26.11 真实打包、解包、桌面入口、动态依赖与 SHA-256 检查通过；[双架构 CI](https://github.com/Jwz-git/Daygo/actions/runs/47000275883)（`8f75d38`）真实打包、安装、动态依赖检查与卸载通过；Release 附件上传及 G-host / G-native 未实跑；不启用 GNOME 扩展，不实现应用内更新 |
-| 发布工作流 | [`publish-release.yml`](../../.github/workflows/publish-release.yml) 在 Release 发布后补齐缺失的 DMG / NSIS 资产；正式版两端资产齐备并用 Ed25519 签名后上传 `appcast.xml`，预发布跳过 appcast，可手动对已有 Release 触发；缺 `SPARKLE_ED25519_PRIVATE_KEY` 时不上传 feed。Developer ID / 公证 / Authenticode 前置校验已于 09-25 移除（无正式平台证书） | 用户确认。Ed25519 feed 签名不替代 Gatekeeper / Authenticode / TCC 身份 |
+| 发布工作流 | [`publish-release.yml`](../../.github/workflows/publish-release.yml) 在 Release 发布后补齐缺失的 DMG / NSIS 资产及 Linux `.deb` / SHA-256（Linux 不进 appcast）；正式版两端资产齐备并用 Ed25519 签名后上传 `appcast.xml`，预发布跳过 appcast，可手动对已有 Release 触发；缺 `SPARKLE_ED25519_PRIVATE_KEY` 时不上传 feed。Developer ID / 公证 / Authenticode 前置校验已于 09-25 移除（无正式平台证书） | 用户确认。Ed25519 feed 签名不替代 Gatekeeper / Authenticode / TCC 身份 |
 | 应用内更新 | macOS Sparkle 2（仅带 `daygo_updater` 标签的发行构建嵌入，普通开发构建显示不可用）；Windows WinSparkle + NSIS；macOS 检查、下载与等待决定期间继续录制，真正安装重启前才复查所有权并收尾，失败拒绝重启，`updaterWillRelaunchApplication:` 把这一次终止授权为真退出；Windows 启动安装器时传入当前目录，更新模式最多等待 30 秒释放文件，UAC 取消或启动失败恢复录制；WinSparkle 回调无版本字符串时显示无版本号文案；“只有捕获所有者才能安装更新”文案经 `SetNativeUiLabels` 下发 | 用户确认；macOS 回调与 Windows 安装器夹具在 CI 实跑（见下）。Sparkle / WinSparkle 自有对话框按系统语言渲染 |
 | Windows 安装器 | NSIS Modern UI 2，九语言（跟随系统语言，英文回退）；安装详情默认收起；桌面快捷方式为完成页可选项，静默安装不新建；卸载只移除安装包拥有的文件，保留数据库、录制、设置、凭据与未知文件；WebView2 检测拒绝空值 / `0.0.0.0`；依赖不可用返回 20、文件占用返回 10、更新缺目标返回 30；按安装注册表恢复旧目录，显式 `/D=` 优先 | 用户确认；不同 DPI、键盘操作与用户级非提权启动的真实窗口无逐项记录 |
 | 首次引导 | 新装且为写入实例时，启动动画后依次为欢迎 → 职业分类预设（`ApplyCategoryPreset`）→ AI 服务（复用设置页 `ProviderSetup`，订阅点击即授权，可跳过）→ 外观 / 语言 / 截图间隔 / 开机启动 → 屏幕录制授权（仅 macOS，触发重启前先写完成标记）→ 完成；任一步可跳过，读取失败或只读实例不显示；v25 为已有数据的库预置完成标记；测试页可预览且预览不写分类预设与完成标记 | 用户确认；10-22 的预览与入口样式调整只有前端单测 |
@@ -115,9 +117,13 @@ schema 版本变动必须走 data 的备份恢复计划，不能仅替换二进�
 - **macOS 更新回调**：[`native/darwin/updater-smoke.sh`](../../native/darwin/updater-smoke.sh) 用匿名回调调用
   生产 delegate，由 [`macos-updater-check.yml`](../../.github/workflows/macos-updater-check.yml) 下载固定 Sparkle
   框架执行；覆盖发现新版时继续录制、安装前收尾、失败拒绝与只恢复一次。不启动真实安装器。
+- **Linux 打包**：[`linux-package-check.yml`](../../.github/workflows/linux-package-check.yml) 在 `test`、`codex/**`
+  推送与 PR 上于 Ubuntu 24.04 amd64 / arm64 运行 `test-linux-package.py` 与 `package-linux.sh 0.0.0`，检查元数据、
+  安装、动态依赖与卸载；记录在案的一次通过见上表 Linux 安装包行。`test-linux-package.py` 与 `test-linux-desktop.py`
+  不在 `gate.sh` 内，在 macOS 上因临时目录 `/private/var` 解析与 Linux 主机检查而失败。
 - **构建参数与入口**：`python3 scripts/test-build-flags.py`（版本注入、非法版本拒绝、QA 标签）与
   `python3 scripts/test-entrypoints.py`（gofmt 门禁、文档检查范围、开发脚本清理范围）由 `gate.sh` 运行。
 - **配套网页**：`npm --prefix web run test:unit` 与 `npm --prefix web run build`。2026-10-14 Edge 无头测量中，
   60 次滚轮的单核等效占用约 112% → 79%、周报悬停约 90% → 27%（每逻辑核计量，不是任务管理器整机 CPU%）。
-- **未验证**：AUD-06 发布包核对；Windows 构建脚本新断言在 Windows 主机的运行；签名 / 公证 / Authenticode
+- **未验证**：Linux `.deb` 经真实 Release 事件上传；Linux 真实桌面启动与常驻；AUD-06 发布包核对；Windows 构建脚本新断言在 Windows 主机的运行；签名 / 公证 / Authenticode
   材料核验；11-20 之后的 Wails v3 安装版更新器、通知与 TCC 身份；用户 Edge 上的网页 CPU。

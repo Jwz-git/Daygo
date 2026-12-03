@@ -89,7 +89,7 @@ Laden Sie das passende Installationspaket aus dem [aktuellen GitHub Release](htt
 | macOS | macOS 14+, Apple Silicon (`arm64`) | `Daygo-<Version>-arm64.dmg` |
 | Windows | Windows 11 24H2+ (Build 26100+), x64 (`amd64`) | `Daygo-<Version>-amd64-installer.exe` |
 
-macOS ist die Hauptentwicklungsplattform, für Windows gibt es ein x64-Installationsprogramm; für andere Architekturen und Linux gibt es noch keine Release-Pakete. Der Quelltext kann neuer als das letzte Release sein — siehe [Modulübersicht](../docs/09-roadmap.md#91-模块总表) und [Installation & Updates](../docs/modules/delivery.md).
+macOS ist die Hauptentwicklungsplattform, für Windows gibt es ein x64-Installationsprogramm; für andere Architekturen gibt es noch keine Release-Pakete, und das Ubuntu-24.04-`.deb` für Linux ist in den Release-Workflow eingebunden, wurde aber noch mit keinem Release veröffentlicht. Der Quelltext kann neuer als das letzte Release sein — siehe [Modulübersicht](../docs/09-roadmap.md#91-模块总表) und [Installation & Updates](../docs/modules/delivery.md).
 
 ---
 
@@ -125,7 +125,7 @@ Die laufende Entwicklung erfolgt im Branch `test` mit **Go 1.26.10 + Wails v3.1.
 - Node.js `20.19+` (20.x) oder `22.12+` mit npm
 - **macOS**: Xcode Command Line Tools
 - **Windows**: MinGW-w64 (inkl. binutils), Visual Studio 2022 C++-Tools, Windows SDK 26100 und WebView2 Runtime — siehe [Windows-Build-Abhängigkeiten](../scripts/README.md#windows-build-dependencies)
-- **Linux**: Standardmäßig GTK4- und WebKitGTK-6.0-Entwicklungspakete (arm64-Host-Build verifiziert; Bildschirmaufnahme und Systemintegration noch ausstehend)
+- **Linux**: Standardmäßig GTK4- und WebKitGTK-6.0-Entwicklungspakete (arm64-Host-Build verifiziert). Die Aufnahme erfordert GNOME 46 mit explizit aktivierter Daygo-Aufnahmeerweiterung, das Speichern von API-Schlüsseln `secret-tool` und das Tray-Symbol AppIndicator-Unterstützung — siehe [Linux-Laufzeitumgebung](../scripts/README.md#linux-runtime-setup). Auf einem echten Desktop noch nicht abgenommen
 
 ### Klonen, prüfen und starten
 
@@ -150,7 +150,7 @@ Bitte melden Sie Fehler über ein [Issue](https://github.com/Jwz-git/Daygo/issue
 ## Geplante Schritte
 
 - Entwicklung eines Plugin-Systems
-- Bildschirmaufnahme und Systemintegration unter Linux
+- Linux: Abnahme des GNOME-46-Aufnahmepiloten auf einem echten Desktop sowie Systemereignisse, Benachrichtigungen, Autostart und weitere Desktops
 
 ---
 

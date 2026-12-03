@@ -89,7 +89,7 @@ Daygo는 **macOS**와 **Windows**용 로컬 우선 업무 기록·회고 도구�
 | macOS | macOS 14+, Apple Silicon(`arm64`) | `Daygo-<버전>-arm64.dmg` |
 | Windows | Windows 11 24H2+(build 26100+), x64(`amd64`) | `Daygo-<버전>-amd64-installer.exe` |
 
-macOS가 주력 개발 플랫폼이며 Windows는 x64 설치 프로그램을 제공합니다. 그 외 아키텍처와 Linux용 릴리스 패키지는 아직 제공되지 않습니다. 소스 코드는 배포판보다 앞서 있을 수 있으며, 구현 상태는 [모듈 현황표](../docs/09-roadmap.md#91-模块总表), 서명·공증·설치 기록은 [설치 및 업데이트](../docs/modules/delivery.md)를 참고하세요.
+macOS가 주력 개발 플랫폼이며 Windows는 x64 설치 프로그램을 제공합니다. 그 외 아키텍처용 릴리스 패키지는 아직 제공되지 않으며, Linux용 Ubuntu 24.04 `.deb`는 릴리스 워크플로에 연결되었지만 아직 릴리스로 배포되지 않았습니다. 소스 코드는 배포판보다 앞서 있을 수 있으며, 구현 상태는 [모듈 현황표](../docs/09-roadmap.md#91-模块总表), 서명·공증·설치 기록은 [설치 및 업데이트](../docs/modules/delivery.md)를 참고하세요.
 
 ---
 
@@ -125,7 +125,7 @@ macOS가 주력 개발 플랫폼이며 Windows는 x64 설치 프로그램을 제
 - npm이 포함된 Node.js `20.19+`(20.x) 또는 `22.12+`
 - **macOS**: Xcode Command Line Tools
 - **Windows**: MinGW-w64(binutils 포함), Visual Studio 2022 C++ 도구, Windows SDK 26100, WebView2 Runtime([Windows 빌드 의존성](../scripts/README.md#windows-build-dependencies) 참고)
-- **Linux**: 기본 GTK4 및 WebKitGTK 6.0 개발 패키지(arm64 호스트 빌드 검증 완료, 화면 캡처 및 시스템 통합은 구현 예정)
+- **Linux**: 기본 GTK4 및 WebKitGTK 6.0 개발 패키지(arm64 호스트 빌드 검증 완료). 기록하려면 GNOME 46과 명시적으로 활성화한 Daygo 캡처 확장이 필요하고, API 키 저장에는 `secret-tool`, 트레이 아이콘에는 AppIndicator 지원이 필요합니다([Linux 실행 환경](../scripts/README.md#linux-runtime-setup) 참고). 실제 데스크톱 검수는 아직 진행되지 않음
 
 ### 클론, 검증 및 실행
 
@@ -150,7 +150,7 @@ cd Daygo
 ## 향후 계획
 
 - 플러그인 기능 개발
-- Linux 화면 캡처 및 시스템 통합
+- Linux: GNOME 46 캡처 시범 기능의 실제 데스크톱 검수, 그리고 시스템 이벤트·알림·로그인 시 자동 실행·기타 데스크톱 지원
 
 ---
 

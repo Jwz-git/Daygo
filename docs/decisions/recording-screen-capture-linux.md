@@ -5,10 +5,11 @@
 > 下文旧日期的失败 / 跳过 / 未运行结果是历史记录，不倒填为通过；后续新改动需独立验收。
 > 正式身份与签名材料的证据边界、统一范围见 [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)。
 
-> **状态：已排期，决策进行中（尚未落定单一方案）。** Linux 从「仅可移植 / CI 目标」升级为
+> **状态：GNOME 46 Wayland 配套扩展路径已作为首条试点接入（§7），常驻托盘入口见 §8；
+> X11、Portal、其它 GNOME 版本与其它桌面仍在决策中。** Linux 从「仅可移植 / CI 目标」升级为
 > 一等发布目标（[09 §9.8 #24](../09-roadmap.md#98-待定设计清单)），本文收拢 Linux 屏幕捕获与
-> 适配器形态的候选、硬约束与验证门槛。**在本文把某条路径标为「已决定」之前，不得按单一候选
-> 大规模实现，也不得删除其它候选路径**（AGENTS.md 待定设计纪律）。
+> 适配器形态的候选、硬约束与验证门槛。**未在本文标为「已决定」的路径不得按单一候选大规模实现，
+> 也不得删除其它候选路径**（AGENTS.md 待定设计纪律）。
 >
 > 端口契约以 [`internal/platform/ports.go`](../../internal/platform/ports.go) 与
 > [05 §5.7](../05-interface-contract.md#57-b4platform-端口契约) 为准；跨平台单次调用规格见
@@ -19,20 +20,27 @@
 > 方案仍未实现 / 未决定，不因本轮确认改标为已支持。统一范围见
 > [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)。
 
-## 1. 当前事实（不是规划）
+## 1. 当前事实（不是规划，2026-12-03 按代码核对）
 
-- Linux 桌面壳（Wails v2 + GTK3 + WebKit2GTK）可启动并加载 Vue 前端；Go Core 与 SQLite
-  在 Linux 上与 macOS 等价，`options_linux.go` 已拆分窗口选项。
-- `Capture` / `System` / `ApplicationInspector` 在 Linux 走
-  [`factory/*_unavailable.go`](../../internal/platform/factory)（`//go:build !darwin && !windows`），
-  `Capture` / `ApplicationInspector` 返回 `unsupported`，`NewSystem()` 返回 `nil`，
-  由应用层处理系统能力不可用。
+- Linux 桌面壳为 Wails v3.1.0，默认 GTK4 + WebKitGTK 6.0（`DAYGO_LINUX_WEBKIT_TAG=gtk3` 可选旧栈）；
+  Go Core 与 SQLite 在 Linux 上与 macOS 等价。
+- `Capture` 由 [`factory/capture_linux.go`](../../internal/platform/factory/capture_linux.go) 注入纯 Go 的
+  [`linux.Capture`](../../internal/platform/linux/capture_linux.go)，经 GNOME 46 配套扩展取帧（§7）；
+  扩展未安装 / 未启用时返回 `unsupported`。
+- `ApplicationInspector` 由 [`linux.ApplicationInspector`](../../internal/platform/linux/application_linux.go)
+  读取 XDG desktop entry，并实现可选的 `ApplicationLister`，应用列表不依赖 `System`。
+- `System` 仍走 [`factory/system_unavailable.go`](../../internal/platform/factory/system_unavailable.go)，
+  `NewSystem()` 返回 `nil`：无系统事件订阅、通知、自启、显示器枚举与原生状态栏；
+  录制权限改由 Capture 的可选 `CapturePermissionReporter` 报告（见 §7）。
+- 关窗恢复入口由 `internal/app` 宿主层的 Wails SystemTray 提供（§8），不是 System 适配器。
 - `Media` 在 Linux 是**真实实现**（[`internal/platform/mediafile`](../../internal/platform/mediafile/mediafile.go)，
   纯 Go JPEG 单帧解码 / 探测）；`EncodeVideo` 未实现，视频合成仍待单独决策。
 - `Secrets` 已决定用 freedesktop Secret Service / `secret-tool`
-  （[Linux 密钥决策](providers-secrets-linux.md)），真实桌面钥环经用户确认已验收（无逐项记录）。
+  （[Linux 密钥决策](providers-secrets-linux.md)），真实桌面钥环经用户确认已验收（无逐项记录）；
+  适配器启动时查找 `secret-tool`，缺失时使用即报 `SecretUnsupported`。
 - 实例锁走 `lock_unix.go` 的 `flock`，时区走 `zone_notwindows.go`——与 macOS 共用非 Windows 路径。
-- `native/` 下**没有 Linux 适配器**；`preBuildHooks` 只在 darwin / windows 触发。
+- `native/linux/gnome-extension/` 是唯一的 Linux 原生代码（GNOME Shell JavaScript 扩展），
+  不参与 Go 构建，由 [`install-gnome-capture.sh`](../../scripts/install-gnome-capture.sh) 显式安装。
 
 ## 2. 不可让步的约束
 
@@ -61,6 +69,10 @@
 与 Portal 的流式 / 指示器模型**根本冲突**。这不是实现细节，是产品与平台能力的冲突，必须在本文
 显式决策，而不是在实现里悄悄放宽 §2.1。
 
+**补充候选：GNOME Shell 配套扩展。** 扩展运行在合成器进程内，可调用 Shell 自身的单次截图
+（与系统截图键同源），不创建 ScreenCast / PipeWire 会话，因此不出现共享指示器；代价是绑定
+具体 GNOME Shell 版本、需要用户显式安装并启用扩展，且其它桌面不适用。该路径已作为试点接入（§7）。
+
 **待验证实验（LC 前置，尚未运行）：**
 - LC-a：X11 下 `XShmGetImage` 周期抓主输出的资源占用与多屏 / 缩放 / 旋转正确性；
 - LC-b：Wayland 下是否存在任何合规且**不常亮指示器**的周期截图路径（含各 DE 差异），若无则
@@ -84,6 +96,10 @@
 
 ## 4. 推荐方向（待实验确认，非最终结论）
 
+> 本节写于 GNOME 扩展试点之前。§7 接入后，X11 与其它 Wayland 桌面的方向仍按本节推进；
+> §4.2 的 AppImage 探针被 [Linux Release 安装包决策](delivery-linux-packaging.md) 的 `.deb`
+> 首条路径取代，AppImage / Flatpak / rpm 候选仍保留。
+
 1. **优先落地 X11 离散抓取**作为第一条可发布路径（`XShmGetImage`），因为它天然满足 §2.1；
    Wayland 作为**独立后续决策**，在 LC-b 给出「有无合规无指示器路径」结论前，Wayland 会话
    按失败关闭处理，不降级到带常亮指示器的流式捕获。
@@ -105,6 +121,68 @@
 
 ## 6. 边界与回退
 
-- 回退：composition root 不注入 Linux `Capture` / `System`，保留 `factory/*_unavailable.go` 的
-  `unsupported` 路径即回到当前「可移植核心 + 桌面壳」状态。
+- 回退：让 Linux 重新落入 `factory/*_unavailable.go`（删除 `capture_linux.go` / `application_linux.go`，
+  并去掉 `capture_unavailable.go` / `application_unavailable.go` 构建约束中的 `!linux`），并停用 / 卸载 GNOME 扩展，即回到「可移植核心 + 桌面壳」状态；
+  已写入的 JPEG 段与设置保留可读，无 schema 迁移。
 - 不为让 Linux 出图而放宽 §2 任一约束；任何降低隐私或引入常亮录制指示器的路径直接否决。
+
+## 7. 决策：GNOME 46 Wayland 配套扩展离散截图（试点）
+
+**来源与范围。** 实现于 2026-12-01–02 完成，2026-12-03 由用户合入 `test`（`f24dfc0`）并要求按现状
+更新文档，本节据此记为已接入的试点路径。范围仅限 GNOME Shell 46 用户会话；X11、Portal、
+其它 GNOME 版本、KDE 等桌面不受本决策约束，候选保留。
+
+**桥接协议（扩展 ↔ Go，内部 ABI，不进前端 DTO）。**
+
+| 项 | 规则 |
+|---|---|
+| D-Bus | 会话总线上 `org.gnome.Shell` 的 `/io/github/jwz_git/Daygo/Capture`，接口 `io.github.jwz_git.Daygo.Capture1`：`Status(s token) → (u version=1, b enabled)`；`Capture(s token, as blockedIDs, b cursor) → (s status, ay png)` |
+| 授权令牌 | 扩展启用时在 `$XDG_RUNTIME_DIR/daygo-capture.token` 写入 64 位十六进制随机令牌（权限 0600），停用即删除。Go 不跟随符号链接，要求属主为当前用户、普通文件、0600、恰好 64 字节，否则 `permission_denied`。同一 Unix 用户下能读该文件的进程不在防护范围内 |
+| 截图 | 每次请求只截主显示器一张 PNG；可选鼠标时截整个 stage 再裁剪主屏并合成指针。扩展无定时器、无 PipeWire 会话、无网络、不接收输出路径，日志与错误不含像素、标题、路径或令牌；同一时刻只处理一个请求（重叠返回 `native`） |
+| 上限 | PNG ≤32 MiB、像素 ≤32 Mpx；Go 单次调用超时 8 秒 |
+| 落盘 | Go 按目标高度等比缩放并编码 JPEG，临时文件 `fsync` 后以硬链接原子发布到 `staging/<随机>.jpg`，不覆盖已存在文件；每个 JPEG 是一帧一段（`frame_index=0`），`CloseActiveSegment` 为空操作 |
+
+**会话与隐私策略（失败关闭）。** 扩展在截图前后各判定一次，期间会话模式、睡眠信号或显示器
+变化会使在途帧作废：
+
+1. 扩展未启用、令牌不符、非用户会话、登录界面、锁屏、系统睡眠中，或处于恢复等待期
+   （logind `PrepareForSleep` 后 5 秒、会话模式变化后 0.5 秒）→ `permission_denied`；
+2. 无主显示器或尺寸超限 → `no_display`；
+3. 屏蔽名单非空且前台应用（desktop-file ID）命中 → `blocked`，Go 写一帧 16:9 脱敏灰帧；
+4. 屏蔽名单非空但前台未命中 → `privacy_unsupported`，不读取像素，也不降级成「只查前台」；
+5. 否则返回像素（`written`）。
+
+`CapturePrivacyCompatibility` 恒为 `Supported=false`，设置页九语言提示该限制。
+屏蔽名单为空时才会保存真实画面。
+
+**权限报告。** Linux 没有 `System`，Capture 实现可选的 `CapturePermissionReporter`：`Status` 成功且启用为
+`granted`，令牌不符为 `denied`，桥不可达为 `unsupported` 错误。`GetRecordingState` 在该查询失败时
+仍返回 recorder 状态与所有权，`permission=unknown` 并附脱敏 `reason`；前端显示「服务不可用」，
+不发送开始 / 恢复请求（[05 §5.7](../05-interface-contract.md#57-b4platform-端口契约)）。
+自动启动沿用「授权为 granted」条件，扩展不可用时不自启。
+
+**已知后果（据代码路径推断，未实测）。** Linux 没有 System 事件，锁屏 / 睡眠时 recorder 不进入
+`paused`，扩展的拒绝被当作捕获失败：recorder 保持 `capturing` 并按间隔重试，状态带失败 `reason`，
+超过间隔 5 倍无新帧时触发缺帧告警。屏蔽名单非空且前台不是被屏蔽应用时同理，每次都是
+`privacy_unsupported`。即这两种场景下用户会看到捕获异常提示，而不是暂停状态。
+
+**不在本试点内。** 多屏选择、画面级窗口排除、HEVC 多帧分段、Linux System（系统事件、通知、
+自启）、其它 GNOME 版本与桌面。
+
+**验收与回退。** 自动化证据与未验证项见 [recording 执行册](../modules/recording.md#验证记录)；
+真实桌面的关窗十分钟持续捕获、托盘重开、真实锁屏 / 睡眠、多屏缩放 / 旋转与长期观察完成前，
+不得宣称 Linux 捕获「已支持」，G-host / G-native 不因本节提升。回退见 §6。
+
+## 8. 决策：Linux 关窗恢复入口（Wails SystemTray）
+
+Linux 关窗只隐藏窗口、录制继续，恢复入口使用 Wails v3 自带的 SystemTray
+（StatusNotifierItem / DBusMenu），代码在唯一依赖 Wails 的 `internal/app` 宿主层
+（[`resident_tray_desktop.go`](../../internal/app/resident_tray_desktop.go)），不新增平台 IPC，也不算 System 适配器。
+托盘只提供应用图标、「打开 Daygo」与退出：主点击和菜单项复用显示窗口逻辑，退出复用既有收尾流程；
+文案与提示沿用九语言状态栏资源，语言切换时复用同一菜单对象更新。不提供录制控制菜单。
+
+GNOME 默认没有托盘宿主，需要 AppIndicator / StatusNotifier 扩展；没有宿主的桌面不保证显示图标，
+此时关窗后没有恢复入口：再次启动只会因实例锁以只读实例打开，不会唤出原窗口。
+这与 macOS 状态栏不可用时保留 Dock 入口不同，尚无替代方案。
+状态栏 / 托盘正式形态仍归 [09 §9.8 #5](../09-roadmap.md#98-待定设计清单)。
+回退：撤销 Linux 宿主的托盘接入，不涉及录制状态机、设置或数据库。

@@ -23,7 +23,9 @@ Entry points outside standard `go test` / `npm test` runs live here, organized b
 | `dev-linux.sh` | Linux `wails3 dev` launcher; detects GTK4/WebKitGTK 6.0 (or legacy `gtk3`) via `webkit_tag`. | Local Linux development |
 | `build-desktop.sh` | Compiles the macOS / Linux desktop host with `daygo_desktop` (plus `production` and `-ldflags '-s -w'` unless `DAYGO_DEV=1`) after building native prerequisites. `VITE_DAYGO_TEST_TOOLS=1` adds the `daygo_test_tools` tag so an opt-in QA build keeps the Go test-only bindings. A set `DAYGO_VERSION` (plain `[0-9A-Za-z.+-]` only) is stamped into `GetCapabilities.appVersion` via `-X github.com/Jwz-git/Daygo/internal/app.appVersion=…`; unset builds report `0.0.0`. | `Taskfile.yml`, `package-macos.sh` |
 | `build.ps1` | Reproducible `windows/amd64` build (`npm ci`); verifies `Daygo.exe` and `daygo_windows_native.dll`. Pass `-RunSmoke` to run native smoke tests. | `Taskfile.yml`, Windows packaging |
-| `build-linux.sh` | Production Linux `wails3 build` wrapper using `npm ci` and `webkit_tag`. | Linux production builds |
+| `build-linux.sh` | Production Linux `wails3 build` wrapper using `npm ci` and `webkit_tag`. | Linux production builds, `package-linux.sh` |
+| `install-gnome-capture.sh` | Packs and installs the GNOME Shell 46 capture extension for the current user and enables it when Shell already knows it; refuses other Shell versions. Never called by builds or packaging. | Manual, Linux ([details](#gnome-46-discrete-capture-extension-experimental)) |
+| `install-linux-desktop.py` | Registers a locally built executable as `io.github.jwz-git.Daygo.desktop` with an absolute-path icon under `${XDG_DATA_HOME:-~/.local/share}`. | Manual, Linux ([details](#linux-application-icon)) |
 
 ### Packaging & release signing
 
@@ -33,19 +35,22 @@ Entry points outside standard `go test` / `npm test` runs live here, organized b
 | `dev-cert-macos.sh` | Creates a reusable local self-signed code-signing certificate with optional password-protected PKCS#12 export outside the repo. Does not notarize or publish. | Local TCC-stable signing / CI cert setup |
 | `package-windows.ps1` | Windows packager: bootstrap → build EXE + DLLs → sign payloads → compile NSIS (`windows-installer/project.nsi`) → sign installer → write `dist/windows-package.json` SHA-256 manifest. Supports `-InstallScope machine\|user` and `-RunSmoke`. | Windows release packaging |
 | `windows-installer/project.nsi` | Modern UI 2 NSIS installer (9 languages, optional desktop shortcut, WebView2 & in-use-file guards). Installs `Daygo.exe`, `daygo_windows_native.dll`, and `WinSparkle.dll`; uninstall preserves user data. | `package-windows.ps1` |
+| `package-linux.sh` | Ubuntu 24.04 amd64 / arm64 `.deb` packager: `build-linux.sh` with the release version, then binary, desktop entry, icon and license → `dpkg-deb` + SHA-256. Linux host only; never enables the GNOME extension or starts Daygo. | Release workflow, [Linux package check](../.github/workflows/linux-package-check.yml) ([details](#linux-debian-packages)) |
 | `generate-appcast.py` | Generates dual-platform RSS `appcast.xml` from pre-signed macOS/Windows assets without touching the Ed25519 private key. | Protected GitHub `release` job |
 
 ### Gates, fixtures & diagnostics
 
 | Script | Purpose | Typical caller |
 |---|---|---|
-| `gate.sh` | Headless pre-commit gate: checks/installs frontend deps → bootstrap → `CGO_ENABLED=0` Go build/test/vet → `check-gofmt.sh` → 3-OS core cross-build → frontend unit/typecheck/build → `git diff --check HEAD` → Python doc/entrypoint/build-flag/installer checks. | Local pre-commit & [core CI](../.github/workflows/core-checks.yml) |
+| `gate.sh` | Headless pre-commit gate: checks/installs frontend deps → bootstrap → `CGO_ENABLED=0` Go build/test/vet → `check-gofmt.sh` → 3-OS core cross-build → Linux extension Node fixtures → frontend unit/typecheck/build → `git diff --check HEAD` → Python doc/entrypoint/build-flag/installer checks. | Local pre-commit & [core CI](../.github/workflows/core-checks.yml) |
 | `check-gofmt.sh` | Fails (exit 1) when `gofmt` would rewrite any Git-tracked or new non-ignored Go file; ignored scratch such as `.tmp/` never counts. | `gate.sh`, manual |
 | `check-docs.py` | Stdlib-only checker for broken relative Markdown links, missing heading anchors, and unlinked docs under `docs/`. Checks Git-tracked and new non-ignored Markdown only (walks the whole tree outside Git), so ignored scratch such as `.tmp/` is neither checked nor counted. | `gate.sh`, manual |
 | `test-entrypoints.py` | Runs macOS/Linux dev & build scripts in temporary checkouts with tool doubles to verify bootstrap and Wails CLI dispatch without GUI or real process mutation; `GofmtCheck` pins `check-gofmt.sh` failing on unformatted tracked/new files and ignoring ignored scratch; `CheckDocsScope` pins the same file scope for `check-docs.py`. | `gate.sh`, manual |
 | `test-build-flags.py` / `test-build-flags.ps1` | Verifies dev vs production linker flags (`-s -w`, `-H windowsgui`), the `appVersion` `-X` stamp, the `daygo_test_tools` QA tag, and rejection of malformed versions using anonymous temp fixtures without compiling an app. The `.py` half runs in `gate.sh`; the `.ps1` half needs a Windows host. | `gate.sh` (`.py`), manual (`.ps1`) |
 | `windows-installer/test_installer.py` | Anonymous NSIS fixtures: 9-language coverage, machine/user `makensis -WX` compiles, missing-DLL rejection, plus Windows-only silent install/uninstall, WebView2 failure, and locked-file checks. | `gate.sh`, Windows installer workflow |
 | [`native/darwin/updater-smoke.sh`](../native/darwin/updater-smoke.sh) | Compiles the production Sparkle delegate and exercises anonymous discovery/download/late-finalize/cancel/failure callbacks (requires bootstrapped Sparkle framework). | Updater changes (`bash`); [workflow](../.github/workflows/macos-updater-check.yml) |
+| `test-linux-desktop.py` / `test-linux-package.py` | Anonymous fixtures for desktop-entry registration and Debian package layout / version rejection. Linux host only (macOS fails on `/private/var` temp paths and the Linux host check); not part of `gate.sh`. | Manual, [Linux package check](../.github/workflows/linux-package-check.yml) |
+| `tests/linux/*.test.mjs` | Node fixtures for the GNOME extension's request flow and capture policy (token, lock screen, foreground/background privacy, overlapping requests, sleep/resume waits). | `gate.sh` |
 | `sample-memory.py` | Read-only macOS fixed-PID RSS / physical-footprint CSV sampler; verifies process identity and collects no user activity content. | Manual memory diagnostics |
 
 > **Gate caveats**: When `python3` is missing, `gate.sh` skips the Python checks and ends with `gate: passed with skipped checks: …`; never report skipped checks as passed. Historical acceptance scope and evidence boundaries are tracked in [09 §9.1.1](../docs/09-roadmap.md#911-本轮验收记录与证据边界).
@@ -55,8 +60,115 @@ Entry points outside standard `go test` / `npm test` runs live here, organized b
 ## Shared helpers and orchestration
 
 - **`bootstrap-frontend.sh`** is the single source of truth for `WAILS_VERSION` (`v3.1.0`), `require_tool`, `webkit_tag`, and `run_wails`. Note that binding generation uses `-tags=daygo_desktop,server` purely for Go type analysis without requiring native SDKs — Daygo does not ship a server-mode product.
+- **`run_wails`** passes the selected `DAYGO_WAILS_TAG` to `go run` before the Wails CLI package name, because the CLI itself compiles a cgo WebKit probe; `build-desktop.sh` selects the application's GTK tag independently.
 - **`webkit_tag`** auto-detects GTK4 + WebKitGTK 6.0 via `pkg-config` (falling back to GTK3 + WebKit2GTK 4.1) and honors `DAYGO_LINUX_WEBKIT_TAG=gtk3` for legacy hosts.
 - **`windows-common.ps1`** centralizes Windows tool discovery, native-before-bindings ordering, `npm install` (dev) vs `npm ci` (production), and PE runtime import checks.
+
+---
+
+## Linux runtime setup
+
+Building succeeds without any of the following; each is checked only when the feature is used.
+
+### Linux secret storage runtime dependencies
+
+API keys are stored through libsecret's `secret-tool`
+([`secret_service_linux.go`](../internal/platform/secrets/secret_service_linux.go)). The adapter looks the
+command up once at startup; if it is missing, every save fails with
+`daygo:native_unavailable: storing the api key failed` (the same message covers other storage failures).
+It also needs the desktop user's D-Bus session and a Secret Service provider such as GNOME Keyring
+with an unlocked default collection, so run Daygo as that user, not with `sudo`.
+
+```bash
+sudo apt-get install libsecret-tools   # Ubuntu / Debian
+command -v secret-tool
+```
+
+After installing, quit Daygo completely (tray **Quit**, not just closing the window) and start it again.
+Never pass API keys on a command line, or put them in logs or issue reports.
+
+### Linux startup: AppArmor and WebKit sandbox
+
+On Ubuntu 24.04 a correct build can still abort at launch with `bwrap: setting up uid map: Permission denied`
+and `Failed to fully launch dbus-proxy`, followed by `SIGTRAP`; a trailing `exit status 2` from the task
+runner is only the summary. WebKitGTK starts its sandbox through `bwrap`, and Ubuntu 24.04 restricts
+unprivileged user namespaces through AppArmor
+([release notes](https://documentation.ubuntu.com/release-notes/24.04/#unprivileged-user-namespace-restrictions)).
+Confirm the cause in the kernel log before changing anything:
+
+```bash
+journalctl -k --since '10 minutes ago' --no-pager | grep -E 'apparmor|userns|bwrap'
+```
+
+For a trusted local checkout, an administrator can allow user namespaces for that exact executable path,
+keeping WebKit's sandbox and the system-wide restriction for everything else. Do not disable AppArmor
+or the WebKit sandbox instead. Write the profile with the checkout's real absolute path (`pwd -P`; no `~`
+or wildcards), inspect any existing `/etc/apparmor.d/daygo-local` first, then load it:
+
+```text
+abi <abi/4.0>,
+include <tunables/global>
+
+profile daygo-local "/absolute/path/to/Daygo/build/bin/Daygo" flags=(unconfined) {
+  userns,
+}
+```
+
+```bash
+apparmor_parser --skip-kernel-load --skip-cache .tmp/daygo-local.apparmor   # syntax check only
+sudo install -o root -g root -m 0644 .tmp/daygo-local.apparmor /etc/apparmor.d/daygo-local
+sudo apparmor_parser -r /etc/apparmor.d/daygo-local
+```
+
+The rule also covers any future binary at that path, and a moved checkout needs a new path. It is a
+development-only exception, not part of the `.deb`. Roll back with
+`sudo apparmor_parser -R /etc/apparmor.d/daygo-local && sudo rm /etc/apparmor.d/daygo-local`.
+Status: the steps are documented, but a successful launch after loading the profile has not been recorded.
+
+### GNOME 46 discrete capture extension (experimental)
+
+Linux capture needs the companion GNOME Shell 46 extension in
+[`native/linux/gnome-extension/`](../native/linux/gnome-extension/); builds and packages never install it.
+Behaviour, privacy rules and scope are in the
+[Linux capture decision §7](../docs/decisions/recording-screen-capture-linux.md#7-决策gnome-46-wayland-配套扩展离散截图试点).
+
+```bash
+./scripts/install-gnome-capture.sh
+# First install on Wayland: log out and back in, then
+gnome-extensions enable daygo-capture@io.github.jwz-git.Daygo
+gnome-extensions info daygo-capture@io.github.jwz-git.Daygo
+```
+
+While the extension is disabled, the recording control shows "service unavailable" and Daygo never falls
+back to a continuous stream. A nonempty privacy blocklist blocks every capture except a redacted placeholder
+for a blocked foreground app, so recording only stores real pixels with an empty blocklist; do not delete a
+real blocklist to make a test pass. `node --test tests/linux/*.test.mjs` runs in `gate.sh`; the Go fixtures in
+`internal/platform/linux` need a Linux host. The real-Shell smoke (`DAYGO_GNOME_CAPTURE_SMOKE=1`) belongs in an
+anonymous, isolated desktop session only.
+
+Disabling or uninstalling keeps existing screenshots, the database and settings:
+
+```bash
+gnome-extensions disable daygo-capture@io.github.jwz-git.Daygo
+gnome-extensions uninstall daygo-capture@io.github.jwz-git.Daygo
+```
+
+The tray icon needs an AppIndicator / StatusNotifier host; stock GNOME needs an extension for it.
+
+### Linux application icon
+
+The host embeds `build/appicon.png` and uses the GTK application ID `io.github.jwz-git.Daygo`. GTK4 / GNOME
+look the icon up through a desktop entry with the same ID, so register a local build for the current user:
+
+```bash
+python3 scripts/install-linux-desktop.py                      # build/bin/Daygo of this checkout
+python3 scripts/install-linux-desktop.py /absolute/path/to/Daygo
+```
+
+It writes `applications/io.github.jwz-git.Daygo.desktop` and `icons/io.github.jwz-git.Daygo.png` under
+`${XDG_DATA_HOME:-$HOME/.local/share}` (absolute icon path, no icon-theme cache) and refreshes the desktop
+database when available. Rerun after moving the checkout; restart Daygo to pick up the ID. Undo by deleting
+those two files. Installed `.deb` packages ship their own entry and do not need this.
 
 ---
 

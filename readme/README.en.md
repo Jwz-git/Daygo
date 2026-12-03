@@ -89,7 +89,7 @@ Grab the installer for your platform from the [latest GitHub Release](https://gi
 | macOS | macOS 14+, Apple Silicon (`arm64`) | `Daygo-<version>-arm64.dmg` |
 | Windows | Windows 11 24H2+ (build 26100+), x64 (`amd64`) | `Daygo-<version>-amd64-installer.exe` |
 
-macOS is the primary development platform and Windows ships an x64 installer; other architectures and Linux do not yet have release packages. Source code on `test` may be ahead of published releases — see the [module status table](../docs/09-roadmap.md#91-模块总表) for implementation status and [delivery](../docs/modules/delivery.md) for signing, notarization, and installation records.
+macOS is the primary development platform and Windows ships an x64 installer; other architectures do not yet have release packages, and the Ubuntu 24.04 `.deb` for Linux is wired into the release workflow but has not shipped in a release yet. Source code on `test` may be ahead of published releases — see the [module status table](../docs/09-roadmap.md#91-模块总表) for implementation status and [delivery](../docs/modules/delivery.md) for signing, notarization, and installation records.
 
 ---
 
@@ -125,7 +125,7 @@ Active development happens on `test` with **Go 1.26.10 + Wails v3.1.0 + Vue 3**;
 - Node.js `20.19+` (20.x) or `22.12+` with npm
 - **macOS**: Xcode Command Line Tools
 - **Windows**: MinGW-w64 (with binutils), Visual Studio 2022 C++ tools, Windows SDK 26100, and WebView2 Runtime — see [Windows build dependencies](../scripts/README.md#windows-build-dependencies)
-- **Linux**: GTK4 and WebKitGTK 6.0 development headers by default (arm64 host build verified; screen capture and system integration pending)
+- **Linux**: GTK4 and WebKitGTK 6.0 development headers by default (arm64 host build verified). Recording needs GNOME 46 with the Daygo capture extension explicitly enabled, saving API keys needs `secret-tool`, and the tray icon needs AppIndicator support — see [Linux runtime setup](../scripts/README.md#linux-runtime-setup). Not yet accepted on a real desktop
 
 ### Clone, verify, and run
 
@@ -150,7 +150,7 @@ To report bugs, open an [Issue](https://github.com/Jwz-git/Daygo/issues) with yo
 ## Roadmap
 
 - Plugin system development
-- Linux screen capture and system integration
+- Linux: real-desktop acceptance of the GNOME 46 capture pilot, plus system events, notifications, launch at login, and other desktops
 
 ---
 

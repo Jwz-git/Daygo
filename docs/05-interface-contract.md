@@ -92,7 +92,7 @@ Windows 联调面板另通过正式 recording bindings 驱动共享 recorder，�
 | daily / weekly | `GetTokenUsage` | 全部已记录模型尝试的只读用量；逻辑日按小时、周按逻辑日，统一缓存口径并提示未报告数量 |
 | weekly | `GetWeeklyDashboard` | 真实只读聚合（`CategoryMinutesInRange` + `CardSpansInRange` + insight 排除 System / isIdle，含按日明细与洞察）；周边界周一 4 点对齐（decisions/weekly-boundary-monday） |
 | data | `GetDiagnostics` | 真实数据库统计；无数据源的字段经 `unavailable` 说明原因 |
-| recording | `GetRecordingState`、`SetRecording`、`PauseRecording`、`ResumeRecording`、`GetRecordingDirectory`、`SetStatusItemLabels`、`SetNativeUiLabels`、`GetPermissionState`、`RequestScreenRecordingPermission`、`OpenSystemSettings`、`SetPermissionRestartArmed`、`RelaunchForPermission`、`PickApplication`、`GetBlockedApplications`、`DescribeApplications`、`ListInstalledApplications`、`GetPrivacyCompatibility` | recorder 使用当前平台 Capture、正式 settings 与 CaptureStore；Windows 无 macOS TCC 提示时只对录制状态报告 `granted`；`SetPermissionRestartArmed` / `RelaunchForPermission` 承载授权后的完全退出 + 自动重启（见权限组说明）；隐私名单读取 `privacy.blockedApplicationIds`，名称与图标由 `ApplicationInspector` 解析，未解析到的条目只回 ID；`ListInstalledApplications` 供隐私页应用网格枚举（只含 ID 与名称，不含图标，图标经 `DescribeApplications` 按批解析；平台无枚举能力时返回 `native_unavailable`，前端保留 picker 兜底）；Windows 设置页同时显示真实系统 build 与 26100 隐私能力门禁 |
+| recording | `GetRecordingState`、`SetRecording`、`PauseRecording`、`ResumeRecording`、`GetRecordingDirectory`、`SetStatusItemLabels`、`SetNativeUiLabels`、`GetPermissionState`、`RequestScreenRecordingPermission`、`OpenSystemSettings`、`SetPermissionRestartArmed`、`RelaunchForPermission`、`PickApplication`、`GetBlockedApplications`、`DescribeApplications`、`ListInstalledApplications`、`GetPrivacyCompatibility` | recorder 使用当前平台 Capture、正式 settings 与 CaptureStore；Windows 无 macOS TCC 提示时只对录制状态报告 `granted`；Linux 无 System 时录制权限由 Capture 的可选 `CapturePermissionReporter` 报告；`SetPermissionRestartArmed` / `RelaunchForPermission` 承载授权后的完全退出 + 自动重启（见权限组说明）；隐私名单读取 `privacy.blockedApplicationIds`，名称与图标由 `ApplicationInspector` 解析，未解析到的条目只回 ID；`ListInstalledApplications` 供隐私页应用网格枚举（只含 ID 与名称，不含图标，图标经 `DescribeApplications` 按批解析；优先使用 `ApplicationInspector` 的可选 `ApplicationLister`（Linux），否则回退 System；两者都没有时返回 `native_unavailable`，前端保留 picker 兜底）；Windows 设置页同时显示真实系统 build 与 26100 隐私能力门禁 |
 | recording（联调） | `CaptureTest`、`OpenCaptureTestFolder`、`PollSystemEvents` | 直接调用平台 `Capture` 或排空系统事件广播缓冲；均不接 recorder / storage / config。`PollSystemEvents` 是共享广播缓冲的排空口（recorder 与测试页都要观察全部原生事件，直接消费会互相抢），**会消费缓冲**，正式产品页面不得调用。正式构建中前两者返回 `permission_denied`，`PollSystemEvents` 返回空列表（见上文构建门） |
 | providers | `ListProviders / AddProvider / UpdateProvider / DeleteProvider`、`GetProviderRouting / SetProviderRouting`、`DeleteProviderSecret`、`ListProviderModels`、`TryProvider` | 真实读写 `providers` 表与路由链；密钥随新增 / 更新经 Secrets 端口进钥匙串；模型列表单次请求无缓存；`TryProvider` 单次发送用户图文并返回文本，只保存 attempt 元数据 |
 | chat | `ListChatConversations`、`CreateChatConversation`、`DeleteChatConversation`、`RenameChatConversation`、`SetChatConversationProvider`、`SetChatConversationModel`、`GetChatMessages`、`SendChatMessage`、`CancelChatTurn` | 真实多会话读写 v4/v6 表；`SendChatMessage` 异步发起工具循环回合（信封解析、`chat.editMode` 门禁、8 次调用 / 64 KiB / 120 s 预算），回合内每条消息落库后发 `chat:updated`；写工具经与绑定同源的共享路径；HTTP attempt 计入 `llm_calls`（purpose=`chat`） |
@@ -364,7 +364,7 @@ export function toApiError(e: unknown): ApiError {
 
 | 方法 | 负责模块 | 接入条件 | 类型 | 事件 | 主要错误码 |
 |------|----------|----------|------|------|-----------|
-| `GetRecordingState() (RecordingStateDTO, error)` | recording | System / recorder 实际状态 | 读 | — | — |
+| `GetRecordingState() (RecordingStateDTO, error)` | recording | System 或 CapturePermissionReporter / recorder 实际状态 | 读 | — | — |
 | `GetRecordingDirectory() (string, error)` | recording | recording path resolution | 读 | — | `database_error` |
 | `GetRecordingDirectoryMigration() (RecordingDirectoryMigrationDTO, error)` | recording / data | Windows 迁移状态 | 读 | — | `database_error` |
 | `PickRecordingDirectory() (string, error)` | recording | Windows 原生目录选择器 | 用户交互 | — | `native_unavailable` |
@@ -390,6 +390,12 @@ Windows 的有效录制目录由 `app_settings.storage.recordingsDirectory` 决�
 系统阻塞态，则先解除用户暂停但保持 `paused`，待系统解除阻塞再恢复捕获。
 **用户暂停与系统事件导致的 `paused` 是不同状态，DTO 必须分开表达**
 （`userPaused` 字段），否则唤醒后会误恢复用户主动关闭的录制。
+
+`GetRecordingState` 不因录制权限查询失败而报错：查询失败（如 Linux GNOME 扩展未启用、
+平台服务不可用）时仍返回 recorder 状态、所有权、暂停与最近帧信息，`permission` 为 `unknown`，
+`reason` 为脱敏错误码（无法归类时为 `permission_unavailable`）；recorder 自身的 `LastError`
+仍优先写入 `reason`。`unknown` 只表示无法确认，不代表已授权：前端显示「服务不可用」并提供
+重新检查入口，不发送开始 / 恢复请求；`GetPermissionState` 保留原有错误语义。
 
 `SetStatusItemLabels` 由前端在加载与语言切换时下发整套已本地化的菜单栏文案（原生状态栏在
 webview 之外渲染，vue-i18n 无法直达）；后端存储该 bundle 并按 recorder 状态映射到状态栏
@@ -600,7 +606,7 @@ type ProviderPlaygroundResultDTO struct {
 
 | 方法 | 负责模块 | 接入条件 | 类型 | 事件 | 主要错误码 |
 |------|----------|----------|------|------|-----------|
-| `GetPermissionState() (PermissionDTO, error)` | recording | System 授权 | 读 | — | `native_unavailable` |
+| `GetPermissionState() (PermissionDTO, error)` | recording | System 授权；Linux 为 Capture 权限报告 | 读 | — | `native_unavailable` |
 | `RequestScreenRecordingPermission() error` | recording | System 授权交互 | 写·系统交互 | — | `native_unavailable` |
 | `OpenSystemSettings(pane string) error` | recording | System 面板入口 | 写·系统交互 | — | `invalid_argument` `native_unavailable` |
 | `SetPermissionRestartArmed(armed bool) error` | recording | System 生命周期 | 写·幂等 | — | — |
@@ -608,6 +614,10 @@ type ProviderPlaygroundResultDTO struct {
 | `GetUpdaterState() (UpdaterStateDTO, error)` | delivery | Updater | 读 | — | `native_unavailable` |
 | `CheckForUpdates(interactive bool) error` | delivery | Updater / G-native | 写 | `update:available` | `native_unavailable` |
 | `SetAutomaticUpdateChecks(enabled bool) error` | delivery | Updater / G-native | 写·幂等 | — | `native_unavailable` |
+
+Linux 没有 System：`GetPermissionState` 只在 Capture 的权限报告成功时返回，`screenRecording`
+为 `granted`（扩展已启用且令牌匹配）或 `denied`，`notifications` 固定 `denied`，`canRequest=false`；
+扩展不可达时返回 `native_unavailable`。不伪造其它系统能力。
 
 `OpenSystemSettings` 的 `pane` 是封闭枚举：`screen_recording` `notifications` `login_items`。
 **不接受任意 URL**，避免绑定层变成通用的系统跳转能力。
@@ -859,7 +869,7 @@ type RecordingStateDTO struct {
     StopCause       *string `json:"stopCause"`     // idle 时最近停止来源：requested|shutdown|update|storage_migration|capture_failure|context_cancelled；启动时清空
     UserPaused      bool    `json:"userPaused"`    // 用户主动暂停，区别于系统事件暂停
     PauseEndsAtTs   *int64  `json:"pauseEndsAtTs"` // 定时暂停到期时刻；无限期为 null
-    Permission      string  `json:"permission"`    // granted|denied|not_determined
+    Permission      string  `json:"permission"`    // granted|denied|not_determined|unknown（权限查询失败，不等于已授权）
     IsCaptureOwner  bool    `json:"isCaptureOwner"`
     ActiveDisplayID *string `json:"activeDisplayId"` // 平台 opaque ID，不解析其格式
     LastFrameAtTs   *int64  `json:"lastFrameAtTs"` // 最近已提交帧的采集时间
@@ -1549,7 +1559,7 @@ type ReplaceResult struct {
 代码块给出端口签名的核心；封闭集校验与请求边界以 `internal/platform` 代码为准，不重复维护
 实现细节。
 
-端口是**跨平台**的：`Capture` 现在有 macOS 与 Windows 两个真实实现，两者共用同一个接口、
+端口是**跨平台**的：`Capture` 现在有 macOS、Windows 与 Linux（GNOME 46 扩展试点）三个真实实现，共用同一个接口、
 同一套 `CaptureRequest.Validate()` 和同一套错误码。平台之间的能力差异落在“某个错误码更常
 出现”上，不落在签名上——逐项对照见
 [06 §6.7 平台实现状态](06-native-integration.md#67-平台实现状态)。
@@ -1621,6 +1631,19 @@ type System interface {
 // 缓存 TCC 授权，常驻 Agent 的普通退出只隐藏窗口，只有完全重启才能让新授权生效。
 type Relauncher interface {
     Relaunch(ctx context.Context) error
+}
+
+// ApplicationLister 是 ApplicationInspector 的可选能力：独立于 System 枚举已安装应用。
+// Linux 用它读取 XDG desktop entry（ID 为带 .desktop 后缀的 desktop-file ID）；
+// macOS / Windows 不实现，ListInstalledApplications 回退 System.InstalledApplications。
+type ApplicationLister interface {
+    InstalledApplications(ctx context.Context, language string) ([]AppInfo, error)
+}
+
+// CapturePermissionReporter 是 Capture 的可选能力：没有 System 时由独立截图桥报告录制权限，
+// 不伪造通知、自启等无关系统能力。Linux GNOME 扩展桥实现它。
+type CapturePermissionReporter interface {
+    ScreenRecordingPermission(ctx context.Context) (PermissionState, error)
 }
 
 // macOS 的可选宿主能力：确认已应用的状态栏恢复入口。仅生命周期动作调用；
@@ -1755,7 +1778,10 @@ Dock / Cmd+Tab 隐去。红叉隐藏窗口并请求 accessory，重开按已保�
 4. 超时、取消和原生失败不得产生可接受的过期结果；启动对账只处理 Go 已登记的 pending 路径。
 5. 达到轮换边界时，Go 协调独立 Media 能力从冻结的 staging 集合批量构建并原子发布分段；
    一个短事务共同提交 closed segment 与全部 screenshot 行并删除 pending，成功后再删 staging。
-6. SQLite 只存索引和生命周期状态，不存像素 BLOB。恢复、清理和分析发送的完整边界见
+6. Linux GNOME 试点不经 Media 批量构段：Capture 自行把每帧原子发布为 `staging/<随机>.jpg` 的
+   单帧段（`frame_index=0`，相对路径与真实尺寸回填 `CaptureResult`），`blocked` 时写一帧脱敏灰帧；
+   像素经扩展的内部 D-Bus 桥以有界 PNG 传入 Go，扩展不接收输出路径。读取仍经 `Media`（`mediafile`）。
+7. SQLite 只存索引和生命周期状态，不存像素 BLOB。恢复、清理和分析发送的完整边界见
    [图片存储决策](decisions/recording-image-storage.md)。不得把分段所有权重新塞回 Capture。
 
 ### 5.7.4 fake 实现与契约测试

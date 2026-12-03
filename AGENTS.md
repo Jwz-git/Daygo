@@ -22,7 +22,7 @@ Daygo 是一个本地优先的常驻桌面后台 Agent：按间隔离散截取�
 - **技术基线**：日常开发分支 `test` 使用 Go 1.26.10（以 [`go.mod`](go.mod) 为准）、Wails `v3.1.0` 与 Vue 3 + TypeScript；`main` 为稳定分支。
 - **平台定位**：macOS 为当前主线开发平台；Windows（x64）与 Linux 为已排期的一等发布目标。
   - Windows 已实现 DXGI/WGC 截图、分段编码降级、应用身份、系统事件、通知区、Credential Manager、`LockFileEx`、录制目录迁移、原生通知与 NSIS 打包链路。
-  - Linux 已验证 arm64 宿主构建（GTK4 / WebKitGTK 6.0）与 `secret-tool` 密钥适配；Capture / System 仍为 `unsupported` 桩。
+  - Linux 已验证 arm64 宿主构建（GTK4 / WebKitGTK 6.0）与 `secret-tool` 密钥适配；已接入 GNOME 46 配套扩展离散截图试点、XDG 应用列表、Wails 托盘恢复入口与 Ubuntu 24.04 `.deb` 打包，均未经真实桌面验收；System 仍为 `nil`，其它桌面 / X11 捕获未实现（[Linux 决策](docs/decisions/recording-screen-capture-linux.md)）。
   - 各平台真机能力均须遵守 G-host / G-native 验收门禁，缺可复核记录时不得宣称「已支持」。
 - **文档与事实权威**：
   - 实现与验证现状以 [`docs/09-roadmap.md §9.1`](docs/09-roadmap.md#91-模块总表) 为准，细节见 `docs/modules/<module>.md`；跨界接口以 [`docs/05-interface-contract.md`](docs/05-interface-contract.md) 为准。

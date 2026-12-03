@@ -12,6 +12,7 @@
 [05 §5.7](../05-interface-contract.md#57-b4platform-端口契约)、
 [06](../06-native-integration.md)、[截图 v2 实现与调用](../decisions/recording-screen-capture-v2.md)、
 [Windows 截图实现与限制](../decisions/recording-screen-capture-windows.md)、
+[Linux 截图决策](../decisions/recording-screen-capture-linux.md)、
 [图片存储流水线](../decisions/recording-image-storage.md)、
 [HEVC 分段](../decisions/recording-frame-segments-hevc.md)、
 [开机自启方案](../decisions/recording-launch-at-login.md)、
@@ -31,6 +32,10 @@
 | macOS 读取 | `SegmentReader` 用 `AVAssetReader` 按 `(segment_path, frame_index)` 随机访问，LRU 段缓存、`maxPixelSize` 缩略图，每次读取后 `cancelReading()`；保留 legacy JPEG 直读；AVAsset 载入在缓存锁外 | 用户确认；11-21 锁外载入只有匿名合成媒体夹具 |
 | Windows 捕获与分段 | DXGI / WGC；Media Foundation HEVC → H.264 → 单帧 JPEG 降级，Source Reader 按帧读取，单帧命中后停止读取；build 26100+ 用 WGC `SetWindowExclusionList` 排除屏蔽窗口，更旧系统返回 `privacy_unsupported`；无旋转 / 缩放时复用 BGRA；不合成鼠标指针 | 已实现能力用户确认；11-21 单帧停止、BGRA 复用只有提取生产代码的 C++ 替身夹具，Windows 真机解码、旋转与延迟未验证 |
 | Windows 系统能力 | 睡眠 / 唤醒 / 锁屏 / 解锁 / 屏保、`WM_DISPLAYCHANGE`、通知区；隐私应用从 App Paths 与 Uninstall 注册表枚举，图标经 `IShellItemImageFactory` 取 96px，DLL 图标缓存上限 256 条 / 8 MiB；`LockFileEx` 实例锁；`SetActivationPolicy` 为幂等等价语义 | 用户确认；图标缓存上限仅匿名 C++ 夹具，真实提取耗时未测 |
+| Linux 捕获（GNOME 46 试点） | 纯 Go `linux.Capture` 经会话 D-Bus 调用显式安装的 GNOME Shell 46 扩展，每次取主显示器一张 PNG（可选鼠标），Go 按目标高度缩放为 JPEG，以一帧一文件的段原子落盘；令牌、会话 / 锁屏 / 睡眠判定与失败关闭隐私策略见 [Linux 决策 §7](../decisions/recording-screen-capture-linux.md#7-决策gnome-46-wayland-配套扩展离散截图试点)：屏蔽名单非空时只有前台命中写脱敏帧，其余拒绝截图；扩展未启用时返回 `unsupported`，不回退持续流。无 System 事件，锁屏 / 睡眠或「名单非空且前台未命中」时截图被拒绝，recorder 保持 `capturing` 重试并会触发缺帧告警（据代码推断） | 匿名 Go / Node 夹具；协作者报告的 Linux 实测见下方验证记录。本仓库 macOS 环境只做了 Linux 交叉 vet 与测试编译。真实用户桌面关窗十分钟、真实锁屏 / 睡眠、多屏缩放 / 旋转与长期观察**未验收** |
+| Linux 应用列表 | `linux.ApplicationInspector` 按 `XDG_DATA_HOME` → `XDG_DATA_DIRS`（默认 `~/.local/share`、`/usr/local/share:/usr/share`）读取 desktop entry，ID 为带 `.desktop` 后缀的 desktop-file ID（用户目录优先）；过滤 `Hidden` / `NoDisplay` / `OnlyShowIn` / `NotShowIn` / 缺失的 `TryExec`，名称按请求语言本地化，从不执行 `Exec`；作为可选 `ApplicationLister` 提供列表，不依赖 System；手动选择只接受已注册的 `.desktop`；图标为空，由 UI 回退 | 匿名目录夹具；真实 Wails 页面、手动选择对话框与隐私配置重启读回未验证 |
+| Linux 关窗恢复 | 关窗隐藏窗口、录制继续；Wails SystemTray 提供图标、「打开 Daygo」与退出，文案沿用九语言状态栏资源，见 [Linux 决策 §8](../decisions/recording-screen-capture-linux.md#8-决策linux-关窗恢复入口wails-systemtray)。GNOME 需 AppIndicator 扩展，否则关窗后无恢复入口 | 菜单夹具 `TestResidentTrayLocaleUpdateKeepsRecoveryItems`（需 `daygo_desktop,server` 标签，不在 `gate.sh` 内）12-03 在 macOS 通过；真实托盘关窗重开、语言切换与退出收尾**未验收** |
+| 捕获服务不可用 | 平台权限查询失败（如 Linux 扩展未启用）时，`GetRecordingState` 仍返回 recorder 状态与所有权，`permission=unknown` 并附脱敏 `reason`；前端录制控件显示「服务不可用」，点击弹出说明与「重新检查」，`capture_unsupported` 时附 GNOME 扩展启用提示；store 拒绝开始 / 恢复，重新查询成功后恢复。与缺帧告警同时出现时以服务不可用为准，缺帧告警暂不显示 | Go 绑定夹具与前端 store / SSR 组件夹具（含两者同时出现的优先级）；真实 Wails 呈现未验证 |
 | recorder 状态机 | `idle → starting → capturing`，`paused` 可自动恢复；Capture 前写 pending intent，完成后幂等提交；暂停时在途帧 `Abandon`；连续失败保持 `capturing` 并按间隔重试，`GetRecordingState.reason` 只含稳定错误码 / 类别；系统暂停与在途追加串行收尾，收尾失败保留活跃路径、阻止自动恢复、手动 Resume 可重试；唤醒 5 秒、解锁 0.5 秒恢复 | 用户确认；真实 Windows 捕获故障的根因与 WC-8 长时观察无记录 |
 | 缺帧看门狗（AUD-02） | 独立监控 `capturing`；以进入该状态或帧提交的较晚时间为起点，超过当前间隔 5 倍后发一次 `recording:warning`，`GetRecordingState.warning` 可读；帧提交或离开该状态清除，状态栏与 macOS 面板复用现有警告样式；WebView 订阅 `recording:warning` 并在带 `lastFrameAtTs` 的状态事件时重读清除，侧栏录制控件与时间线今日视图展示分钟级缺帧告警与「查看诊断」跳转 | 匿名阻塞 Capture / 虚拟时钟、Go 绑定 / 原生呈现入口与前端 store / 边界解析夹具；真实故障注入、连续一天的睡眠 / 锁屏 / 暂停 / 隐私占位回归与真实 Wails WebView 呈现未经用户确认 |
 | 启动与恢复 | 启动时 `Captures().Reconcile` 先于分析流水线运行：提交已落盘 intent、丢弃缺文件或缺 moov 的残段；`maybeAutoStartRecording` 需捕获所有权、屏幕授权、路由主 Provider 三者齐备；手动停止不跨重启保存（AUD-04，用户决定保持） | 用户确认 |
@@ -40,7 +45,8 @@
 | 测试专用绑定 | `production` 且无 `daygo_test_tools` 时 `CaptureTest`、`OpenCaptureTestFolder`、`ClearHistoryData` 返回 `permission_denied`，`PollSystemEvents` 返回空列表；`VITE_DAYGO_TEST_TOOLS=1` 构建保留测试页 | 三种构建标签下 `internal/app` 测试通过；Windows 构建脚本断言未在 Windows 主机运行，未在已安装正式包上实测 |
 | Windows 录制目录迁移 | 停写、分段收尾后复制到空目录，状态与有效目录持久化，重启续做复制或旧目录清理；recorder 以 `storage_migration` 停止并按原状态恢复，`GetRecordingState.stopCause` 仅在 `idle` 时提供；持写锁宿主按设置代次缓存已校验的媒体根 | 用户确认；11-21 媒体根缓存只有 Go 夹具 |
 
-**未实现**：真实空闲采样（分段与 legacy 路径都写 NULL，AUD-01）；Linux Capture（`unsupported`）/ System（nil）；
+**未实现**：真实空闲采样（分段与 legacy 路径都写 NULL，AUD-01）；Linux System（nil：系统事件、通知、自启、
+显示器枚举）、Linux 画面级应用排除、GNOME 46 以外的 Linux 捕获（X11、其它 GNOME 版本与桌面）；
 darwin `System.Displays` / `FrontmostApplication` 返回 `ErrCapabilityUnavailable`（无业务消费者）。
 
 **已知未解决问题**：2026-10-01 用户报告“红叉关窗 → Dock 软退出 → 重开 → 切到其他应用 →
@@ -76,7 +82,8 @@ internal/storage。recording 协调 System 公共端口，daily 自行交付通�
 
 1. 空闲采样：先在 `System` 或 `Capture` 端口落定采样决策（09 §9.8），再按 AUD-01 的输入验证。
 2. 缺帧看门狗：后端、原生状态栏与 WebView 告警呈现已接入，待实机故障注入与连续一天回归验收（AUD-02）。
-3. Linux Capture / System：按 [Linux 截图决策](../decisions/recording-screen-capture-linux.md) 逐项推进。
+3. Linux：GNOME 46 试点先做真实桌面 G-host 验收（关窗十分钟、托盘重开、锁屏 / 睡眠、多屏）；
+   System 与其它桌面按 [Linux 截图决策](../decisions/recording-screen-capture-linux.md) 逐项推进。
 4. 状态栏正式形态：补 09 §9.8 #5 决策记录，并对 12-02 面板做真实宿主回归。
 
 ## 验收、阻塞与回退
@@ -112,5 +119,15 @@ G-host / G-native 失败限制原生接入与大规模 UI；核心状态机、fi
 - **状态栏面板（2026-12-02）**：`CGO_ENABLED=1 go test -race -count=1 ./internal/app -run TestStatusPanel`
   覆盖 4 点换日、跨界裁剪、取消与过期写入、串行刷新和完成排序；`native/darwin/system-smoke.sh`
   覆盖面板对齐、收起、陈旧快照丢弃与勾选回调。未验证边界见上表。
+- **Linux（2026-12-01–03）**：
+  - 本仓库（macOS arm64，Go 1.26.10）合入后：`./scripts/gate.sh` 通过，其中含 9 项扩展 Node 夹具与
+    前端服务不可用 / 缺帧优先级夹具；`GOOS=linux GOARCH=amd64|arm64 CGO_ENABLED=0 go vet ./internal/...`
+    通过，`internal/platform/linux` 与 `internal/app` 的 Linux 测试二进制可编译。`internal/platform/linux`
+    的 Go 测试只能在 Linux 主机运行，此处**未运行**。
+  - 协作者在 Ubuntu 24.04 amd64 / Go 1.26.11 上报告（详细记录见 `f376572` 版本的本执行册，该段后被
+    `8c7599c` 移除）：Go 夹具覆盖 JPEG / 尺寸上限 / 取消 / 不覆盖 / 令牌 / 脱敏段，以及真实 SQLite +
+    recorder + Media 闭环；无头 GNOME 46 虚拟桌面中扩展启用后生成可解码非黑 JPEG，错误令牌与非空
+    隐私名单被拒绝；在其日常会话短时运行时录制处于 capturing 且一分钟落库 2 帧；本机 desktop entry
+    读取 72 个应用；托盘菜单夹具通过。这些不替代 G-host 关窗十分钟、真实睡眠 / 锁屏与多屏验收。
 - **Windows**：Windows 11 双屏机器完成过原生与 Go cgo 的非黑 JPEG smoke；其余 Windows 已实现能力为
   用户确认，未附 WC 矩阵逐项结果。11-21 之后的 Windows 改动只有 macOS 上的替身夹具与交叉编译。
