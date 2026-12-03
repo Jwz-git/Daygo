@@ -100,7 +100,7 @@ class SourceContract(unittest.TestCase):
 class InstallerFixture(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="daygo-installer-fixture-")
-        self.addCleanup(self.temp.cleanup)
+        self.addCleanup(self.cleanup_temp)
         self.root = Path(self.temp.name)
         self.product = "DaygoFixture" + uuid.uuid4().hex
         self.key = "Software\\DaygoInstallerFixtures\\" + self.product
@@ -129,6 +129,18 @@ class InstallerFixture(unittest.TestCase):
                 "Programs" / self.product, ignore_errors=True))
             self.addCleanup(lambda: (Path(os.environ["APPDATA"]) /
                 "Microsoft/Windows/Start Menu/Programs" / (self.product + ".lnk")).unlink(missing_ok=True))
+
+    def cleanup_temp(self):
+        # The ARM64 runner can temporarily deny deleting a just-run installer.
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                self.temp.cleanup()
+                return
+            except PermissionError as error:
+                if getattr(error, "winerror", None) not in (5, 32, 33) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.1)
 
     def compile(self, scope="user", expect_success=True, wait_ticks=None, arch=FIXTURE_ARCH):
         prefix = "/" if os.name == "nt" else "-"
