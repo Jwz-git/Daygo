@@ -22,6 +22,6 @@ Secret Service 命令行客户端。安装不启动应用、不启用 GNOME 扩�
 本地 Ubuntu 24.04 amd64 / Go 1.26.11 已通过真实打包、解包、桌面入口、动态依赖及校验和检查。
 [CI run 47000275883](https://github.com/Jwz-git/Daygo/actions/runs/47000275883)（`8f75d38`）
 已在 amd64 / arm64 分别完成真实构建、校验和检查、系统安装、动态依赖检查和卸载。
-上述 CI 使用旧文件名。新文件名的正式 Release 上传尚未实跑。
+[新包名 CI](https://github.com/Jwz-git/Daygo/actions/runs/47036264794)（`56198b3`）在两种 Ubuntu 24.04 架构上打包并验证 SHA-256、安装、动态依赖与卸载。新包名的正式 Release 上传待验证。
 这些检查不覆盖真实桌面启动、捕获、常驻生命周期、钥环或跨版本升级；仍须 G-host / G-native 验收。
 回退时移除 Linux job 与打包入口即可，其他平台发布链和用户数据格式不变。
