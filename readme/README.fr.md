@@ -149,7 +149,6 @@ Pour signaler un problème, ouvrez une [Issue](https://github.com/Jwz-git/Daygo/
 
 ## Feuille de route
 
-- Développement d’un système de plugins
 - Linux : validation sur un bureau réel du pilote de capture GNOME 46, ainsi qu’événements système, notifications, lancement à l’ouverture de session et autres bureaux
 
 ---

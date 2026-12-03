@@ -149,7 +149,6 @@ Para reportar problemas abre un [Issue](https://github.com/Jwz-git/Daygo/issues)
 
 ## Próximos planes
 
-- Desarrollo del sistema de plugins
 - Linux: aceptación en un escritorio real del piloto de captura en GNOME 46, además de eventos del sistema, notificaciones, inicio automático y otros escritorios
 
 ---

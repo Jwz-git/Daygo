@@ -149,7 +149,6 @@ To report bugs, open an [Issue](https://github.com/Jwz-git/Daygo/issues) with yo
 
 ## Roadmap
 
-- Plugin system development
 - Linux: real-desktop acceptance of the GNOME 46 capture pilot, plus system events, notifications, launch at login, and other desktops
 
 ---
