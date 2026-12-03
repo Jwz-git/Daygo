@@ -1,10 +1,14 @@
 param(
     [switch]$RunSmoke,
-    [switch]$RequirePrivacyAdapter
+    [switch]$RequirePrivacyAdapter,
+    [ValidateSet('amd64', 'arm64')][string]$Arch = 'amd64'
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'toolchain.ps1')
+$toolchain = Get-DaygoWindowsToolchain -Arch $Arch
+$runtimeFlags = $toolchain.RuntimeFlags
 
 $RootDir = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Source = Join-Path $PSScriptRoot 'Sources\daygo_capture.cpp'
@@ -15,7 +19,7 @@ $SystemSource = Join-Path $PSScriptRoot 'Sources\daygo_system.cpp'
 $StatusItemSource = Join-Path $PSScriptRoot 'Sources\daygo_status_item.cpp'
 $SegmentSource = Join-Path $PSScriptRoot 'Sources\daygo_segment.cpp'
 $IncludeDir = Join-Path $RootDir 'native\include'
-$OutDir = Join-Path $RootDir 'build\native\windows\amd64'
+$OutDir = Join-Path $RootDir "build\native\windows\$Arch"
 $Object = Join-Path $OutDir 'daygo_capture.o'
 $ApplicationObject = Join-Path $OutDir 'daygo_application_proxy.o'
 $SystemObject = Join-Path $OutDir 'daygo_system.o'
@@ -51,11 +55,10 @@ function Get-DaygoSHA256 {
     }
 }
 
-if (-not (Get-Command g++ -ErrorAction SilentlyContinue)) {
-    throw 'MinGW-w64 g++ is required but was not found in PATH.'
-}
-if (-not (Get-Command ar -ErrorAction SilentlyContinue)) {
-    throw 'MinGW-w64 ar is required but was not found in PATH.'
+foreach ($tool in @($toolchain.CXX, $toolchain.Ar)) {
+    if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+        throw "The Windows/$Arch compiler tool $tool is required in PATH."
+    }
 }
 
 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
@@ -74,12 +77,12 @@ if ((Get-DaygoSHA256 -Path $WinSparkleArchive) -ne $WinSparkleSHA256) {
 if (-not (Test-Path -LiteralPath $WinSparkleDir -PathType Container)) {
     Expand-Archive -LiteralPath $WinSparkleArchive -DestinationPath $WinSparkleDir -Force
 }
-$WinSparkleDLL = Get-ChildItem -LiteralPath $WinSparkleDir -Filter 'WinSparkle.dll' -File -Recurse |
-    Where-Object { $_.FullName -match '(x64|amd64)' } | Select-Object -First 1
-if (-not $WinSparkleDLL) {
-    throw 'WinSparkle x64 DLL was not found in the verified archive.'
+$WinSparkleDLL = Join-Path $WinSparkleDir "WinSparkle-$WinSparkleVersion\$($toolchain.SparkleDir)\Release\WinSparkle.dll"
+if (-not (Test-Path -LiteralPath $WinSparkleDLL -PathType Leaf)) {
+    throw "WinSparkle $Arch DLL was not found in the verified archive."
 }
-Copy-Item -LiteralPath $WinSparkleDLL.FullName -Destination (Join-Path $BinDir 'WinSparkle.dll') -Force
+Assert-DaygoWindowsBinary -Path $WinSparkleDLL -Arch $Arch
+Copy-Item -LiteralPath $WinSparkleDLL -Destination (Join-Path $BinDir 'WinSparkle.dll') -Force
 
 # Windows.Graphics.Capture's window-exclusion interface requires the 26100 SDK.
 # Keep that privacy adapter optional so contributors with an older SDK can still
@@ -93,21 +96,25 @@ $InstalledNativeDLL = Join-Path $BinDir 'daygo_windows_native.dll'
 if ($PrivacyHeader) {
     $VsWhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     if (-not (Test-Path -LiteralPath $VsWhere -PathType Leaf)) {
-        throw 'Visual Studio 2022 with the Desktop development with C++ workload is required.'
+        throw 'Visual Studio with the Desktop development with C++ workload is required.'
     }
-    $VisualStudio = (& $VsWhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
+    $component = if ($Arch -eq 'arm64') { 'Microsoft.VisualStudio.Component.VC.Tools.ARM64' } else { 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64' }
+    $VisualStudio = & $VsWhere -latest -products '*' -requires $component -property installationPath | Select-Object -First 1
     if (-not $VisualStudio) {
-        throw 'Visual Studio 2022 C++ tools were not found.'
+        throw "Visual Studio C++ tools for $Arch were not found."
     }
-    $VCVars = Join-Path $VisualStudio 'VC\Auxiliary\Build\vcvars64.bat'
+    $VCVars = Join-Path ($VisualStudio.Trim()) 'VC\Auxiliary\Build\vcvarsall.bat'
     if (-not (Test-Path -LiteralPath $VCVars -PathType Leaf)) {
-        throw 'vcvars64.bat was not found in the selected Visual Studio installation.'
+        throw 'vcvarsall.bat was not found in the selected Visual Studio installation.'
     }
-    $NativeCompile = '"{0}" >nul && cl.exe /nologo /std:c++20 /utf-8 /EHsc /O2 /MT /LD /DUNICODE /D_UNICODE /I"{1}" "{2}" "{6}" /Fo:"{3}" /Fe:"{4}" d3d11.lib dxgi.lib windowsapp.lib runtimeobject.lib windowscodecs.lib ole32.lib user32.lib shell32.lib bcrypt.lib version.lib gdi32.lib onecoreuap.lib advapi32.lib /link /IMPLIB:"{5}"' -f $VCVars, $IncludeDir, $NativeSource, $NativeObjectDir, $NativeDLL, $NativeImportLibrary, $NotificationSource
+    $HostArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant().Replace('x64', 'amd64')
+    $CompilerArch = if ($HostArch -eq $Arch) { $Arch } else { "${HostArch}_$Arch" }
+    $NativeCompile = '"{0}" {7} >nul && cl.exe /nologo /std:c++20 /utf-8 /EHsc /O2 /MT /LD /DUNICODE /D_UNICODE /I"{1}" "{2}" "{6}" /Fo:"{3}" /Fe:"{4}" d3d11.lib dxgi.lib windowsapp.lib runtimeobject.lib windowscodecs.lib ole32.lib user32.lib shell32.lib bcrypt.lib version.lib gdi32.lib onecoreuap.lib advapi32.lib /link /IMPLIB:"{5}"' -f $VCVars, $IncludeDir, $NativeSource, $NativeObjectDir, $NativeDLL, $NativeImportLibrary, $NotificationSource, $CompilerArch
     & $env:ComSpec /d /s /c $NativeCompile
     if ($LASTEXITCODE -ne 0) {
         throw "C++/WinRT native adapter compilation failed ($LASTEXITCODE)."
     }
+    Assert-DaygoWindowsBinary -Path $NativeDLL -Arch $Arch
     Copy-Item -LiteralPath $NativeDLL -Destination $InstalledNativeDLL -Force
 } else {
     Remove-Item -LiteralPath $NativeDLL, $InstalledNativeDLL -Force -ErrorAction SilentlyContinue
@@ -118,32 +125,32 @@ if ($PrivacyHeader) {
     Write-Warning $Message
 }
 
-& g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -DDAYGO_CAPTURE_BUILD=1 -I $IncludeDir -c $Source -o $Object
+& $toolchain.CXX -std=c++17 -O2 -Wall -Wextra -Wpedantic -DDAYGO_CAPTURE_BUILD=1 -I $IncludeDir -c $Source -o $Object
 if ($LASTEXITCODE -ne 0) {
     throw "C++ compilation failed ($LASTEXITCODE)."
 }
 
-& g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -DDAYGO_APPLICATION_BUILD=1 -I $IncludeDir -c $ApplicationSource -o $ApplicationObject
+& $toolchain.CXX -std=c++17 -O2 -Wall -Wextra -Wpedantic -DDAYGO_APPLICATION_BUILD=1 -I $IncludeDir -c $ApplicationSource -o $ApplicationObject
 if ($LASTEXITCODE -ne 0) {
     throw "C++ application ABI proxy compilation failed ($LASTEXITCODE)."
 }
 
-& g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -I $IncludeDir -c $SystemSource -o $SystemObject
+& $toolchain.CXX -std=c++17 -O2 -Wall -Wextra -Wpedantic -I $IncludeDir -c $SystemSource -o $SystemObject
 if ($LASTEXITCODE -ne 0) {
     throw "C++ system event compilation failed ($LASTEXITCODE)."
 }
 
-& g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -I $IncludeDir -c $StatusItemSource -o $StatusItemObject
+& $toolchain.CXX -std=c++17 -O2 -Wall -Wextra -Wpedantic -I $IncludeDir -c $StatusItemSource -o $StatusItemObject
 if ($LASTEXITCODE -ne 0) {
     throw "C++ status item compilation failed ($LASTEXITCODE)."
 }
 
-& g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -DDAYGO_CAPTURE_STATIC=1 -I $IncludeDir -c $SegmentSource -o $SegmentObject
+& $toolchain.CXX -std=c++17 -O2 -Wall -Wextra -Wpedantic -DDAYGO_CAPTURE_STATIC=1 -I $IncludeDir -c $SegmentSource -o $SegmentObject
 if ($LASTEXITCODE -ne 0) {
     throw "C++ Media Foundation segment compilation failed ($LASTEXITCODE)."
 }
 
-& ar rcs $Archive $Object $ApplicationObject $SystemObject $StatusItemObject $SegmentObject
+& $toolchain.Ar rcs $Archive $Object $ApplicationObject $SystemObject $StatusItemObject $SegmentObject
 if ($LASTEXITCODE -ne 0) {
     throw "Static archive creation failed ($LASTEXITCODE)."
 }
@@ -156,10 +163,10 @@ if ($RunSmoke) {
     $SmokeOutputDir = Join-Path $RootDir 'temp'
     $SmokeOutput = Join-Path $SmokeOutputDir 'windows-capture-smoke.jpg'
     New-Item -ItemType Directory -Path $SmokeOutputDir -Force | Out-Null
-    & g++ -std=c++17 -O2 $SmokeSource $Archive -I $IncludeDir `
+    & $toolchain.CXX -std=c++17 -O2 $SmokeSource $Archive -I $IncludeDir `
         -ld3d11 -ldxgi -ldxguid -lole32 -loleaut32 -lwindowscodecs `
         -luser32 -lgdi32 -ladvapi32 -lmfplat -lmfreadwrite -lmfuuid `
-        -static-libgcc -static-libstdc++ -o $SmokeBinary
+        @runtimeFlags -o $SmokeBinary
     if ($LASTEXITCODE -ne 0) {
         throw "Smoke executable link failed ($LASTEXITCODE)."
     }
@@ -173,8 +180,8 @@ if ($RunSmoke) {
 
     $SystemSmokeSource = Join-Path $PSScriptRoot 'system_smoke.cpp'
     $SystemSmokeBinary = Join-Path $OutDir 'daygo-system-smoke.exe'
-    & g++ -std=c++17 -O2 $SystemSmokeSource $Archive -I $IncludeDir `
-        -lwtsapi32 -lshell32 -luser32 -static-libgcc -static-libstdc++ -o $SystemSmokeBinary
+    & $toolchain.CXX -std=c++17 -O2 $SystemSmokeSource $Archive -I $IncludeDir `
+        -lwtsapi32 -lshell32 -luser32 @runtimeFlags -o $SystemSmokeBinary
     if ($LASTEXITCODE -ne 0) {
         throw "System event smoke executable link failed ($LASTEXITCODE)."
     }

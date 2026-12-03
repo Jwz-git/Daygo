@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { getReleaseDownloads, loadReleaseDownloads } from '../src/downloads.js';
 
 const page = 'https://github.com/Jwz-git/Daygo/releases/latest';
-const fallback = { macos: page, windows: page };
+const fallback = { macos: page, windows: page, windowsArm64: page };
 const base = 'https://github.com/Jwz-git/Daygo/releases/download/';
 function release(version = '1.2.3') {
   const tag_name = `v${version}`;
@@ -21,15 +21,28 @@ test('matches each platform installer and follows a new release without a pinned
     assert.deepEqual(getReleaseDownloads(release(version)), {
       macos: `${base}v${version}/Daygo-${version}-arm64.dmg`,
       windows: `${base}v${version}/Daygo-${version}-amd64-installer.exe`,
+      windowsArm64: page,
     });
   }
+});
+
+test('prefers the Universal DMG and exposes the ARM64 installer separately', () => {
+  const input = release();
+  for (const name of ['Daygo-1.2.3-universal.dmg', 'Daygo-1.2.3-arm64-installer.exe']) {
+    input.assets.push({ name, state: 'uploaded', size: 100, browser_download_url: `${base}v1.2.3/${name}` });
+  }
+  assert.deepEqual(getReleaseDownloads(input), {
+    macos: `${base}v1.2.3/Daygo-1.2.3-universal.dmg`,
+    windows: `${base}v1.2.3/Daygo-1.2.3-amd64-installer.exe`,
+    windowsArm64: `${base}v1.2.3/Daygo-1.2.3-arm64-installer.exe`,
+  });
 });
 
 test('a missing or still uploading installer falls back independently', () => {
   const input = release();
   input.assets[1].state = 'starter';
   assert.deepEqual(getReleaseDownloads(input), {
-    macos: `${base}v1.2.3/Daygo-1.2.3-arm64.dmg`, windows: page,
+    macos: `${base}v1.2.3/Daygo-1.2.3-arm64.dmg`, windows: page, windowsArm64: page,
   });
   input.assets = [];
   assert.deepEqual(getReleaseDownloads(input), fallback);

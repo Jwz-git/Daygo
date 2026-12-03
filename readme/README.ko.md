@@ -86,10 +86,11 @@ Daygo는 **macOS**와 **Windows**용 로컬 우선 업무 기록·회고 도구�
 
 | 플랫폼 | OS 및 아키텍처 | 패키지 |
 |---|---|---|
-| macOS | macOS 14+, Apple Silicon(`arm64`) | `Daygo-<버전>-arm64.dmg` |
-| Windows | Windows 11 24H2+(build 26100+), x64(`amd64`) | `Daygo-<버전>-amd64-installer.exe` |
+| macOS | macOS 14+, Apple Silicon / Intel | `Daygo-<버전>-universal.dmg` |
+| Windows | Windows 11 24H2+(build 26100+), `amd64` / `arm64` | `Daygo-<버전>-amd64-installer.exe` / `Daygo-<버전>-arm64-installer.exe` |
+| Linux | Ubuntu 24.04, `amd64` / `arm64` | `Daygo-<버전>-ubuntu-24.04-amd64.deb` / `Daygo-<버전>-ubuntu-24.04-arm64.deb` |
 
-macOS가 주력 개발 플랫폼이며 Windows는 x64 설치 프로그램을 제공합니다. 그 외 아키텍처용 릴리스 패키지는 아직 제공되지 않으며, Linux용 Ubuntu 24.04 `.deb`는 릴리스 워크플로에 연결되었지만 아직 릴리스로 배포되지 않았습니다. 소스 코드는 배포판보다 앞서 있을 수 있으며, 구현 상태는 [모듈 현황표](../docs/09-roadmap.md#91-模块总表), 서명·공증·설치 기록은 [설치 및 업데이트](../docs/modules/delivery.md)를 참고하세요.
+릴리스 워크플로는 아래 패키지를 생성합니다. 기존 릴리스는 이전 파일명을 사용하거나 일부 아키텍처만 제공할 수 있습니다. 소스 코드는 배포판보다 앞서 있을 수 있으며, 구현 상태는 [모듈 현황표](../docs/09-roadmap.md#91-模块总表), 서명·공증·설치 기록은 [설치 및 업데이트](../docs/modules/delivery.md)를 참고하세요.
 
 ---
 

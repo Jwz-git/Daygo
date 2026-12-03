@@ -3,7 +3,7 @@ import './styles.css';
 import { createApp, mountDaily, mountWeekly, mountChat } from './app.js';
 import { CARDS, CATS } from './data.js';
 import { t, L, getLang, setLang, onLang, fmt12 } from './i18n.js';
-import { loadReleaseDownloads } from './downloads.js';
+import { loadReleaseDownloads, RELEASE_PAGE } from './downloads.js';
 import { createFrameLoop, createScrollActivity } from './motion.js';
 import { createSkyPainter } from './sky.js';
 
@@ -23,6 +23,7 @@ loadReleaseDownloads().then((downloads) => {
   $$('a[data-download]').forEach((anchor) => {
     const url = downloads[anchor.dataset.download];
     if (url) anchor.href = url;
+    if (anchor.dataset.download === 'windowsArm64') anchor.hidden = url === RELEASE_PAGE;
   });
 });
 

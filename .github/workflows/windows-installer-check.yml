@@ -6,7 +6,12 @@ on:
     paths:
       - scripts/windows-installer/**
       - scripts/package-windows.ps1
+      - scripts/windows-common.ps1
+      - scripts/test-build-flags.ps1
       - scripts/generate-appcast.py
+      - native/windows/**
+      - native/include/**
+      - .github/actions/setup-windows-arm64/**
       - internal/platform/windows/updater*.go
       - build/windows/icon.ico
       - go.mod
@@ -15,7 +20,12 @@ on:
     paths:
       - scripts/windows-installer/**
       - scripts/package-windows.ps1
+      - scripts/windows-common.ps1
+      - scripts/test-build-flags.ps1
       - scripts/generate-appcast.py
+      - native/windows/**
+      - native/include/**
+      - .github/actions/setup-windows-arm64/**
       - internal/platform/windows/updater*.go
       - build/windows/icon.ico
       - go.mod
@@ -53,6 +63,7 @@ jobs:
             (Join-Path $PWD 'scripts/package-windows.ps1'), [ref]$tokens, [ref]$parseErrors) | Out-Null
           if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
           if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) { throw 'NSIS compiler missing' }
+          .\scripts\test-build-flags.ps1
           python scripts/windows-installer/test_installer.py
           if ($LASTEXITCODE -ne 0) { throw 'Installer fixtures failed' }
       - name: Verify updater callback and launch contracts without native UI
@@ -64,3 +75,32 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Updater contracts failed' }
           go vet ./internal/platform/windows
           if ($LASTEXITCODE -ne 0) { throw 'Updater static checks failed' }
+
+  package-arm64:
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          architecture: arm64
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          architecture: arm64
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: ./.github/actions/setup-windows-arm64
+      - name: Build and verify ARM64 installer
+        shell: pwsh
+        run: |
+          .\scripts\package-windows.ps1 -Version 0.0.0 -Arch arm64
+          if (-not (Test-Path -LiteralPath 'dist\Daygo-0.0.0-arm64-installer.exe' -PathType Leaf)) {
+            throw 'ARM64 installer missing'
+          }
+      - name: Run anonymous ARM64 install, update and uninstall fixtures
+        shell: pwsh
+        run: |
+          $env:DAYGO_INSTALLER_FIXTURE_ARCH = 'arm64'
+          python scripts/windows-installer/test_installer.py
+          if ($LASTEXITCODE -ne 0) { throw 'ARM64 installer fixtures failed' }

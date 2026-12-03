@@ -1,7 +1,7 @@
 ﻿# ─────────────────────────────────────────────────────────────
 # Daygo Windows Packager
 #
-# Builds a windows/amd64 release, wraps it in an NSIS installer
+# Builds a Windows amd64 or arm64 release, wraps it in an NSIS installer
 # (Go + NSIS) and optionally Authenticode-signs the artifacts.
 # The bash counterpart for macOS is scripts/package-macos.sh; this script
 # follows the same steps (build → verify → sign → installer → sign installer)
@@ -32,7 +32,8 @@ param(
     [string]$Version = 'dev',
     [switch]$RunSmoke,
     [ValidateSet('machine', 'user')]
-    [string]$InstallScope = 'machine'
+    [string]$InstallScope = 'machine',
+    [ValidateSet('amd64', 'arm64')][string]$Arch = 'amd64'
 )
 
 Set-StrictMode -Version Latest
@@ -43,7 +44,6 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'windows-common.ps1')
 
 $AppName = 'Daygo'
-$Arch = 'amd64'
 
 # ─────────────────────────────────────────────────────────────
 # Signing configuration (all optional; unset means an unsigned build)
@@ -81,7 +81,8 @@ $DistDir = Join-Path $DaygoRootDir 'dist'
 $InfoJson = Join-Path $DaygoRootDir 'build\windows\info.json'
 $InstallerProject = Join-Path $DaygoRootDir 'build\windows\installer\project.nsi'
 $InstallerProjectSource = Join-Path $DaygoRootDir 'scripts\windows-installer\project.nsi'
-$AcceptanceManifest = Join-Path $DistDir 'windows-package.json'
+$ManifestName = if ($Arch -eq 'amd64') { 'windows-package.json' } else { 'windows-package-arm64.json' }
+$AcceptanceManifest = Join-Path $DistDir $ManifestName
 
 if ($Version -ne 'dev' -and $Version -notmatch '^\d+\.\d+\.\d+$') {
     throw "Version must be 'dev' or three numeric components (for example 0.1.0): $Version"
@@ -210,9 +211,6 @@ Write-Step 'Cleaning old builds'
 if (Test-Path -LiteralPath $BinDir) {
     Remove-Item -LiteralPath $BinDir -Recurse -Force
 }
-if (Test-Path -LiteralPath $DistDir) {
-    Remove-Item -LiteralPath $DistDir -Recurse -Force
-}
 New-Item -ItemType Directory -Path $DistDir -Force | Out-Null
 
 Write-Success 'Workspace cleaned'
@@ -223,7 +221,7 @@ Write-Success 'Workspace cleaned'
 
 Write-Step 'Building Windows native components'
 
-Initialize-DaygoWindowsNative -RunSmoke:$RunSmoke
+Initialize-DaygoWindowsNative -RunSmoke:$RunSmoke -Arch $Arch
 
 Write-Success 'Windows native components ready'
 
@@ -253,7 +251,7 @@ foreach ($includeName in @('languages.nsh', 'safeguards.nsh', 'wails_tools.nsh')
 }
 
 $buildVersion = if ($Version -eq 'dev') { '0.0.0' } else { $Version }
-Build-DaygoWindowsDesktop -Version $buildVersion
+Build-DaygoWindowsDesktop -Version $buildVersion -Arch $Arch
 $bootstrapperDirectory = Join-Path $InstallerTargetDir 'tmp'
 New-Item -ItemType Directory -Path $bootstrapperDirectory -Force | Out-Null
 Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' `
@@ -279,7 +277,7 @@ if (-not (Test-Path -LiteralPath $Dll -PathType Leaf)) {
 if (-not (Test-Path -LiteralPath $UpdaterDll -PathType Leaf)) {
     Stop-WithError "Required WinSparkle updater is missing: $UpdaterDll"
 }
-Assert-DaygoPortableExecutable -Path $Exe
+Assert-DaygoPortableExecutable -Path $Exe -Arch $Arch
 
 Write-Success 'Executable, capture DLL and updater DLL present'
 
@@ -312,7 +310,7 @@ if (-not (Test-Path -LiteralPath $InstallerProject -PathType Leaf)) {
     Stop-WithError "Tracked NSIS project is missing: $InstallerProject"
 }
 
-$makeNsisArgs = @("-DARG_WAILS_AMD64_BINARY=$Exe")
+$makeNsisArgs = @("-DARG_WAILS_$($Arch.ToUpperInvariant())_BINARY=$Exe")
 if ($Version -ne 'dev') {
     $makeNsisArgs += "-DINFO_PRODUCTVERSION=$Version"
 }

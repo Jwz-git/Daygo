@@ -86,10 +86,11 @@ Daygo は **macOS** と **Windows** 向けのローカルファーストな作�
 
 | プラットフォーム | 対応 OS とアーキテクチャ | パッケージ |
 |---|---|---|
-| macOS | macOS 14+、Apple Silicon（`arm64`） | `Daygo-<バージョン>-arm64.dmg` |
-| Windows | Windows 11 24H2+（build 26100+）、x64（`amd64`） | `Daygo-<バージョン>-amd64-installer.exe` |
+| macOS | macOS 14+、Apple Silicon / Intel | `Daygo-<バージョン>-universal.dmg` |
+| Windows | Windows 11 24H2+（build 26100+）、`amd64` / `arm64` | `Daygo-<バージョン>-amd64-installer.exe` / `Daygo-<バージョン>-arm64-installer.exe` |
+| Linux | Ubuntu 24.04, `amd64` / `arm64` | `Daygo-<バージョン>-ubuntu-24.04-amd64.deb` / `Daygo-<バージョン>-ubuntu-24.04-arm64.deb` |
 
-macOS がメイン開発プラットフォームであり、Windows は x64 インストーラーを提供しています。その他のアーキテクチャ向けリリースインストーラーは未提供です。Linux 向けの Ubuntu 24.04 `.deb` はリリースワークフローに組み込み済みですが、まだリリースとして公開されていません。ソースコードはリリース版より先行している場合があるため、実装状況は [モジュール総表](../docs/09-roadmap.md#91-模块总表)、署名・公証・更新の検証記録は [インストールと更新](../docs/modules/delivery.md) を参照してください。
+リリースワークフローは以下のパッケージを生成します。公開済みのバージョンでは、ファイル名や提供するアーキテクチャが異なる場合があります。 ソースコードはリリース版より先行している場合があるため、実装状況は [モジュール総表](../docs/09-roadmap.md#91-模块总表)、署名・公証・更新の検証記録は [インストールと更新](../docs/modules/delivery.md) を参照してください。
 
 ---
 

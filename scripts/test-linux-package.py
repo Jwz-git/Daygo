@@ -12,11 +12,39 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class LinuxPackage(unittest.TestCase):
+    def test_tag_packaging_contract(self):
+        workflow = (ROOT / '.github/workflows/publish-release.yml').read_text()
+        prepare = workflow.split('  prepare:\n', 1)[1].split('\n  macos:', 1)[0]
+        check = textwrap.dedent(prepare.split('        run: |\n', 1)[1])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            scripts = root / 'scripts'
+            scripts.mkdir()
+            gh = root / 'gh'
+            gh.write_text('#!/bin/sh\ncase "$*" in *isDraft*|*isPrerelease*) echo false ;; esac\n')
+            gh.chmod(0o755)
+            output = root / 'output'
+            env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ['PATH'],
+                       GITHUB_OUTPUT=str(output), RELEASE_TAG='v1.2.3', REPOSITORY='example/fixture')
+            for multiarch, linux_script, expected in (
+                (False, None, ('arm64', 'false', '')),
+                (False, 'linux-', ('arm64', 'false', 'linux')),
+                (True, 'ubuntu-24.04-', ('universal', 'true', 'ubuntu-24.04')),
+            ):
+                with self.subTest(multiarch=multiarch, linux_script=linux_script):
+                    (scripts / 'generate-appcast.py').write_text('--windows-arm64' if multiarch else '--windows')
+                    if linux_script is not None:
+                        (scripts / 'package-linux.sh').write_text(linux_script)
+                    output.write_text('')
+                    subprocess.run(['bash', '-c', check], cwd=root, env=env, check=True)
+                    values = dict(line.split('=', 1) for line in output.read_text().splitlines())
+                    self.assertEqual(tuple(values[key] for key in ('mac_arch', 'windows_arm64', 'linux_platform')), expected)
+
     def test_release_asset_recovery(self):
         workflow = (ROOT / '.github/workflows/publish-release.yml').read_text()
         linux = workflow.split('  linux:\n', 1)[1]
         check = textwrap.dedent(linux.split('        run: |\n', 1)[1].split('\n      - ', 1)[0])
-        asset = 'Daygo-1.2.3-linux-amd64.deb'
+        asset = 'Daygo-1.2.3-ubuntu-24.04-amd64.deb'
         cases = [('', True), (asset, True), (asset + '.sha256', True),
                  (asset + '\n' + asset + '.sha256', False)]
         with tempfile.TemporaryDirectory() as directory:
@@ -27,7 +55,7 @@ class LinuxPackage(unittest.TestCase):
             output = root / 'output'
             env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ['PATH'],
                        GITHUB_OUTPUT=str(output), VERSION='1.2.3', ARCH='amd64',
-                       RELEASE_TAG='v1.2.3', REPOSITORY='example/fixture')
+                       RELEASE_TAG='v1.2.3', REPOSITORY='example/fixture', LINUX_PLATFORM='ubuntu-24.04')
             for assets, build in cases:
                 with self.subTest(assets=assets):
                     output.write_text('')
@@ -62,7 +90,7 @@ chmod +x build/bin/Daygo
             self.assertFalse((root / 'build/bin').exists())
             subprocess.run(['bash', str(script), '1.2.3'], env=env, check=True, capture_output=True)
             arch = subprocess.check_output(['dpkg', '--print-architecture'], text=True).strip()
-            package = root / f'dist/Daygo-1.2.3-linux-{arch}.deb'
+            package = root / f'dist/Daygo-1.2.3-ubuntu-24.04-{arch}.deb'
             for field, expected in [('Package', 'daygo'), ('Version', '1.2.3'), ('Architecture', arch)]:
                 self.assertEqual(subprocess.check_output(['dpkg-deb', '-f', str(package), field], text=True).strip(), expected)
             target = root / 'extracted'

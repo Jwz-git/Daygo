@@ -4,8 +4,11 @@ package windows
 
 /*
 #cgo CFLAGS: -DDAYGO_CAPTURE_STATIC -I${SRCDIR}/../../../native/include
-#cgo LDFLAGS: ${SRCDIR}/../../../build/native/windows/amd64/libdaygo_capture.a
-#cgo LDFLAGS: -ld3d11 -ldxgi -ldxguid -lole32 -loleaut32 -lwindowscodecs -luser32 -lgdi32 -ladvapi32 -lmfplat -lmfreadwrite -lmfuuid -Wl,-Bstatic -lstdc++ -lwinpthread -Wl,-Bdynamic -lgcc -lgcc_eh
+#cgo amd64 LDFLAGS: ${SRCDIR}/../../../build/native/windows/amd64/libdaygo_capture.a
+#cgo arm64 LDFLAGS: ${SRCDIR}/../../../build/native/windows/arm64/libdaygo_capture.a
+#cgo LDFLAGS: -ld3d11 -ldxgi -ldxguid -lole32 -loleaut32 -lwindowscodecs -luser32 -lgdi32 -ladvapi32 -lmfplat -lmfreadwrite -lmfuuid
+#cgo amd64 LDFLAGS: -Wl,-Bstatic -lstdc++ -lwinpthread -Wl,-Bdynamic -lgcc -lgcc_eh
+#cgo arm64 LDFLAGS: -static -lc++ -lunwind
 #include <stdlib.h>
 #include "daygo_capture.h"
 */

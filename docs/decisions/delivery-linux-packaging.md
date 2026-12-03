@@ -13,8 +13,8 @@
 系统包只安装 `/usr/bin/daygo`、桌面入口和图标，依赖系统 GTK4 / WebKitGTK 6.0、
 Secret Service 命令行客户端。安装不启动应用、不启用 GNOME 扩展、不申请捕获权限，
 升级与卸载不操作用户数据库、录制、设置或凭据。GNOME 捕获扩展仍由现有独立安装流程处理。
-安装命令为 `sudo apt install ./Daygo-X.Y.Z-linux-amd64.deb`（arm64 替换架构）。
-每个包附独立 SHA-256 文件；校验和不是发行者签名。
+安装命令为 `sudo apt install ./Daygo-X.Y.Z-ubuntu-24.04-amd64.deb`（arm64 替换架构）。
+文件名标明构建基线，包标识仍是 `daygo`，已有安装可用新版 `.deb` 直接升级。每个包附独立 SHA-256 文件。
 
 ## 验证与回退
 
@@ -22,6 +22,6 @@ Secret Service 命令行客户端。安装不启动应用、不启用 GNOME 扩�
 本地 Ubuntu 24.04 amd64 / Go 1.26.11 已通过真实打包、解包、桌面入口、动态依赖及校验和检查。
 [CI run 47000275883](https://github.com/Jwz-git/Daygo/actions/runs/47000275883)（`8f75d38`）
 已在 amd64 / arm64 分别完成真实构建、校验和检查、系统安装、动态依赖检查和卸载。
-Release 附件上传尚未通过真实 Release 事件验证。
+上述 CI 使用旧文件名。新文件名的正式 Release 上传尚未实跑。
 这些检查不覆盖真实桌面启动、捕获、常驻生命周期、钥环或跨版本升级；仍须 G-host / G-native 验收。
 回退时移除 Linux job 与打包入口即可，其他平台发布链和用户数据格式不变。

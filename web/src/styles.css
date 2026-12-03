@@ -126,6 +126,7 @@ html.is-night .btn--glass:hover { background: rgba(70, 72, 100, 0.55); }
 .hero__en { margin-top: 10px; font-family: var(--serif); font-style: italic; font-size: clamp(22px, 2.4vw, 32px); color: var(--ink-2); animation: rise 1s var(--glide) 760ms both; }
 .hero__sub { margin-top: 14px; font-size: clamp(15px, 1.35vw, 18px); color: var(--ink-2); animation: rise 1s var(--glide) 880ms both; }
 .hero__cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 28px; animation: rise 1s var(--glide) 1000ms both; }
+.hero__cta [hidden] { display: none; }
 .hero__note { margin-top: 14px; color: var(--ink-3); font-size: 12.5px; animation: rise 1s var(--glide) 1100ms both; }
 @keyframes rise { from { opacity: 0; transform: translateY(18px); filter: blur(6px); } }
 .br-sm { display: none; }

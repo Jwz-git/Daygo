@@ -12,7 +12,12 @@ try {
     function Install-DaygoDwarf5Workaround { return $env:GOEXPERIMENT }
     function Invoke-DaygoNative {
         param([string]$FilePath, [string[]]$ArgumentList)
-        if ($ArgumentList[0] -eq 'build') { $script:buildArguments = $ArgumentList }
+        if ($ArgumentList -contains 'syso') { $script:resourceArguments = $ArgumentList }
+        if ($ArgumentList[0] -eq 'build') {
+            $script:buildArguments = $ArgumentList
+            $script:buildArch = $env:GOARCH
+            $script:buildCompiler = $env:CC
+        }
     }
     foreach ($development in @($false, $true)) {
         $env:DAYGO_DEV = if ($development) { '1' } else { '0' }
@@ -37,6 +42,14 @@ try {
     Build-DaygoWindowsDesktop -Version '1.2.3'
     $flags = $buildArguments[[array]::IndexOf($buildArguments, '-ldflags') + 1]
     if ($flags -cnotmatch [regex]::Escape("-X $DaygoVersionSymbol=1.2.3")) { throw "Version stamp missing: $flags" }
+    $previousArch = $env:GOARCH
+    $previousCompiler = $env:CC
+    Build-DaygoWindowsDesktop -Arch arm64
+    $resourceArch = $resourceArguments[[array]::IndexOf($resourceArguments, '-arch') + 1]
+    if ($resourceArch -ne 'arm64' -or $buildArch -ne 'arm64' -or $buildCompiler -ne 'aarch64-w64-mingw32-clang') {
+        throw 'ARM64 resource and cgo target do not match'
+    }
+    if ($env:GOARCH -ne $previousArch -or $env:CC -ne $previousCompiler) { throw 'Build target leaked into the environment' }
     foreach ($malformed in @('1.2 3', '1.2.3 -X other=1', '$(id)')) {
         $script:buildArguments = $null
         $rejected = $false

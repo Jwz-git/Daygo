@@ -86,10 +86,11 @@ Grab the installer for your platform from the [latest GitHub Release](https://gi
 
 | Platform | OS & architecture | Package |
 |---|---|---|
-| macOS | macOS 14+, Apple Silicon (`arm64`) | `Daygo-<version>-arm64.dmg` |
-| Windows | Windows 11 24H2+ (build 26100+), x64 (`amd64`) | `Daygo-<version>-amd64-installer.exe` |
+| macOS | macOS 14+, Apple Silicon / Intel | `Daygo-<version>-universal.dmg` |
+| Windows | Windows 11 24H2+ (build 26100+), `amd64` / `arm64` | `Daygo-<version>-amd64-installer.exe` / `Daygo-<version>-arm64-installer.exe` |
+| Linux | Ubuntu 24.04, `amd64` / `arm64` | `Daygo-<version>-ubuntu-24.04-amd64.deb` / `Daygo-<version>-ubuntu-24.04-arm64.deb` |
 
-macOS is the primary development platform and Windows ships an x64 installer; other architectures do not yet have release packages, and the Ubuntu 24.04 `.deb` for Linux is wired into the release workflow but has not shipped in a release yet. Source code on `test` may be ahead of published releases — see the [module status table](../docs/09-roadmap.md#91-模块总表) for implementation status and [delivery](../docs/modules/delivery.md) for signing, notarization, and installation records.
+The release workflow builds the packages listed below. Existing releases may use older filenames or provide fewer architectures. Source code on `test` may be ahead of published releases — see the [module status table](../docs/09-roadmap.md#91-模块总表) for implementation status and [delivery](../docs/modules/delivery.md) for signing, notarization, and installation records.
 
 ---
 

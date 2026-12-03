@@ -45,6 +45,6 @@ Description: Local-first desktop activity agent
  Desktop shell for Daygo. Capture availability depends on the desktop session
  and separately configured platform integration.
 CONTROL
-asset="Daygo-${version}-linux-${arch}.deb"
+asset="Daygo-${version}-ubuntu-24.04-${arch}.deb"
 dpkg-deb --root-owner-group --build "$stage" "dist/$asset"
 (cd dist && sha256sum "$asset" > "$asset.sha256")

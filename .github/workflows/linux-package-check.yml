@@ -62,7 +62,7 @@ jobs:
       - name: Verify package installation
         run: |
           set -euo pipefail
-          asset="Daygo-0.0.0-linux-$(dpkg --print-architecture).deb"
+          asset="Daygo-0.0.0-ubuntu-24.04-$(dpkg --print-architecture).deb"
           (cd dist && sha256sum -c "$asset.sha256")
           sudo apt-get install -y "./dist/$asset"
           test -x /usr/bin/daygo

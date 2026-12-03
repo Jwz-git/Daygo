@@ -86,10 +86,11 @@ Descarga el instalador correspondiente desde la [última versión oficial en Git
 
 | Plataforma | Sistema y arquitectura | Paquete |
 |---|---|---|
-| macOS | macOS 14+, Apple Silicon (`arm64`) | `Daygo-<versión>-arm64.dmg` |
-| Windows | Windows 11 24H2+ (build 26100+), x64 (`amd64`) | `Daygo-<versión>-amd64-installer.exe` |
+| macOS | macOS 14+, Apple Silicon / Intel | `Daygo-<versión>-universal.dmg` |
+| Windows | Windows 11 24H2+ (build 26100+), `amd64` / `arm64` | `Daygo-<versión>-amd64-installer.exe` / `Daygo-<versión>-arm64-installer.exe` |
+| Linux | Ubuntu 24.04, `amd64` / `arm64` | `Daygo-<versión>-ubuntu-24.04-amd64.deb` / `Daygo-<versión>-ubuntu-24.04-arm64.deb` |
 
-macOS es la plataforma principal de desarrollo y Windows dispone de instalador x64; otras arquitecturas aún no cuentan con paquetes de lanzamiento, y el `.deb` de Ubuntu 24.04 para Linux ya está integrado en el flujo de publicación, pero todavía no se ha publicado en ninguna versión. El código fuente puede ir por delante de la versión publicada — consulta la [tabla de módulos](../docs/09-roadmap.md#91-模块总表) y [instalación y actualizaciones](../docs/modules/delivery.md).
+El flujo de publicación genera los paquetes indicados a continuación. Las versiones ya publicadas pueden usar nombres anteriores u ofrecer menos arquitecturas. El código fuente puede ir por delante de la versión publicada — consulta la [tabla de módulos](../docs/09-roadmap.md#91-模块总表) y [instalación y actualizaciones](../docs/modules/delivery.md).
 
 ---
 

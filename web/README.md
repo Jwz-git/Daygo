@@ -23,8 +23,9 @@ npm --prefix web run preview    # http://localhost:5181
 
 | 平台 | 匹配资产 |
 |---|---|
-| macOS（Apple Silicon） | `Daygo-X.Y.Z-arm64.dmg` |
+| macOS | `Daygo-X.Y.Z-universal.dmg`，旧 Release 回退到 `Daygo-X.Y.Z-arm64.dmg` |
 | Windows（x64） | `Daygo-X.Y.Z-amd64-installer.exe` |
+| Windows（ARM64） | `Daygo-X.Y.Z-arm64-installer.exe`，资产上传后显示按钮 |
 
 - 发布新正式版并上传资产后，刷新网页即可获得新链接，无需修改网页代码或重新部署；草稿与预发布不作为下载目标。
 - 当某平台资产缺失、接口限流 / 失败或禁用 JavaScript 时，对应按钮安全回退到最新 Release 页面，绝不猜测链接或替换为 appcast / 源码包。

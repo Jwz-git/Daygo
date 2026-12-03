@@ -174,15 +174,16 @@ those two files. Installed `.deb` packages ship their own entry and do not need 
 
 ## Windows build dependencies
 
-Windows entry points target `windows/amd64`. Inventory verified against [`windows-common.ps1`](windows-common.ps1), [`native/windows/build.ps1`](../native/windows/build.ps1), [`build.ps1`](build.ps1), and [`package-windows.ps1`](package-windows.ps1):
+`build.ps1` and `package-windows.ps1` default to `amd64`. Use `-Arch arm64` on a Windows ARM64 host. The ARM64 CI job uses the pinned LLVM MinGW toolchain and the Visual Studio ARM64 C++ workload. See [`windows-common.ps1`](windows-common.ps1), [`native/windows/build.ps1`](../native/windows/build.ps1) and the [CI toolchain](../.github/actions/setup-windows-arm64/action.yml).
 
 | Dependency | Role and setup |
 |---|---|
 | Git for Windows | Source checkout and revision metadata (`git` on PATH). Git Bash is needed to run `gate.sh`, not the PowerShell build scripts. |
-| Go | Windows `amd64` toolchain matching [`go.mod`](../go.mod). Desktop builds require cgo; core gate uses `CGO_ENABLED=0`. |
+| Go | Windows host toolchain matching [`go.mod`](../go.mod). Desktop builds require cgo; core gate uses `CGO_ENABLED=0`. |
 | Node.js & npm | Node 20.19+ (20.x) or 22.12+ (release CI uses Node 22) with npm and the existing `package-lock.json`. |
 | MinGW-w64 x64 (GCC & binutils) | `gcc`, `g++`, `ar`, and `objdump` from the same x64 toolchain on PATH. Used by Go cgo, `libdaygo_capture.a`, and PE DLL import checks (CI installs Chocolatey `mingw`). |
-| Visual Studio 2022 C++ tools | **Desktop development with C++** workload (Build Tools suffices), including `Microsoft.VisualStudio.Component.VC.Tools.x86.x64`, to compile C++20/C++/WinRT `daygo_windows_native.dll`. Discovered via `vswhere.exe` + `vcvars64.bat`. |
+| LLVM MinGW ARM64 (UCRT) | ARM64 builds use `aarch64-w64-mingw32-clang`, `aarch64-w64-mingw32-clang++`, `llvm-ar`, and `llvm-objdump` on PATH. |
+| Visual Studio C++ tools | **Desktop development with C++** workload plus the target component (`Microsoft.VisualStudio.Component.VC.Tools.x86.x64` or `Microsoft.VisualStudio.Component.VC.Tools.ARM64`). Compiles C++20/C++/WinRT `daygo_windows_native.dll` with `vswhere.exe` and `vcvarsall.bat`. |
 | Windows SDK 10.0.26100 | Installed via Visual Studio Installer (headers & libs). The build looks for `windows.ui.interop.h` under `Windows Kits\10\Include`. |
 | Windows PowerShell | Entry points invoke `powershell -NoProfile -ExecutionPolicy Bypass` (PowerShell 7 alone does not substitute). |
 | WebView2 Runtime | Required at runtime for `dev.ps1` and desktop UI execution (separate from build compilers). |
@@ -192,7 +193,7 @@ Windows entry points target `windows/amd64`. Inventory verified against [`window
 
 Both MinGW-w64 and MSVC/Windows SDK are required for a full Windows build: if SDK headers are missing, `native/windows/build.ps1` warns and emits only the baseline archive, which `scripts/build.ps1` then rejects for lacking `daygo_windows_native.dll`. Runtime OS requirements are documented in the [project README](../README.md#下载与安装).
 
-No global Wails installation is needed — scripts run `go run github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`. The native build also fetches and SHA-256-verifies WinSparkle 0.9.4 and places x64 `WinSparkle.dll` in `build/bin`. Always keep `Daygo.exe`, `daygo_windows_native.dll`, and `WinSparkle.dll` together.
+The scripts run the pinned Wails CLI through `go run`. The native build fetches and SHA-256-verifies WinSparkle 0.9.4 and places the matching `WinSparkle.dll` in `build/bin`. Keep `Daygo.exe`, `daygo_windows_native.dll`, and `WinSparkle.dll` together. The packaging script checks their PE machine types before distribution.
 
 Verify discovery from a fresh PowerShell session at the repo root before building:
 
@@ -239,7 +240,7 @@ python3 scripts/windows-installer/test_installer.py   # use `python` on Windows
 
 `./scripts/package-linux.sh X.Y.Z` builds a production desktop binary on Ubuntu 24.04 with GTK4 / WebKitGTK 6.0 and creates a native amd64 or arm64 `.deb` plus SHA-256 checksum. Install build dependencies with `sudo apt-get install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libsecret-tools desktop-file-utils`, plus Go from `go.mod` and Node 22. The script stamps the version into both Debian metadata and the application.
 
-Install with `sudo apt install ./Daygo-X.Y.Z-linux-amd64.deb` (use arm64 on ARM). This installs the desktop entry and icon but does not enable the GNOME capture extension or start Daygo. Linux app updates remain manual through the package manager; `appcast.xml` still targets macOS / Windows only. See the [Linux packaging decision](../docs/decisions/delivery-linux-packaging.md) for scope and rollback.
+Install or upgrade with `sudo apt install ./Daygo-X.Y.Z-ubuntu-24.04-amd64.deb` (use `arm64` on ARM). The `.deb` includes the desktop entry and icon. Enable the GNOME capture extension separately after installation. See the [Linux packaging decision](../docs/decisions/delivery-linux-packaging.md) for scope and rollback.
 
 Run `python3 scripts/test-linux-package.py` for anonymous package-layout checks and `python3 scripts/test-build-flags.py` for application-version injection. These checks do not establish real desktop capture or lifecycle acceptance.
 
@@ -255,8 +256,8 @@ Run `python3 scripts/test-linux-package.py` for anonymous package-layout checks 
    | `SPARKLE_ED25519_PRIVATE_KEY` | Stable-release appcast | Existing signing key matching the public key embedded in the applications. |
 
 3. Publish a GitHub Release with a tag such as `v0.7.0` (exactly `vX.Y.Z`). Saving a draft or only pushing a tag does not match this workflow's `release: published` trigger. A prerelease uses the same numeric tag format and skips appcast generation.
-4. Inspect **Actions → Build release installers**. If the `release` environment requires approval, approve its pending jobs. Successful packaging uploads `Daygo-X.Y.Z-arm64.dmg` for macOS and `Daygo-X.Y.Z-amd64-installer.exe` for Windows to the same Release. Linux jobs upload `Daygo-X.Y.Z-linux-amd64.deb` and `Daygo-X.Y.Z-linux-arm64.deb`, each with a `.sha256` file. They run independently of the macOS signing environment.
-5. For a stable release, verify that `appcast.xml` is also attached. Installer upload and appcast signing are separate stages: existing installers can remain available even if the appcast job fails.
+4. Inspect **Actions → Build release installers**. If the `release` environment requires approval, approve its pending jobs. Current tags produce `Daygo-X.Y.Z-universal.dmg`, `Daygo-X.Y.Z-amd64-installer.exe`, `Daygo-X.Y.Z-arm64-installer.exe`, and both `Daygo-X.Y.Z-ubuntu-24.04-<arch>.deb` packages with `.sha256` files. An older tag uses its original target architectures and filenames.
+5. For a stable release, verify that `appcast.xml` is also attached. The shared feed references the Universal DMG and selects the Windows payload by process architecture. Verify upgrades from shipped macOS Apple Silicon and Windows x64 installers, and from the first Windows ARM64 release to a later build.
 
 To recover a failed build, use **Run workflow** with the existing published Release tag, or rerun the failed jobs. Manual dispatch checks for existing installer filenames and rebuilds only missing installers (Linux rebuilds an incomplete installer/checksum pair); it does not replace an existing installer with changed source. Windows packaging currently runs without Authenticode secrets; the macOS workflow requires the pinned self-signed identity, not Developer ID notarization.
 

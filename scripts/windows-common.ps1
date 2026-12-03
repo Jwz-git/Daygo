@@ -8,6 +8,7 @@ $DaygoWailsVersion = 'v3.1.0'
 $DaygoWailsPackage = "github.com/wailsapp/wails/v3/cmd/wails3@$DaygoWailsVersion"
 # Linker stamp for GetCapabilities.appVersion; must name a string variable.
 $DaygoVersionSymbol = 'github.com/Jwz-git/Daygo/internal/app.appVersion'
+. (Join-Path $DaygoRootDir 'native\windows\toolchain.ps1')
 
 function Invoke-DaygoNative {
     param(
@@ -41,14 +42,16 @@ function Assert-DaygoTool {
 }
 
 function Assert-DaygoPortableExecutable {
-    param([Parameter(Mandatory = $true)][string]$Path)
+    param([Parameter(Mandatory = $true)][string]$Path, [string]$Arch = 'amd64')
 
-    Assert-DaygoTool -Name objdump -Hint 'Install MinGW-w64 binutils alongside g++.'
-    $imports = & objdump -p $Path
+    Assert-DaygoWindowsBinary -Path $Path -Arch $Arch
+    $toolchain = Get-DaygoWindowsToolchain -Arch $Arch
+    Assert-DaygoTool -Name $toolchain.Objdump -Hint 'Install the matching MinGW-w64 toolchain.'
+    $imports = & $toolchain.Objdump -p $Path
     if ($LASTEXITCODE -ne 0) {
         throw "Unable to inspect PE imports: $Path"
     }
-    $runtime = @($imports | Select-String -Pattern '^\s*DLL Name:\s*(libstdc\+\+-6|libgcc_s_[^\s]+|libwinpthread-1)\.dll\s*$' -CaseSensitive:$false)
+    $runtime = @($imports | Select-String -Pattern '^\s*DLL Name:\s*(libstdc\+\+-6|libgcc_s_[^\s]+|libwinpthread-1|libc\+\+|libunwind)\.dll\s*$')
     if ($runtime.Count -gt 0) {
         $names = @($runtime | ForEach-Object { $_.Matches[0].Groups[1].Value + '.dll' }) -join ', '
         throw "Unbundled MinGW runtime dependency in ${Path}: $names"
@@ -56,11 +59,11 @@ function Assert-DaygoPortableExecutable {
 }
 
 function Initialize-DaygoWindowsNative {
-    param([switch]$RunSmoke)
+    param([switch]$RunSmoke, [string]$Arch = 'amd64')
 
     $arguments = @(
         '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
-        (Join-Path $DaygoRootDir 'native\windows\build.ps1')
+        (Join-Path $DaygoRootDir 'native\windows\build.ps1'), '-Arch', $Arch
     )
     if ($RunSmoke) {
         $arguments += '-RunSmoke'
@@ -153,7 +156,7 @@ function Restore-DaygoExperiment {
 
 # Compile directly with Go; Wails v3 no longer accepts v2 build/NSIS flags.
 function Build-DaygoWindowsDesktop {
-    param([string]$Version = '0.0.0')
+    param([string]$Version = '0.0.0', [ValidateSet('amd64', 'arm64')][string]$Arch = 'amd64')
     # The version is spliced into -ldflags, where a space would start another flag.
     if ($Version -cnotmatch '^[0-9A-Za-z][0-9A-Za-z.+-]*$') {
         throw "Version must be a plain version such as 1.2.3, got '$Version'"
@@ -165,17 +168,19 @@ function Build-DaygoWindowsDesktop {
     $metadata.fixed.file_version = $Version
     $metadata.info.'0000'.ProductVersion = $Version
     [System.IO.File]::WriteAllText($info, ($metadata | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
-    $resource = Join-Path $DaygoRootDir 'cmd\daygo\daygo_windows_amd64.syso'
+    $resource = Join-Path $DaygoRootDir "cmd\daygo\daygo_windows_$Arch.syso"
     $previousCgo = $env:CGO_ENABLED
     $previousArch = $env:GOARCH
+    $previousCC = $env:CC
     $previousExperiment = Install-DaygoDwarf5Workaround
     Push-Location $DaygoRootDir
     try {
-        Invoke-DaygoNative go @('run', $DaygoWailsPackage, 'generate', 'syso', '-arch', 'amd64',
+        Invoke-DaygoNative go @('run', $DaygoWailsPackage, 'generate', 'syso', '-arch', $Arch,
             '-icon', 'build/windows/icon.ico', '-manifest', 'build/windows/wails.exe.manifest',
             '-info', $info, '-out', $resource)
         $env:CGO_ENABLED = '1'
-        $env:GOARCH = 'amd64'
+        $env:GOARCH = $Arch
+        if ($Arch -eq 'arm64') { $env:CC = (Get-DaygoWindowsToolchain -Arch $Arch).CC }
         $tags = 'daygo_desktop'
         $linkerFlags = '-H windowsgui'
         if ($env:DAYGO_DEV -ne '1') {
@@ -197,6 +202,8 @@ function Build-DaygoWindowsDesktop {
         else { $env:CGO_ENABLED = $previousCgo }
         if ($null -eq $previousArch) { Remove-Item Env:GOARCH -ErrorAction SilentlyContinue }
         else { $env:GOARCH = $previousArch }
+        if ($null -eq $previousCC) { Remove-Item Env:CC -ErrorAction SilentlyContinue }
+        else { $env:CC = $previousCC }
         Restore-DaygoExperiment -Previous $previousExperiment
     }
 }

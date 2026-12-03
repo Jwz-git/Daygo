@@ -1,0 +1,33 @@
+name: Set up Windows ARM64 packaging
+description: Install the pinned LLVM MinGW toolchain for native ARM64 builds
+runs:
+  using: composite
+  steps:
+    - shell: pwsh
+      run: |
+        $version = '20261202'
+        $name = "llvm-mingw-$version-ucrt-aarch64"
+        $archive = Join-Path $env:RUNNER_TEMP "$name.zip"
+        $sha256 = 'cd0f47fbc4ce22b9b584fc57e0b9a0107fca4230c462c26302415834fa880d0a'
+        curl.exe --fail --location --retry 3 --output $archive "https://github.com/mstorsjo/llvm-mingw/releases/download/$version/$name.zip"
+        if ($LASTEXITCODE -ne 0) { throw 'LLVM MinGW download failed' }
+        if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $sha256) {
+          throw 'LLVM MinGW archive checksum mismatch'
+        }
+        tar.exe -xf $archive -C $env:RUNNER_TEMP
+        if ($LASTEXITCODE -ne 0) { throw 'LLVM MinGW extraction failed' }
+        $bin = Join-Path $env:RUNNER_TEMP "$name\bin"
+        $compiler = Join-Path $bin 'aarch64-w64-mingw32-clang.exe'
+        $target = & $compiler -dumpmachine
+        if ($LASTEXITCODE -ne 0 -or $target -notmatch '^aarch64-') { throw 'ARM64 compiler missing' }
+        if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+          $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS'
+          $makensis = Join-Path $nsis 'makensis.exe'
+          if (-not (Test-Path -LiteralPath $makensis -PathType Leaf)) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'NSIS installation failed' }
+          }
+          if (-not (Test-Path -LiteralPath $makensis -PathType Leaf)) { throw 'NSIS compiler missing' }
+          $nsis | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+        }
+        $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append

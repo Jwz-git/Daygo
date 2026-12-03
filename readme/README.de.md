@@ -86,10 +86,11 @@ Laden Sie das passende Installationspaket aus dem [aktuellen GitHub Release](htt
 
 | Plattform | System & Architektur | Paket |
 |---|---|---|
-| macOS | macOS 14+, Apple Silicon (`arm64`) | `Daygo-<Version>-arm64.dmg` |
-| Windows | Windows 11 24H2+ (Build 26100+), x64 (`amd64`) | `Daygo-<Version>-amd64-installer.exe` |
+| macOS | macOS 14+, Apple Silicon / Intel | `Daygo-<Version>-universal.dmg` |
+| Windows | Windows 11 24H2+ (Build 26100+), `amd64` / `arm64` | `Daygo-<Version>-amd64-installer.exe` / `Daygo-<Version>-arm64-installer.exe` |
+| Linux | Ubuntu 24.04, `amd64` / `arm64` | `Daygo-<Version>-ubuntu-24.04-amd64.deb` / `Daygo-<Version>-ubuntu-24.04-arm64.deb` |
 
-macOS ist die Hauptentwicklungsplattform, für Windows gibt es ein x64-Installationsprogramm; für andere Architekturen gibt es noch keine Release-Pakete, und das Ubuntu-24.04-`.deb` für Linux ist in den Release-Workflow eingebunden, wurde aber noch mit keinem Release veröffentlicht. Der Quelltext kann neuer als das letzte Release sein — siehe [Modulübersicht](../docs/09-roadmap.md#91-模块总表) und [Installation & Updates](../docs/modules/delivery.md).
+Der Release-Workflow erstellt die unten aufgeführten Pakete. Bestehende Releases können ältere Dateinamen verwenden oder weniger Architekturen anbieten. Der Quelltext kann neuer als das letzte Release sein — siehe [Modulübersicht](../docs/09-roadmap.md#91-模块总表) und [Installation & Updates](../docs/modules/delivery.md).
 
 ---
 

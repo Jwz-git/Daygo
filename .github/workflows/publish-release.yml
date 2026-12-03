@@ -23,9 +23,15 @@ jobs:
     outputs:
       version: ${{ steps.check.outputs.version }}
       build_macos: ${{ steps.check.outputs.build_macos }}
-      build_windows: ${{ steps.check.outputs.build_windows }}
+      mac_arch: ${{ steps.check.outputs.mac_arch }}
+      windows_arm64: ${{ steps.check.outputs.windows_arm64 }}
+      linux_platform: ${{ steps.check.outputs.linux_platform }}
       is_prerelease: ${{ steps.check.outputs.is_prerelease }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
       - name: Check existing release assets
         id: check
         env:
@@ -42,8 +48,25 @@ jobs:
           is_prerelease="$(gh release view "$RELEASE_TAG" --repo "$REPOSITORY" --json isPrerelease --jq '.isPrerelease')"
           echo "is_prerelease=$is_prerelease" >> "$GITHUB_OUTPUT"
 
-          mac_asset="Daygo-${version}-arm64.dmg"
-          win_asset="Daygo-${version}-amd64-installer.exe"
+          # A manually selected older tag uses its original packaging contract.
+          mac_arch=arm64
+          windows_arm64=false
+          if grep -Fq -- '--windows-arm64' scripts/generate-appcast.py; then
+            mac_arch=universal
+            windows_arm64=true
+          fi
+          linux_platform=''
+          if [[ -f scripts/package-linux.sh ]]; then
+            linux_platform=linux
+            if grep -Fq 'ubuntu-24.04-' scripts/package-linux.sh; then
+              linux_platform=ubuntu-24.04
+            fi
+          fi
+          echo "mac_arch=$mac_arch" >> "$GITHUB_OUTPUT"
+          echo "windows_arm64=$windows_arm64" >> "$GITHUB_OUTPUT"
+          echo "linux_platform=$linux_platform" >> "$GITHUB_OUTPUT"
+
+          mac_asset="Daygo-${version}-${mac_arch}.dmg"
           assets="$(gh release view "$RELEASE_TAG" --repo "$REPOSITORY" --json assets --jq '.assets[].name')"
 
           if grep -Fxq "$mac_asset" <<<"$assets"; then
@@ -51,13 +74,6 @@ jobs:
             echo "build_macos=false" >> "$GITHUB_OUTPUT"
           else
             echo "build_macos=true" >> "$GITHUB_OUTPUT"
-          fi
-
-          if grep -Fxq "$win_asset" <<<"$assets"; then
-            echo "Windows asset already exists: $win_asset"
-            echo "build_windows=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "build_windows=true" >> "$GITHUB_OUTPUT"
           fi
 
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -127,21 +143,26 @@ jobs:
 
       - name: Package macOS installer
         env:
-          DAYGO_ARCH: arm64
+          DAYGO_ARCH: ${{ needs.prepare.outputs.mac_arch }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: ./scripts/package-macos.sh "$VERSION"
 
       - name: Verify packaged macOS identity
         env:
+          ARCH: ${{ needs.prepare.outputs.mac_arch }}
           VERSION: ${{ needs.prepare.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
           mount_dir="$RUNNER_TEMP/daygo-dmg"
           mkdir -p "$mount_dir"
-          hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mount_dir" "dist/Daygo-${VERSION}-arm64.dmg"
+          hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mount_dir" "dist/Daygo-${VERSION}-${ARCH}.dmg"
           trap 'hdiutil detach -quiet "$mount_dir"' EXIT
           app="$mount_dir/Daygo.app"
+          if [[ "$ARCH" == universal ]]; then
+            lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/Daygo"
+            lipo -verify_arch arm64 x86_64 "$app/Contents/Frameworks/Sparkle.framework/Sparkle"
+          fi
           codesign --verify --deep --strict "$app"
           requirement="$(codesign -dr - "$app" 2>&1)"
           expected='designated => identifier "io.github.jwz-git.Daygo" and certificate leaf = H"ab33c5e51e1591ac730cddff03766f737a36f38e"'
@@ -155,8 +176,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
           VERSION: ${{ needs.prepare.outputs.version }}
+          ARCH: ${{ needs.prepare.outputs.mac_arch }}
         run: |
-          asset="dist/Daygo-${VERSION}-arm64.dmg"
+          asset="dist/Daygo-${VERSION}-${ARCH}.dmg"
           test -f "$asset" || { echo "macOS installer not found: $asset" >&2; exit 1; }
           gh release upload "$RELEASE_TAG" "$asset" --clobber
 
@@ -167,48 +189,100 @@ jobs:
 
   windows:
     needs: prepare
-    if: needs.prepare.outputs.build_windows == 'true'
-    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: windows-2025
+          - arch: arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
     steps:
+      - name: Check existing Windows installer
+        id: asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          REPOSITORY: ${{ github.repository }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+          WINDOWS_ARM64: ${{ needs.prepare.outputs.windows_arm64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$ARCH" == arm64 && "$WINDOWS_ARM64" != true ]]; then
+            echo 'build=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          asset="Daygo-${VERSION}-${ARCH}-installer.exe"
+          assets="$(gh release view "$RELEASE_TAG" --repo "$REPOSITORY" --json assets --jq '.assets[].name')"
+          if grep -Fxq "$asset" <<<"$assets"; then
+            echo 'build=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'build=true' >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.asset.outputs.build == 'true'
         with:
           ref: ${{ github.event.release.tag_name || inputs.tag }}
 
       - uses: actions/setup-go@v5
+        if: steps.asset.outputs.build == 'true'
         with:
           go-version-file: go.mod
+          architecture: ${{ matrix.arch == 'arm64' && 'arm64' || 'x64' }}
 
       - uses: actions/setup-node@v4
+        if: steps.asset.outputs.build == 'true'
         with:
           node-version: '22'
+          architecture: ${{ matrix.arch == 'arm64' && 'arm64' || 'x64' }}
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install build tools
+      - name: Install x64 build tools
+        if: steps.asset.outputs.build == 'true' && matrix.arch == 'amd64'
         shell: pwsh
         run: |
           choco install mingw nsis -y --no-progress
-          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          if ($LASTEXITCODE -ne 0) { throw 'x64 build tool installation failed' }
+
+      - uses: ./.github/actions/setup-windows-arm64
+        if: steps.asset.outputs.build == 'true' && matrix.arch == 'arm64'
 
       - name: Package Windows installer
+        if: steps.asset.outputs.build == 'true'
         shell: pwsh
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
-        run: .\scripts\package-windows.ps1 -Version $env:VERSION
+          ARCH: ${{ matrix.arch }}
+        run: |
+          if ($env:ARCH -eq 'arm64') {
+            .\scripts\package-windows.ps1 -Version $env:VERSION -Arch arm64
+          } else {
+            .\scripts\package-windows.ps1 -Version $env:VERSION
+          }
 
       - name: Upload Windows installer to release assets
+        if: steps.asset.outputs.build == 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
           VERSION: ${{ needs.prepare.outputs.version }}
+          ARCH: ${{ matrix.arch }}
         run: |
-          $asset = Join-Path 'dist' "Daygo-$env:VERSION-amd64-installer.exe"
+          $asset = Join-Path 'dist' "Daygo-$env:VERSION-$env:ARCH-installer.exe"
           if (-not (Test-Path $asset -PathType Leaf)) { throw "Windows installer not found: $asset" }
           gh release upload $env:RELEASE_TAG $asset --clobber
 
   linux:
     needs: prepare
+    if: needs.prepare.outputs.linux_platform != ''
+    env:
+      LINUX_PLATFORM: ${{ needs.prepare.outputs.linux_platform }}
     strategy:
       fail-fast: false
       matrix:
@@ -230,7 +304,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          asset="Daygo-${VERSION}-linux-${ARCH}.deb"
+          asset="Daygo-${VERSION}-${LINUX_PLATFORM}-${ARCH}.deb"
           assets="$(gh release view "$RELEASE_TAG" --repo "$REPOSITORY" --json assets --jq '.assets[].name')"
           if grep -Fxq "$asset" <<<"$assets" && grep -Fxq "$asset.sha256" <<<"$assets"; then
             echo 'build=false' >> "$GITHUB_OUTPUT"
@@ -277,7 +351,7 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
-          asset="Daygo-${VERSION}-linux-${ARCH}.deb"
+          asset="Daygo-${VERSION}-${LINUX_PLATFORM}-${ARCH}.deb"
           (cd dist && sha256sum -c "$asset.sha256")
           test "$(dpkg-deb -f "dist/$asset" Version)" = "$VERSION"
           test "$(dpkg-deb -f "dist/$asset" Architecture)" = "$ARCH"
@@ -299,7 +373,7 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
-          asset="dist/Daygo-${VERSION}-linux-${ARCH}.deb"
+          asset="dist/Daygo-${VERSION}-${LINUX_PLATFORM}-${ARCH}.deb"
           gh release upload "$RELEASE_TAG" "$asset" "$asset.sha256" --clobber
 
   appcast:
@@ -307,30 +381,33 @@ jobs:
     if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.is_prerelease == 'false' && (needs.macos.result == 'success' || needs.macos.result == 'skipped') && (needs.windows.result == 'success' || needs.windows.result == 'skipped') }}
     runs-on: macos-15
     environment: release
+    env:
+      MAC_ARCH: ${{ needs.prepare.outputs.mac_arch }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      WINDOWS_ARM64: ${{ needs.prepare.outputs.windows_arm64 }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.tag_name || inputs.tag }}
 
-      - name: Download both release installers
+      - name: Download release installers
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
           REPOSITORY: ${{ github.repository }}
-          VERSION: ${{ needs.prepare.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
-          gh release download "$RELEASE_TAG" --repo "$REPOSITORY" --dir dist \
-            --pattern "Daygo-${VERSION}-arm64.dmg" \
-            --pattern "Daygo-${VERSION}-amd64-installer.exe"
-          test -s "dist/Daygo-${VERSION}-arm64.dmg"
-          test -s "dist/Daygo-${VERSION}-amd64-installer.exe"
+          installers=("Daygo-${VERSION}-${MAC_ARCH}.dmg" "Daygo-${VERSION}-amd64-installer.exe")
+          if [[ "$WINDOWS_ARM64" == true ]]; then installers+=("Daygo-${VERSION}-arm64-installer.exe"); fi
+          for installer in "${installers[@]}"; do
+            gh release download "$RELEASE_TAG" --repo "$REPOSITORY" --dir dist --pattern "$installer"
+            test -s "dist/$installer"
+          done
 
       - name: Sign installers and generate appcast
         env:
-          VERSION: ${{ needs.prepare.outputs.version }}
           SPARKLE_ED25519_PRIVATE_KEY: ${{ secrets.SPARKLE_ED25519_PRIVATE_KEY }}
         shell: bash
         run: |
@@ -338,14 +415,23 @@ jobs:
           test -n "$SPARKLE_ED25519_PRIVATE_KEY" || { echo 'Sparkle signing key is missing.' >&2; exit 1; }
           sparkle_dir="$(./scripts/bootstrap-updaters.sh)"
           signer="$sparkle_dir/bin/sign_update"
-          mac="dist/Daygo-${VERSION}-arm64.dmg"
+          mac="dist/Daygo-${VERSION}-${MAC_ARCH}.dmg"
           windows="dist/Daygo-${VERSION}-amd64-installer.exe"
           mac_signature="$(printf '%s' "$SPARKLE_ED25519_PRIVATE_KEY" | "$signer" --ed-key-file - -p "$mac")"
           windows_signature="$(printf '%s' "$SPARKLE_ED25519_PRIVATE_KEY" | "$signer" --ed-key-file - -p "$windows")"
-          test -n "$mac_signature" && test -n "$windows_signature"
+          test -n "$mac_signature"
+          test -n "$windows_signature"
+          arm64_args=()
+          if [[ "$WINDOWS_ARM64" == true ]]; then
+            arm64="dist/Daygo-${VERSION}-arm64-installer.exe"
+            arm64_signature="$(printf '%s' "$SPARKLE_ED25519_PRIVATE_KEY" | "$signer" --ed-key-file - -p "$arm64")"
+            test -n "$arm64_signature"
+            arm64_args+=(--windows-arm64 "$arm64" --windows-arm64-signature "$arm64_signature")
+          fi
           python3 scripts/generate-appcast.py --version "$VERSION" \
             --mac "$mac" --mac-signature "$mac_signature" \
             --windows "$windows" --windows-signature "$windows_signature" \
+            ${arm64_args[@]+"${arm64_args[@]}"} \
             --output dist/appcast.xml
           python3 -c 'import xml.etree.ElementTree as ET; ET.parse("dist/appcast.xml")'
 

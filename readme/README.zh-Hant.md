@@ -86,10 +86,11 @@ Daygo 是面向 **macOS** 與 **Windows** 的本地優先工作記錄與覆盤�
 
 | 平台 | 系統需求與架構 | 安裝檔 |
 |---|---|---|
-| macOS | macOS 14+，Apple Silicon（`arm64`） | `Daygo-<版本>-arm64.dmg` |
-| Windows | Windows 11 24H2+（build 26100+），x64（`amd64`） | `Daygo-<版本>-amd64-installer.exe` |
+| macOS | macOS 14+，Apple Silicon / Intel | `Daygo-<版本>-universal.dmg` |
+| Windows | Windows 11 24H2+（build 26100+），`amd64` / `arm64` | `Daygo-<版本>-amd64-installer.exe` / `Daygo-<版本>-arm64-installer.exe` |
+| Linux | Ubuntu 24.04, `amd64` / `arm64` | `Daygo-<版本>-ubuntu-24.04-amd64.deb` / `Daygo-<版本>-ubuntu-24.04-arm64.deb` |
 
-macOS 為主線開發平台，Windows 提供 x64 安裝檔；其他架構暫無發佈安裝檔，Linux 的 Ubuntu 24.04 `.deb` 已接入發佈流程，尚未隨正式版本發佈。原始碼進度可能領先於發佈版，各模組實作與驗收狀態見 [模組總表](../docs/09-roadmap.md#91-模块总表)，簽章、公證與安裝更新細節見 [安裝與更新](../docs/modules/delivery.md)。
+發佈工作流程產生下列安裝檔。現有正式版本可能仍使用舊檔名或僅提供部分架構。 原始碼進度可能領先於發佈版，各模組實作與驗收狀態見 [模組總表](../docs/09-roadmap.md#91-模块总表)，簽章、公證與安裝更新細節見 [安裝與更新](../docs/modules/delivery.md)。
 
 ---
 

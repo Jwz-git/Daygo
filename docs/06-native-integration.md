@@ -177,7 +177,7 @@ macOS 是当前主线，Windows 与 Linux 是已排期的一等发布目标。ma
 构建接线：`scripts/build-desktop.sh` 与 Windows 的构建 / 打包入口在对应平台上调用
 `native/darwin/build.sh` 或 `native/windows/build.ps1`；产物分别是
 `build/native/darwin/universal/libdaygo_capture.a` 与
-`build/native/windows/amd64/libdaygo_capture.a`；Windows 26100 隐私路径另生成并随 EXE 放置
+`build/native/windows/<arch>/libdaygo_capture.a`（`amd64` / `arm64`）；Windows 26100 隐私路径另生成并随 EXE 放置
 `daygo_windows_native.dll`。截图与应用身份分别使用
 [`native/include/daygo_capture.h`](../native/include/daygo_capture.h) 和
 [`native/include/daygo_application.h`](../native/include/daygo_application.h) 两份独立 ABI；

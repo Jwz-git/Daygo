@@ -15,6 +15,10 @@ Windows 使用 WinSparkle 0.9.4、与 macOS 共用 HTTPS appcast 和 Ed25519 更
 NSIS 将 `WinSparkle.dll` 与 `Daygo.exe`、`daygo_windows_native.dll` 一起安装，三者在有 Authenticode
 证书时均先签名再封装。
 
+同一份 appcast 以 `windows-x64` 和 `windows-arm64` 分别提供目标安装器，沿用已发布版内置的更新地址和公钥。
+旧 x64 进程继续原地升级到 x64；ARM64 首次安装独立包，后续由 ARM64 WinSparkle 选择同架构载荷。
+WinSparkle 0.9.4 按当前进程构建架构匹配条目。 [选包源码](https://github.com/vslavik/winsparkle/blob/v0.9.4/src/appcast.cpp#L97-L124)
+
 ## 生命周期与安全
 
 `win_sparkle_set_can_shutdown_callback` 只允许同时持有写锁和捕获锁的实例安装，并在返回允许前同步

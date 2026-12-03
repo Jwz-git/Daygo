@@ -19,6 +19,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = Path(__file__).resolve().parent
 COMPILER = shutil.which("makensis")
+FIXTURE_ARCH = os.environ.get("DAYGO_INSTALLER_FIXTURE_ARCH", "amd64")
 LANGUAGES = {"English", "SimpChinese", "TradChinese", "Japanese", "Korean",
              "German", "French", "Spanish", "PortugueseBR"}
 
@@ -33,24 +34,39 @@ class SourceContract(unittest.TestCase):
             self.assertIn('!define ' + define + ' "' + identity + '"', source)
             self.assertIn('${' + define + '}', source.split('Section "uninstall"')[1])
 
-    def test_windows_feed_marks_installer_as_update(self):
+    def test_feed_routes_both_windows_architectures_and_keeps_update_mode(self):
         with tempfile.TemporaryDirectory(prefix="daygo-appcast-fixture-") as directory:
             root = Path(directory)
-            mac, windows, output = root / "fixture.dmg", root / "fixture.exe", root / "appcast.xml"
+            mac = root / "fixture-universal.dmg"
+            windows = root / "fixture-amd64.exe"
+            arm64 = root / "fixture-arm64.exe"
+            output = root / "appcast.xml"
             mac.write_bytes(b"anonymous mac fixture")
             windows.write_bytes(b"anonymous windows fixture")
-            subprocess.run([os.sys.executable, str(ROOT / "scripts/generate-appcast.py"),
+            arm64.write_bytes(b"anonymous windows arm fixture")
+            command = [os.sys.executable, str(ROOT / "scripts/generate-appcast.py"),
                 "--version", "0.0.2", "--mac", str(mac), "--mac-signature", "fixture-mac-signature",
                 "--windows", str(windows), "--windows-signature", "fixture-windows-signature",
-                "--output", str(output)], check=True)
+                "--output", str(output)]
+            subprocess.run(command + [
+                "--windows-arm64", str(arm64), "--windows-arm64-signature", "fixture-arm64-signature",
+            ], check=True)
             sparkle = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
-            enclosures = ET.parse(output).findall("./channel/item/enclosure")
-            self.assertEqual(len(enclosures), 2)
-            for enclosure in enclosures:
-                if enclosure.get(sparkle + "os") == "windows":
-                    self.assertEqual(enclosure.get(sparkle + "installerArguments"), "/DAYGO_UPDATE")
-                else:
-                    self.assertIsNone(enclosure.get(sparkle + "installerArguments"))
+            mac_item, windows_item = ET.parse(output).findall("./channel/item")
+            self.assertEqual([e.get(sparkle + "os") for e in mac_item.findall("enclosure")], ["macos"])
+            x64_entry, arm_entry = windows_item.findall("enclosure")
+            for entry, marker, asset, signature in (
+                (x64_entry, "windows-x64", windows, "fixture-windows-signature"),
+                (arm_entry, "windows-arm64", arm64, "fixture-arm64-signature"),
+            ):
+                self.assertEqual(entry.get(sparkle + "os"), marker)
+                self.assertEqual(entry.get(sparkle + "installerArguments"), "/DAYGO_UPDATE")
+                self.assertEqual(entry.get(sparkle + "edSignature"), signature)
+                self.assertTrue(entry.get("url").endswith('/v0.0.2/' + asset.name))
+            subprocess.run(command, check=True)
+            legacy_entries = ET.parse(output).findall("./channel/item/enclosure")
+            self.assertEqual([entry.get(sparkle + "os") for entry in legacy_entries], ["macos", "windows"])
+            self.assertEqual(legacy_entries[1].get(sparkle + "installerArguments"), "/DAYGO_UPDATE")
 
     def test_every_custom_string_is_translated(self):
         source = (SOURCE / "languages.nsh").read_text(encoding="utf-8-sig")
@@ -114,10 +130,10 @@ class InstallerFixture(unittest.TestCase):
             self.addCleanup(lambda: (Path(os.environ["APPDATA"]) /
                 "Microsoft/Windows/Start Menu/Programs" / (self.product + ".lnk")).unlink(missing_ok=True))
 
-    def compile(self, scope="user", expect_success=True, wait_ticks=None):
+    def compile(self, scope="user", expect_success=True, wait_ticks=None, arch=FIXTURE_ARCH):
         prefix = "/" if os.name == "nt" else "-"
         args = [COMPILER, prefix + "V2", prefix + "WX",
-                prefix + "DARG_WAILS_AMD64_BINARY=" + str(self.bin / (self.product + ".exe")),
+                prefix + f"DARG_WAILS_{arch.upper()}_BINARY=" + str(self.bin / (self.product + ".exe")),
                 prefix + "DDAYGO_WEBVIEW_MACHINE_KEY=" + self.key,
                 prefix + "DDAYGO_WEBVIEW_USER_KEY=" + self.key,
                 prefix + "DDAYGO_NOTIFICATION_APP_ID=" + self.notification_id,
@@ -132,7 +148,7 @@ class InstallerFixture(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         else:
             self.assertNotEqual(result.returncode, 0)
-        return self.bin / (self.product + "-amd64-installer.exe")
+        return self.bin / (self.product + f"-{arch}-installer.exe")
 
     def bootstrapper(self, outcome):
         temp = self.project / "tmp"
@@ -260,8 +276,9 @@ class InstallerFixture(unittest.TestCase):
 
     def test_compile_both_scopes(self):
         for scope in ("machine", "user"):
-            with self.subTest(scope=scope):
-                self.compile(scope)
+            for arch in ("amd64", "arm64"):
+                with self.subTest(scope=scope, arch=arch):
+                    self.assertTrue(self.compile(scope, arch=arch).is_file())
 
     def test_missing_dll_fails_packaging(self):
         for name in ("daygo_windows_native.dll", "WinSparkle.dll"):
