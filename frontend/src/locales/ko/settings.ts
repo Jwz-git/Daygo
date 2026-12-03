@@ -39,6 +39,7 @@ export default {
     loading: '차단한 앱을 읽는 중…',
     previousPage: '이전 페이지',
     nextPage: '다음 페이지',
+    linuxCapture: "Linux 기록에는 Daygo GNOME 46 확장이 필요합니다. 화면에서 앱을 제외하는 기능은 지원하지 않습니다. 차단 목록이 비어 있지 않으면 스크린샷을 저장하지 않으며, 전면 앱이 차단된 경우에는 가림 처리된 대체 이미지만 저장합니다.",
     compatibility: {
       supported: '이 Windows 버전은 개인정보 보호를 지원합니다',
       unsupported: '이 Windows 버전은 개인정보 보호를 지원하지 않습니다',

@@ -39,6 +39,7 @@ export default {
     loading: '正在读取已屏蔽的应用…',
     previousPage: '上一页',
     nextPage: '下一页',
+    linuxCapture: "Linux 录制需要启用 Daygo GNOME 46 扩展。当前不支持画面级应用排除：屏蔽名单非空时停止保存截图，前台命中时只保存脱敏占位。",
     compatibility: {
       supported: '当前 Windows 版本支持隐私保护',
       unsupported: '当前 Windows 版本不支持隐私保护',

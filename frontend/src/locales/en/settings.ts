@@ -39,6 +39,7 @@ export default {
     loading: 'Reading blocked apps…',
     previousPage: 'Previous page',
     nextPage: 'Next page',
+    linuxCapture: "Linux recording requires the Daygo GNOME 46 extension. Image-level app exclusion is unavailable: a nonempty blocklist prevents screenshots; a blocked foreground app produces only a redacted placeholder.",
     compatibility: {
       supported: 'This version of Windows supports privacy protection',
       unsupported: 'This version of Windows doesn’t support privacy protection',

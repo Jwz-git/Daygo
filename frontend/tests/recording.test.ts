@@ -33,3 +33,14 @@ test('stallWarningMinutes computes positive elapsed minutes from sinceTs', () =>
   assert.equal(stallWarningMinutes(1000, 1600 * 1000), 10)
   assert.equal(stallWarningMinutes(1000, 900 * 1000), 1)
 })
+
+test('recording state labels include unavailable in all languages', async () => {
+  const { SUPPORTED_LOCALES } = await import('../src/i18n/locales')
+  const { loadLocale } = await import('../src/locales')
+  for (const locale of SUPPORTED_LOCALES) {
+    const messages = (await loadLocale(locale)).recording
+    for (const state of ['loading', 'unknown', 'unavailable', 'idle', 'starting', 'capturing', 'paused'] as const) {
+      assert.ok(messages.state[state].length > 0, `${locale}: ${state}`)
+    }
+  }
+})

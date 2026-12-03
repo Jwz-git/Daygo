@@ -1,11 +1,18 @@
 export default {
   state: {
+    unavailable: "服务不可用",
     loading: '正在读取',
     unknown: '状态未知',
     idle: '录制已关闭',
     starting: '正在启动',
     capturing: '正在记录',
     paused: '录制已暂停',
+  },
+  unavailable: {
+    title: "录制服务不可用",
+    body: "无法确认截图服务是否可用。检查系统权限或截图服务后，点击“重新检查”。",
+    gnome: "在 GNOME 46 上，需要启用 Daygo 扩展。首次安装后请保存工作，注销并重新登录桌面，再启用扩展。",
+    retry: "重新检查",
   },
   pill: {
     pausedFor: 'Daygo 已暂停 {time}',

@@ -1,0 +1,73 @@
+name: Check Linux packaging
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/*linux*'
+      - '.github/workflows/publish-release.yml'
+      - 'scripts/**'
+      - 'internal/**'
+      - 'native/linux/**'
+      - 'cmd/**'
+      - 'frontend/**'
+      - 'build/**'
+      - 'go.mod'
+      - 'go.sum'
+      - 'Taskfile.yml'
+  push:
+    branches: [test, 'codex/**']
+    paths:
+      - '.github/workflows/*linux*'
+      - '.github/workflows/publish-release.yml'
+      - 'scripts/**'
+      - 'internal/**'
+      - 'native/linux/**'
+      - 'cmd/**'
+      - 'frontend/**'
+      - 'build/**'
+      - 'go.mod'
+      - 'go.sum'
+      - 'Taskfile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libsecret-tools desktop-file-utils
+      - name: Test and package
+        run: |
+          python3 scripts/test-build-flags.py
+          python3 scripts/test-linux-package.py
+          ./scripts/package-linux.sh 0.0.0
+      - name: Verify package installation
+        run: |
+          set -euo pipefail
+          asset="Daygo-0.0.0-linux-$(dpkg --print-architecture).deb"
+          (cd dist && sha256sum -c "$asset.sha256")
+          sudo apt-get install -y "./dist/$asset"
+          test -x /usr/bin/daygo
+          ldd /usr/bin/daygo > "$RUNNER_TEMP/daygo-ldd.txt"
+          cat "$RUNNER_TEMP/daygo-ldd.txt"
+          if grep -q 'not found' "$RUNNER_TEMP/daygo-ldd.txt"; then exit 1; fi
+          sudo apt-get remove -y daygo
+          test ! -e /usr/bin/daygo

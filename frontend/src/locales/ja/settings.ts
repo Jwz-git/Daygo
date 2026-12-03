@@ -39,6 +39,7 @@ export default {
     loading: 'ブロック中のアプリを読み込み中…',
     previousPage: '前のページ',
     nextPage: '次のページ',
+    linuxCapture: "Linux での記録には Daygo の GNOME 46 拡張機能が必要です。画像からアプリを除外する機能は未対応です。ブロックリストが空でない場合は画像を保存せず、最前面のアプリが対象なら匿名化した代替画像だけを保存します。",
     compatibility: {
       supported: 'このバージョンの Windows はプライバシー保護に対応しています',
       unsupported: 'このバージョンの Windows はプライバシー保護に対応していません',

@@ -1,11 +1,18 @@
 export default {
   state: {
+    unavailable: "No disponible",
     loading: 'Leyendo el estado',
     unknown: 'Estado desconocido',
     idle: 'Grabación desactivada',
     starting: 'Iniciando',
     capturing: 'Grabando',
     paused: 'Grabación en pausa',
+  },
+  unavailable: {
+    title: "Servicio de grabación no disponible",
+    body: "No se pudo confirmar la disponibilidad de las capturas. Comprueba los permisos del sistema o el servicio de captura y vuelve a intentarlo.",
+    gnome: "En GNOME 46, activa la extensión Daygo. Después de instalarla por primera vez, guarda tu trabajo, cierra la sesión y vuelve a iniciarla antes de activar la extensión.",
+    retry: "Volver a comprobar",
   },
   pill: {
     pausedFor: 'Daygo en pausa durante {time}',

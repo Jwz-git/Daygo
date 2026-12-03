@@ -1,11 +1,18 @@
 export default {
   state: {
+    unavailable: "Unavailable",
     loading: 'Reading status',
     unknown: 'Status unknown',
     idle: 'Recording off',
     starting: 'Starting',
     capturing: 'Recording',
     paused: 'Recording paused',
+  },
+  unavailable: {
+    title: "Recording service unavailable",
+    body: "Screenshot availability could not be confirmed. Check system permissions or the capture service, then check again.",
+    gnome: "On GNOME 46, enable the Daygo extension. After installing it for the first time, save your work, log out and back in, then enable the extension.",
+    retry: "Check again",
   },
   pill: {
     pausedFor: 'Daygo paused for {time}',

@@ -27,14 +27,21 @@ type CapturePrivacyReporter interface {
 // ApplicationInspector resolves application identities for the screenshot
 // privacy list. It owns no picker UI and never retains a supplied path.
 type ApplicationInspector interface {
-	// InspectApplication resolves one user-selected .app bundle.
+	// InspectApplication resolves a registered platform application (.app bundle,
+	// Windows executable, or Linux desktop entry).
 	InspectApplication(ctx context.Context, path string) (ApplicationIdentity, error)
-	// DescribeApplications resolves already-configured bundle identifiers in
+	// DescribeApplications resolves already-configured platform identifiers in
 	// input order, one result per identifier. An identifier the system cannot
 	// resolve comes back with only ID set; only invalid input is an error.
 	// Adapters without the capability return ID-only results rather than
 	// failing, so the privacy list stays readable and editable everywhere.
 	DescribeApplications(ctx context.Context, ids []string) ([]ApplicationIdentity, error)
+}
+
+// ApplicationLister is an optional application-catalog capability, independent
+// of capture and other System integrations.
+type ApplicationLister interface {
+	InstalledApplications(ctx context.Context, language string) ([]AppInfo, error)
 }
 
 // Media decodes and probes frames in segments. The segment format is decided
@@ -185,4 +192,10 @@ type UpdateCopySink interface {
 	// because this instance cannot own it. An empty message keeps the previous
 	// copy rather than blanking the dialog.
 	SetInstallRefusedMessage(message string)
+}
+
+// CapturePermissionReporter lets a separately enabled capture bridge report
+// availability without pretending that unrelated System capabilities exist.
+type CapturePermissionReporter interface {
+	ScreenRecordingPermission(context.Context) (PermissionState, error)
 }

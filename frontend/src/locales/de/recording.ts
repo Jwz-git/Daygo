@@ -1,11 +1,18 @@
 export default {
   state: {
+    unavailable: "Nicht verfügbar",
     loading: 'Status wird gelesen',
     unknown: 'Status unbekannt',
     idle: 'Aufzeichnung aus',
     starting: 'Wird gestartet',
     capturing: 'Aufzeichnung läuft',
     paused: 'Aufzeichnung pausiert',
+  },
+  unavailable: {
+    title: "Aufnahmedienst nicht verfügbar",
+    body: "Die Verfügbarkeit der Bildschirmaufnahme konnte nicht bestätigt werden. Prüfe die Systemberechtigungen oder den Aufnahmedienst und versuche es erneut.",
+    gnome: "Aktiviere unter GNOME 46 die Daygo-Erweiterung. Speichere nach der ersten Installation deine Arbeit, melde dich ab und wieder an und aktiviere dann die Erweiterung.",
+    retry: "Erneut prüfen",
   },
   pill: {
     pausedFor: 'Daygo pausiert für {time}',

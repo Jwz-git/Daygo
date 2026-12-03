@@ -39,6 +39,7 @@ export default {
     loading: 'Lecture des applications bloquées…',
     previousPage: 'Page précédente',
     nextPage: 'Page suivante',
+    linuxCapture: "L’enregistrement sous Linux nécessite l’extension Daygo pour GNOME 46. L’exclusion des applications de l’image est indisponible : une liste de blocage non vide empêche les captures ; une application bloquée au premier plan produit uniquement une image de remplacement anonymisée.",
     compatibility: {
       supported: 'Cette version de Windows prend en charge la protection de la confidentialité',
       unsupported: 'Cette version de Windows ne prend pas en charge la protection de la confidentialité',

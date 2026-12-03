@@ -8,13 +8,10 @@
 # production build tracks the development run exactly: change the WebKit2GTK
 # tag detection or the Wails version in one place.
 #
-# Captures stay in-process on Linux too: the native/ tree has no Linux adapter
-# yet (docs/09 §9.8 keeps the platform-adapter shape undecided), so this
-# build does NOT link libdaygo_capture.a. Capabilities that depend on the
-# native Capture / System adapters report Unsupported at runtime. Secrets uses
-# the host's freedesktop Secret Service through secret-tool when installed;
-# its absence is reported as SecretUnsupported without blocking startup. The
-# Wails shell, Vue frontend, SQLite database and Go core remain functional.
+# GNOME 46 capture uses an explicitly installed Shell extension and a pure-Go
+# D-Bus adapter. This build does not install/enable it or link a native archive.
+# See scripts/install-gnome-capture.sh and the Linux capture decision. Other
+# Linux desktops and general System integration remain unavailable.
 
 set -euo pipefail
 

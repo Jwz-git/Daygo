@@ -123,6 +123,31 @@ python3 scripts/windows-installer/test_installer.py   # use `python` on Windows
 
 [`.github/workflows/publish-release.yml`](../.github/workflows/publish-release.yml) builds any missing installers for a published GitHub Release. For formal releases (prereleases skipped), the appcast job in the protected `release` environment signs the final macOS and Windows assets with `SPARKLE_ED25519_PRIVATE_KEY` and uploads `appcast.xml`; missing keys or assets fail the job without uploading.
 
+### Linux Debian packages
+
+`./scripts/package-linux.sh X.Y.Z` builds a production desktop binary on Ubuntu 24.04 with GTK4 / WebKitGTK 6.0 and creates a native amd64 or arm64 `.deb` plus SHA-256 checksum. Install build dependencies with `sudo apt-get install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libsecret-tools desktop-file-utils`, plus Go from `go.mod` and Node 22. The script stamps the version into both Debian metadata and the application.
+
+Install with `sudo apt install ./Daygo-X.Y.Z-linux-amd64.deb` (use arm64 on ARM). This installs the desktop entry and icon but does not enable the GNOME capture extension or start Daygo. Linux app updates remain manual through the package manager; `appcast.xml` still targets macOS / Windows only. See the [Linux packaging decision](../docs/decisions/delivery-linux-packaging.md) for scope and rollback.
+
+Run `python3 scripts/test-linux-package.py` for anonymous package-layout checks and `python3 scripts/test-build-flags.py` for application-version injection. These checks do not establish real desktop capture or lifecycle acceptance.
+
+### Enable automatic release packaging
+
+1. Ensure the release tag includes `publish-release.yml` and the packaging scripts. The workflow checks out that tag, so an older tag does not pick up later build fixes.
+2. Configure the GitHub environment named `release` with the existing signing material below. Never commit or paste private keys into workflow files or logs.
+
+   | Environment secret | Used by | Requirement |
+   |---|---|---|
+   | `DAYGO_DEV_CERT_P12_BASE64` | macOS packaging | Base64-encoded P12 for the existing pinned Daygo Dev identity; a newly generated certificate will fail the workflow fingerprint check. |
+   | `DAYGO_DEV_CERT_P12_PASSWORD` | macOS packaging | Nonempty password for that P12. |
+   | `SPARKLE_ED25519_PRIVATE_KEY` | Stable-release appcast | Existing signing key matching the public key embedded in the applications. |
+
+3. Publish a GitHub Release with a tag such as `v0.7.0` (exactly `vX.Y.Z`). Saving a draft or only pushing a tag does not match this workflow's `release: published` trigger. A prerelease uses the same numeric tag format and skips appcast generation.
+4. Inspect **Actions → Build release installers**. If the `release` environment requires approval, approve its pending jobs. Successful packaging uploads `Daygo-X.Y.Z-arm64.dmg` for macOS and `Daygo-X.Y.Z-amd64-installer.exe` for Windows to the same Release. Linux jobs upload `Daygo-X.Y.Z-linux-amd64.deb` and `Daygo-X.Y.Z-linux-arm64.deb`, each with a `.sha256` file. They run independently of the macOS signing environment.
+5. For a stable release, verify that `appcast.xml` is also attached. Installer upload and appcast signing are separate stages: existing installers can remain available even if the appcast job fails.
+
+To recover a failed build, use **Run workflow** with the existing published Release tag, or rerun the failed jobs. Manual dispatch checks for existing installer filenames and rebuilds only missing installers (Linux rebuilds an incomplete installer/checksum pair); it does not replace an existing installer with changed source. Windows packaging currently runs without Authenticode secrets; the macOS workflow requires the pinned self-signed identity, not Developer ID notarization.
+
 - `SPARKLE_ED25519_PRIVATE_KEY` authenticates update archives for Sparkle / WinSparkle only — it does **not** grant Apple Developer ID / Gatekeeper trust or Windows Authenticode / SmartScreen reputation.
 - When promoting a prerelease or recovering a missed release event, manually dispatch `publish-release.yml` with the `tag` input and confirm `appcast.xml` is uploaded (existing installers are reused).
 

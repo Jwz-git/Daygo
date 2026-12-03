@@ -174,6 +174,14 @@ function labelOf(application: ApplicationDTO): string {
       </span>
     </div>
 
+    <p
+      v-if="compatibility?.platform === 'linux'"
+      class="privacy__compatibility privacy__compatibility--unsupported"
+      role="status"
+    >
+      {{ t('settings.privacy.linuxCapture') }}
+    </p>
+
     <!-- Search all installed applications; each visible tile toggles its entry. -->
     <div class="privacy__group" data-setting-id="installed-apps">
       <div class="privacy__search">

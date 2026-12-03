@@ -123,6 +123,7 @@ type fakeProvider struct {
 	err       error
 	calls     []ai.Request
 	block     chan struct{}
+	entered   chan struct{}
 }
 
 func newFakeProvider(responses map[string]string) *fakeProvider {
@@ -135,8 +136,13 @@ func (p *fakeProvider) Generate(_ context.Context, request ai.Request) (ai.Resul
 	response, ok := p.responses[string(request.Purpose)]
 	err := p.err
 	block := p.block
+	entered := p.entered
+	p.entered = nil
 	p.mu.Unlock()
 
+	if entered != nil {
+		close(entered)
+	}
 	if block != nil {
 		<-block
 	}
@@ -510,6 +516,8 @@ func TestPipelineCancellationKeepsProcessing(t *testing.T) {
 	})
 	block := make(chan struct{})
 	h.provider.block = block
+	entered := make(chan struct{})
+	h.provider.entered = entered
 
 	base := time.Date(2026, 9, 12, 10, 0, 0, 0, time.Local)
 	h.commitFrames(t, base, 92, 10*time.Second, func(int) *int { return intPtr(5) })
@@ -520,10 +528,20 @@ func TestPipelineCancellationKeepsProcessing(t *testing.T) {
 		h.service.tick(ctx)
 		close(done)
 	}()
-	// Let the provider call start, then cancel.
-	time.Sleep(50 * time.Millisecond)
+	release := sync.OnceFunc(func() { close(block) })
+	t.Cleanup(func() {
+		cancel()
+		release()
+		<-done
+	})
+	// Cancel only after transcription starts, independent of host load.
+	select {
+	case <-entered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("provider did not start")
+	}
 	cancel()
-	close(block)
+	release()
 	<-done
 
 	batches := mustBatches(t, h.store)

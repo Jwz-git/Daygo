@@ -1,11 +1,18 @@
 export default {
   state: {
+    unavailable: "Indisponible",
     loading: 'Lecture de l’état',
     unknown: 'État inconnu',
     idle: 'Enregistrement désactivé',
     starting: 'Démarrage',
     capturing: 'Enregistrement',
     paused: 'Enregistrement en pause',
+  },
+  unavailable: {
+    title: "Service d’enregistrement indisponible",
+    body: "La disponibilité de la capture n’a pas pu être confirmée. Vérifiez les autorisations système ou le service de capture, puis réessayez.",
+    gnome: "Sous GNOME 46, activez l’extension Daygo. Après sa première installation, enregistrez votre travail, déconnectez-vous puis reconnectez-vous avant d’activer l’extension.",
+    retry: "Vérifier à nouveau",
   },
   pill: {
     pausedFor: 'Daygo en pause pour {time}',

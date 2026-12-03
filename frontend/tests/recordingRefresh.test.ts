@@ -149,3 +149,106 @@ test('recording warning refreshes on set, clears on frame while active, ignores 
     Object.assign(globalThis, previous)
   }
 })
+
+test('unavailable capture preserves lifecycle and owner, blocks start, and recovers after refresh', async () => {
+  const previous = globalThis.window
+  let available = false
+  let starts = 0
+  globalThis.window = nativeFixtureWindow({ go: { app: { Backend: {
+    GetRecordingState: async () => ({ state: 'idle', permission: available ? 'granted' : 'unknown', isCaptureOwner: true, reason: available ? null : 'capture_unsupported' }),
+    GetPermissionState: async () => ({ screenRecording: 'granted', notifications: 'denied', canRequest: false }),
+    SetRecording: async () => { starts++ },
+    SetPermissionRestartArmed: async () => {},
+  } } } } as unknown as Window & typeof globalThis)
+  setActivePinia(createPinia())
+  const store = useRecordingStore()
+  try {
+    await store.refresh()
+    assert.equal(store.lifecycle, 'idle')
+    assert.equal(store.canControl, true)
+    assert.equal(store.captureUnavailable, true)
+    await store.perform('start')
+    assert.equal(starts, 0)
+    available = true
+    await store.refresh()
+    assert.equal(store.captureUnavailable, false)
+    await store.perform('start')
+    assert.equal(starts, 1)
+  } finally { globalThis.window = previous }
+})
+
+test('unavailable recording button stays actionable and shows the localized service state', async () => {
+  const { createSSRApp } = await import('vue')
+  const { renderToString } = await import('@vue/server-renderer')
+  const { createI18n } = await import('vue-i18n')
+  const { createMemoryHistory, createRouter } = await import('vue-router')
+  const { loadLocale } = await import('../src/locales')
+  const { default: RecordingControl } = await import('../src/layout/RecordingControl.vue')
+  const previous = globalThis.window
+  globalThis.window = nativeFixtureWindow({ go: { app: { Backend: {
+    GetRecordingState: async () => ({ state: 'idle', permission: 'unknown', isCaptureOwner: true, reason: 'capture_unsupported' }),
+  } } }, setInterval: () => 1, clearInterval: () => {} } as unknown as Window & typeof globalThis)
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  try {
+    await useRecordingStore().refresh()
+    const app = createSSRApp(RecordingControl)
+    app.use(pinia)
+    // The warning menu links to diagnostics, so the control injects the router.
+    app.use(createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { render: () => null } }] }))
+    app.use(createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': await loadLocale('zh-CN') } }))
+    const html = await renderToString(app)
+    assert.ok(html.includes('服务不可用'))
+    assert.ok(!html.includes('状态未知'))
+    const trigger = html.match(/<button[^>]*recording-control__trigger[^>]*>/)?.[0]
+    assert.ok(trigger)
+    assert.ok(!trigger.includes('disabled'))
+  } finally { globalThis.window = previous }
+})
+
+test('unavailable capture supersedes a frame-stall warning on the recording button', async () => {
+  const { createSSRApp } = await import('vue')
+  const { renderToString } = await import('@vue/server-renderer')
+  const { createI18n } = await import('vue-i18n')
+  const { createMemoryHistory, createRouter } = await import('vue-router')
+  const { loadLocale } = await import('../src/locales')
+  const { default: RecordingControl } = await import('../src/layout/RecordingControl.vue')
+  const previous = globalThis.window
+  let permission = 'unknown'
+  globalThis.window = nativeFixtureWindow({ go: { app: { Backend: {
+    GetRecordingState: async () => ({
+      state: 'capturing',
+      permission,
+      isCaptureOwner: true,
+      reason: permission === 'unknown' ? 'capture_unsupported' : null,
+      warning: { kind: 'no_frames', sinceTs: 100 },
+    }),
+  } } }, setInterval: () => 1, clearInterval: () => {} } as unknown as Window & typeof globalThis)
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const render = async () => {
+    const app = createSSRApp(RecordingControl)
+    app.use(pinia)
+    app.use(createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { render: () => null } }] }))
+    app.use(createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': await loadLocale('zh-CN') } }))
+    const html = await renderToString(app)
+    return { html, trigger: html.match(/<button[^>]*recording-control__trigger[^>]*>/)?.[0] ?? '' }
+  }
+  try {
+    const store = useRecordingStore()
+    await store.refresh()
+    assert.deepEqual(store.warning, { kind: 'no_frames', sinceTs: 100 })
+    const unavailable = await render()
+    assert.ok(unavailable.html.includes('服务不可用'))
+    assert.ok(!unavailable.html.includes('捕获异常'))
+    assert.ok(!unavailable.trigger.includes('has-warning'))
+    assert.ok(!unavailable.trigger.includes('aria-expanded'))
+
+    // Once capture is available again the stall warning shows as before.
+    permission = 'granted'
+    await store.refresh()
+    const available = await render()
+    assert.ok(available.html.includes('捕获异常'))
+    assert.ok(available.trigger.includes('has-warning'))
+  } finally { globalThis.window = previous }
+})

@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"syscall"
 
+	"github.com/Jwz-git/Daygo/build"
 	"github.com/Jwz-git/Daygo/frontend"
 	"github.com/Jwz-git/Daygo/internal/agentbridge"
 	"github.com/Jwz-git/Daygo/internal/platform"
@@ -175,9 +176,10 @@ func Run() error {
 	}
 	host = application.New(application.Options{
 		Name:                        "Daygo",
+		Icon:                        build.AppIcon,
 		Mac:                         application.MacOptions{ActivationPolicy: application.ActivationPolicyRegular},
 		Windows:                     application.WindowsOptions{DisableQuitOnLastWindowClosed: true},
-		Linux:                       application.LinuxOptions{DisableQuitOnLastWindowClosed: true},
+		Linux:                       application.LinuxOptions{DisableQuitOnLastWindowClosed: true, ApplicationID: "io.github.jwz-git.Daygo"},
 		DisableDefaultSignalHandler: true,
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(frontend.Assets),
@@ -269,6 +271,10 @@ func Run() error {
 		backend.requestQuit()
 		host.Quit()
 	}
+	var linuxTrayUpdater func(platform.StatusItemState) error
+	if goruntime.GOOS == "linux" {
+		linuxTrayUpdater = installResidentTray(host, backend.statusItemPresentation(backend.recorderState()), showWindow, requestShutdown)
+	}
 	var ready atomic.Bool
 	host.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		backend.configureUpdateInstall(requestShutdown)
@@ -278,7 +284,10 @@ func Run() error {
 		})
 		backend.pushApplicationMenuCopy()
 		ready.Store(true)
-		if backend.system != nil {
+		if linuxTrayUpdater != nil {
+			backend.setStatusUpdater(linuxTrayUpdater)
+			backend.updateStatus(backend.recorderState())
+		} else if backend.system != nil {
 			backend.setStatusUpdater(func(item platform.StatusItemState) error {
 				return backend.system.SetStatusItem(ctx, item)
 			})
