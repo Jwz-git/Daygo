@@ -352,7 +352,6 @@ jobs:
         run: |
           set -euo pipefail
           asset="Daygo-${VERSION}-${LINUX_PLATFORM}-${ARCH}.deb"
-          (cd dist && sha256sum -c "$asset.sha256")
           test "$(dpkg-deb -f "dist/$asset" Version)" = "$VERSION"
           test "$(dpkg-deb -f "dist/$asset" Architecture)" = "$ARCH"
           sudo apt-get install -y "./dist/$asset"

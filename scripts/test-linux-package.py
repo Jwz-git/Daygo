@@ -106,6 +106,7 @@ chmod +x build/bin/Daygo
             subprocess.run(['bash', str(script), '1.2.3'], env=env, check=True, capture_output=True)
             arch = subprocess.check_output(['dpkg', '--print-architecture'], text=True).strip()
             package = root / f'dist/Daygo-1.2.3-ubuntu-24.04-{arch}.deb'
+            self.assertEqual(list(package.parent.iterdir()), [package])
             for field, expected in [('Package', 'daygo'), ('Version', '1.2.3'), ('Architecture', arch)]:
                 self.assertEqual(subprocess.check_output(['dpkg-deb', '-f', str(package), field], text=True).strip(), expected)
             target = root / 'extracted'
@@ -118,7 +119,6 @@ chmod +x build/bin/Daygo
             self.assertFalse((target / 'home').exists())
             self.assertEqual((target / 'usr/share/doc/daygo/copyright').read_bytes(),
                              (ROOT / 'LICENSE').read_bytes())
-            subprocess.run(['sha256sum', '-c', package.name + '.sha256'], cwd=package.parent, check=True, capture_output=True)
 
 
 if __name__ == '__main__':
