@@ -19,6 +19,7 @@ import (
 	"github.com/Jwz-git/Daygo/build"
 	"github.com/Jwz-git/Daygo/frontend"
 	"github.com/Jwz-git/Daygo/internal/agentbridge"
+	"github.com/Jwz-git/Daygo/internal/perf"
 	"github.com/Jwz-git/Daygo/internal/platform"
 	"github.com/Jwz-git/Daygo/internal/platform/factory"
 	"github.com/Jwz-git/Daygo/internal/platform/secrets"
@@ -70,6 +71,19 @@ func Run() error {
 		closeResources = append(closeResources, closer.Close)
 	}
 	backend := NewBackend(system, nil)
+	if tracePath := os.Getenv("DAYGO_PERF_OUTPUT"); tracePath != "" {
+		trace, err := perf.Open(tracePath, 16<<20)
+		if err != nil {
+			return err
+		}
+		backend.performance = trace
+		closeResources = append(closeResources, func() {
+			if trace.Close() != nil {
+				log.Print("performance diagnostics incomplete")
+			}
+		})
+	}
+
 	backend.hostContext = ctx
 	backend.setCapture(factory.NewCapture())
 	backend.setApplicationInspector(factory.NewApplicationInspector())

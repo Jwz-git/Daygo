@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Jwz-git/Daygo/internal/perf"
 	"github.com/Jwz-git/Daygo/internal/platform"
 	"github.com/Jwz-git/Daygo/internal/platform/pixels"
 	"github.com/godbus/dbus/v5"
@@ -56,7 +57,9 @@ func (c *Capture) Capture(ctx context.Context, req platform.CaptureRequest) (pla
 	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
+	finishbridge := perf.Start(ctx, "bridge")
 	status, data, err := c.exchange(ctx, req.BlockedApplicationIDs, req.ShowsCursor)
+	finishbridge(err == nil)
 	if ctx.Err() != nil {
 		return platform.CaptureResult{}, ctx.Err()
 	}
@@ -98,11 +101,15 @@ func (c *Capture) Capture(ctx context.Context, req platform.CaptureRequest) (pla
 	if width < 1 || int64(width)*int64(req.TargetHeight) > maxCapturePixels {
 		return platform.CaptureResult{}, captureFailure(platform.CaptureInvalidArgument)
 	}
+	finishpng_decode := perf.Start(ctx, "png_decode")
 	src, err := png.Decode(bytes.NewReader(data))
+	finishpng_decode(err == nil)
 	if err != nil {
 		return platform.CaptureResult{}, captureFailure(platform.CaptureNative)
 	}
+	finishresize := perf.Start(ctx, "resize")
 	dst, err := pixels.Nearest(ctx, src, width, req.TargetHeight)
+	finishresize(err == nil)
 	if err != nil {
 		return platform.CaptureResult{}, err
 	}
@@ -122,10 +129,16 @@ func publishJPEG(ctx context.Context, path string, img image.Image, quality int)
 	}
 	defer os.Remove(f.Name())
 	defer f.Close()
-	if err = jpeg.Encode(f, img, &jpeg.Options{Quality: quality}); err != nil {
+	finishEncode := perf.Start(ctx, "jpeg_encode")
+	err = jpeg.Encode(f, img, &jpeg.Options{Quality: quality})
+	finishEncode(err == nil)
+	if err != nil {
 		return 0, err
 	}
-	if err = f.Sync(); err != nil {
+	finishSync := perf.Start(ctx, "file_sync")
+	err = f.Sync()
+	finishSync(err == nil)
+	if err != nil {
 		return 0, err
 	}
 	info, err := f.Stat()
@@ -138,7 +151,10 @@ func publishJPEG(ctx context.Context, path string, img image.Image, quality int)
 	if err = ctx.Err(); err != nil {
 		return 0, err
 	}
-	if err = os.Link(f.Name(), path); err != nil {
+	finishPublish := perf.Start(ctx, "publish")
+	err = os.Link(f.Name(), path)
+	finishPublish(err == nil)
+	if err != nil {
 		return 0, err
 	}
 	return info.Size(), nil

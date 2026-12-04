@@ -35,7 +35,7 @@ func (b *Backend) ensureRecorder() (*recorder.Recorder, error) {
 			return nil, apperr.E(apperr.NativeUnavailable, "recording directory is unavailable", err)
 		}
 	}
-	r, err := recorder.New(recorder.Config{Capture: b.capture, Store: b.storage.Captures(), Settings: snapshot, Directory: directory, OnEvent: b.handleRecorderEvent})
+	r, err := recorder.New(recorder.Config{Diagnostics: b.performance, Capture: b.capture, Store: b.storage.Captures(), Settings: snapshot, Directory: directory, OnEvent: b.handleRecorderEvent})
 	if err != nil {
 		return nil, apperr.E(apperr.Internal, "create recorder", err)
 	}

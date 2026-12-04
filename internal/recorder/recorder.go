@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Jwz-git/Daygo/internal/perf"
 	"github.com/Jwz-git/Daygo/internal/platform"
 	"github.com/Jwz-git/Daygo/internal/settings"
 )
@@ -63,6 +64,7 @@ type Event struct {
 }
 
 type Config struct {
+	Diagnostics *perf.Recorder
 	Capture     platform.Capture
 	Store       CaptureStore
 	Settings    settings.Snapshot
@@ -644,7 +646,7 @@ func (r *Recorder) fail(err error) {
 	r.mu.Unlock()
 	r.emit(state, err)
 }
-func (r *Recorder) capture(ctx context.Context) error {
+func (r *Recorder) capture(ctx context.Context) (captureErr error) {
 	r.captureMu.Lock()
 	defer r.captureMu.Unlock()
 	r.mu.Lock()
@@ -653,6 +655,8 @@ func (r *Recorder) capture(ctx context.Context) error {
 	if !capturing {
 		return nil
 	}
+	ctx, finishCapture := perf.BeginCapture(ctx, r.cfg.Diagnostics)
+	defer func() { finishCapture(captureErr == nil) }()
 	now := r.cfg.Clock.Now()
 	current := r.captureSettings()
 
@@ -678,7 +682,9 @@ func (r *Recorder) capture(ctx context.Context) error {
 		// even if a pause arrived in flight. Finalization waits on captureMu.
 
 		redacted := result.Outcome == platform.CaptureBlocked
+		finishBegin := perf.Start(ctx, "db_begin")
 		id, err := r.cfg.Store.Begin(ctx, result.SegmentPath, result.FrameIndex, result.CapturedAt, nil, result.Width, result.Height, redacted)
+		finishBegin(err == nil)
 		if err != nil {
 			return err
 		}
@@ -714,11 +720,14 @@ func (r *Recorder) capture(ctx context.Context) error {
 			}
 		}
 
-		if err := r.cfg.Store.Commit(ctx, id, frameDelta); err != nil {
+		finishCommit := perf.Start(ctx, "db_commit")
+		err = r.cfg.Store.Commit(ctx, id, frameDelta)
+		finishCommit(err == nil)
+		if err != nil {
 			return err
 		}
 
-		r.frameCommitted(now)
+		r.frameCommitted(ctx, now)
 		return nil
 	}
 
@@ -782,11 +791,12 @@ func (r *Recorder) captureLegacy(ctx context.Context, now time.Time, current set
 	if err := r.cfg.Store.Commit(ctx, id, info.Size()); err != nil {
 		return err
 	}
-	r.frameCommitted(now)
+	r.frameCommitted(ctx, now)
 	return nil
 }
 
-func (r *Recorder) frameCommitted(now time.Time) {
+func (r *Recorder) frameCommitted(ctx context.Context, now time.Time) {
+	perf.Start(ctx, "frame_committed")(true)
 	r.mu.Lock()
 	committedAt := r.cfg.Clock.Now()
 	recovered := r.lastError != nil

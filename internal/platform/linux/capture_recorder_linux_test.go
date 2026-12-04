@@ -1,7 +1,10 @@
 package linux
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"github.com/Jwz-git/Daygo/internal/perf"
 	"github.com/Jwz-git/Daygo/internal/platform"
 	"github.com/Jwz-git/Daygo/internal/platform/mediafile"
 	"github.com/Jwz-git/Daygo/internal/recorder"
@@ -35,8 +38,14 @@ func recorderRoundTrip(t *testing.T, c *Capture) {
 		t.Fatal(err)
 	}
 	defer store.Close()
+	tracePath := filepath.Join(dir, "performance.jsonl")
+	trace, err := perf.Open(tracePath, 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer trace.Close()
 	root := filepath.Join(dir, "recordings")
-	r, err := recorder.New(recorder.Config{Capture: c, Store: store.Captures(), Directory: root, Settings: settings.Snapshot{CaptureIntervalSeconds: 1, CaptureHeightPixels: 30}})
+	r, err := recorder.New(recorder.Config{Diagnostics: trace, Capture: c, Store: store.Captures(), Directory: root, Settings: settings.Snapshot{CaptureIntervalSeconds: 1, CaptureHeightPixels: 30}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,6 +97,28 @@ func recorderRoundTrip(t *testing.T, c *Capture) {
 		}
 		if _, err = media.DecodeFrame(ctx, platform.DecodeRequest{SegmentPath: rel}); err != nil {
 			t.Fatal(err)
+		}
+	}
+	if err := trace.Close(); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(tracePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := map[string]int{}
+	for _, line := range bytes.Split(bytes.TrimSpace(data), []byte("\n")) {
+		var event perf.Event
+		if err := json.Unmarshal(line, &event); err != nil {
+			t.Fatal(err)
+		}
+		if event.Success {
+			counts[event.Phase]++
+		}
+	}
+	for _, phase := range []string{"bridge", "png_decode", "resize", "jpeg_encode", "file_sync", "publish", "db_begin", "db_commit", "frame_committed", "capture"} {
+		if counts[phase] != len(paths) {
+			t.Fatalf("phase %s: %d records for %d frames", phase, counts[phase], len(paths))
 		}
 	}
 	t.Logf("committed and decoded %d one-frame segments; pause and stop finalized", len(paths))

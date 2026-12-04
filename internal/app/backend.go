@@ -13,6 +13,7 @@ import (
 	"github.com/Jwz-git/Daygo/internal/app/apperr"
 	"github.com/Jwz-git/Daygo/internal/chat"
 	"github.com/Jwz-git/Daygo/internal/favicon"
+	"github.com/Jwz-git/Daygo/internal/perf"
 	"github.com/Jwz-git/Daygo/internal/platform"
 	"github.com/Jwz-git/Daygo/internal/recorder"
 	"github.com/Jwz-git/Daygo/internal/settings"
@@ -65,6 +66,7 @@ func (nopEmitter) Emit(EventName, any) {}
 // a binding method stays unexported, however inconvenient; bindings_test.go
 // fails when the two disagree.
 type Backend struct {
+	performance          *perf.Recorder
 	clock                Clock
 	system               platform.System
 	capture              platform.Capture
