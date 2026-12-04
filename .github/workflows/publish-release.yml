@@ -160,8 +160,8 @@ jobs:
           trap 'hdiutil detach -quiet "$mount_dir"' EXIT
           app="$mount_dir/Daygo.app"
           if [[ "$ARCH" == universal ]]; then
-            lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/Daygo"
-            lipo -verify_arch arm64 x86_64 "$app/Contents/Frameworks/Sparkle.framework/Sparkle"
+            lipo "$app/Contents/MacOS/Daygo" -verify_arch arm64 x86_64
+            lipo "$app/Contents/Frameworks/Sparkle.framework/Sparkle" -verify_arch arm64 x86_64
           fi
           codesign --verify --deep --strict "$app"
           requirement="$(codesign -dr - "$app" 2>&1)"
