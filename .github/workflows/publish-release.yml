@@ -306,7 +306,7 @@ jobs:
           set -euo pipefail
           asset="Daygo-${VERSION}-${LINUX_PLATFORM}-${ARCH}.deb"
           assets="$(gh release view "$RELEASE_TAG" --repo "$REPOSITORY" --json assets --jq '.assets[].name')"
-          if grep -Fxq "$asset" <<<"$assets" && grep -Fxq "$asset.sha256" <<<"$assets"; then
+          if grep -Fxq "$asset" <<<"$assets"; then
             echo 'build=false' >> "$GITHUB_OUTPUT"
           else
             echo 'build=true' >> "$GITHUB_OUTPUT"
@@ -364,7 +364,7 @@ jobs:
           sudo apt-get remove -y daygo
           test ! -e /usr/bin/daygo
 
-      - name: Upload Linux installer and checksum
+      - name: Upload Linux installer
         if: steps.asset.outputs.build == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -374,7 +374,7 @@ jobs:
         run: |
           set -euo pipefail
           asset="dist/Daygo-${VERSION}-${LINUX_PLATFORM}-${ARCH}.deb"
-          gh release upload "$RELEASE_TAG" "$asset" "$asset.sha256" --clobber
+          gh release upload "$RELEASE_TAG" "$asset" --clobber
 
   appcast:
     needs: [prepare, macos, windows]

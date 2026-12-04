@@ -14,14 +14,16 @@
 Secret Service 命令行客户端。安装不启动应用、不启用 GNOME 扩展、不申请捕获权限，
 升级与卸载不操作用户数据库、录制、设置或凭据。GNOME 捕获扩展仍由现有独立安装流程处理。
 安装命令为 `sudo apt install ./Daygo-X.Y.Z-ubuntu-24.04-amd64.deb`（arm64 替换架构）。
-文件名标明构建基线，包标识仍是 `daygo`，已有安装可用新版 `.deb` 直接升级。每个包附独立 SHA-256 文件。
+文件名标明构建基线，包标识仍是 `daygo`，已有安装可用新版 `.deb` 直接升级。
+打包在 `dist/` 生成独立 SHA-256 文件供 CI 校验。Release 仅上传各架构 `.deb`，重跑时按安装包是否存在决定是否补建。
 
 ## 验证与回退
 
-匿名夹具检查版本拒绝、元数据、目录布局、桌面入口、执行权限及校验和。
+匿名夹具检查版本拒绝、元数据、目录布局、桌面入口、执行权限及校验和，并验证重跑判断和上传参数。
 本地 Ubuntu 24.04 amd64 / Go 1.26.11 已通过真实打包、解包、桌面入口、动态依赖及校验和检查。
 [CI run 47000275883](https://github.com/Jwz-git/Daygo/actions/runs/47000275883)（`8f75d38`）
 已在 amd64 / arm64 分别完成真实构建、校验和检查、系统安装、动态依赖检查和卸载。
-[新包名 CI](https://github.com/Jwz-git/Daygo/actions/runs/47036264794)（`56198b3`）在两种 Ubuntu 24.04 架构上打包并验证 SHA-256、安装、动态依赖与卸载。新包名的正式 Release 上传待验证。
+[新包名 CI](https://github.com/Jwz-git/Daygo/actions/runs/47036264794)（`56198b3`）在两种 Ubuntu 24.04 架构上打包并验证 SHA-256、安装、动态依赖与卸载。
+[`v1.0.0` 发布任务](https://github.com/Jwz-git/Daygo/actions/runs/47297939243)已上传两种架构的 `.deb` 和校验文件。仅上传 `.deb` 的流程通过匿名夹具，待下一次真实 Release 验证。
 这些检查不覆盖真实桌面启动、捕获、常驻生命周期、钥环或跨版本升级；仍须 G-host / G-native 验收。
 回退时移除 Linux job 与打包入口即可，其他平台发布链和用户数据格式不变。
