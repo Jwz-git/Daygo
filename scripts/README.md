@@ -35,7 +35,7 @@ Entry points outside standard `go test` / `npm test` runs live here, organized b
 | `dev-cert-macos.sh` | Creates a reusable local self-signed code-signing certificate with optional password-protected PKCS#12 export outside the repo. Does not notarize or publish. | Local TCC-stable signing / CI cert setup |
 | `package-windows.ps1` | Windows packager: bootstrap → build EXE + DLLs → sign payloads → compile NSIS (`windows-installer/project.nsi`) → sign installer → write `dist/windows-package.json` SHA-256 manifest. Supports `-InstallScope machine\|user` and `-RunSmoke`. | Windows release packaging |
 | `windows-installer/project.nsi` | Modern UI 2 NSIS installer (9 languages, optional desktop shortcut, WebView2 & in-use-file guards). Installs `Daygo.exe`, `daygo_windows_native.dll`, and `WinSparkle.dll`; uninstall preserves user data. | `package-windows.ps1` |
-| `package-linux.sh` | Ubuntu 24.04 amd64 / arm64 `.deb` packager: `build-linux.sh` with the release version, then binary, desktop entry, icon and license → `dpkg-deb` + SHA-256. Linux host only; never enables the GNOME extension or starts Daygo. | Release workflow, [Linux package check](../.github/workflows/linux-package-check.yml) ([details](#linux-debian-packages)) |
+| `package-linux.sh` | Ubuntu 24.04 amd64 / arm64 `.deb` packager: `build-linux.sh` with the release version, then binary, desktop entry, icon and license → `dpkg-deb`. Linux host only; never enables the GNOME extension or starts Daygo. | Release workflow, [Linux package check](../.github/workflows/linux-package-check.yml) ([details](#linux-debian-packages)) |
 | `generate-appcast.py` | Generates dual-platform RSS `appcast.xml` from pre-signed macOS/Windows assets without touching the Ed25519 private key. | Protected GitHub `release` job |
 
 ### Gates, fixtures & diagnostics
@@ -238,7 +238,7 @@ python3 scripts/windows-installer/test_installer.py   # use `python` on Windows
 
 ### Linux Debian packages
 
-`./scripts/package-linux.sh X.Y.Z` builds a production desktop binary on Ubuntu 24.04 with GTK4 / WebKitGTK 6.0 and creates a native amd64 or arm64 `.deb` plus SHA-256 checksum. Install build dependencies with `sudo apt-get install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libsecret-tools ffmpeg desktop-file-utils`, plus Go from `go.mod` and Node 22. The script stamps the version into both Debian metadata and the application.
+`./scripts/package-linux.sh X.Y.Z` builds a production desktop binary on Ubuntu 24.04 with GTK4 / WebKitGTK 6.0 and creates a native amd64 or arm64 `.deb`. Install build dependencies with `sudo apt-get install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libsecret-tools ffmpeg desktop-file-utils`, plus Go from `go.mod` and Node 22. The script stamps the version into both Debian metadata and the application.
 
 Install or upgrade with `sudo apt install ./Daygo-X.Y.Z-ubuntu-24.04-amd64.deb` (use `arm64` on ARM). The `.deb` includes the desktop entry and icon. Enable the GNOME capture extension separately after installation. See the [Linux packaging decision](../docs/decisions/delivery-linux-packaging.md) for scope and rollback.
 
@@ -256,10 +256,10 @@ Run `python3 scripts/test-linux-package.py` for anonymous package-layout checks 
    | `SPARKLE_ED25519_PRIVATE_KEY` | Stable-release appcast | Existing signing key matching the public key embedded in the applications. |
 
 3. Publish a GitHub Release with a tag such as `v0.7.0` (exactly `vX.Y.Z`). Saving a draft or only pushing a tag does not match this workflow's `release: published` trigger. A prerelease uses the same numeric tag format and skips appcast generation.
-4. Inspect **Actions → Build release installers**. If the `release` environment requires approval, approve its pending jobs. Current tags produce `Daygo-X.Y.Z-universal.dmg`, `Daygo-X.Y.Z-amd64-installer.exe`, `Daygo-X.Y.Z-arm64-installer.exe`, and both `Daygo-X.Y.Z-ubuntu-24.04-<arch>.deb` packages with `.sha256` files. An older tag uses its original target architectures and filenames.
+4. Inspect **Actions → Build release installers**. If the `release` environment requires approval, approve its pending jobs. Current tags upload `Daygo-X.Y.Z-universal.dmg`, `Daygo-X.Y.Z-amd64-installer.exe`, `Daygo-X.Y.Z-arm64-installer.exe`, and both `Daygo-X.Y.Z-ubuntu-24.04-<arch>.deb` packages. The Linux job checks package metadata, installation, dynamic dependencies and removal before upload. An older tag uses its original target architectures and filenames.
 5. For a stable release, verify that `appcast.xml` is also attached. The shared feed references the Universal DMG and selects the Windows payload by process architecture. Verify upgrades from shipped macOS Apple Silicon and Windows x64 installers, and from the first Windows ARM64 release to a later build.
 
-To recover a failed build, use **Run workflow** with the existing published Release tag, or rerun the failed jobs. Manual dispatch checks for existing installer filenames and rebuilds only missing installers (Linux rebuilds an incomplete installer/checksum pair); it does not replace an existing installer with changed source. Windows packaging currently runs without Authenticode secrets; the macOS workflow requires the pinned self-signed identity, not Developer ID notarization.
+To recover a failed build, use **Run workflow** with the existing published Release tag, or rerun the failed jobs. Manual dispatch checks for existing installer filenames and rebuilds only missing installers; it does not replace an existing installer with changed source. Windows packaging currently runs without Authenticode secrets; the macOS workflow requires the pinned self-signed identity, not Developer ID notarization.
 
 - `SPARKLE_ED25519_PRIVATE_KEY` authenticates update archives for Sparkle / WinSparkle only — it does **not** grant Apple Developer ID / Gatekeeper trust or Windows Authenticode / SmartScreen reputation.
 - When promoting a prerelease or recovering a missed release event, manually dispatch `publish-release.yml` with the `tag` input and confirm `appcast.xml` is uploaded (existing installers are reused).

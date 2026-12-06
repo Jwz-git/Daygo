@@ -45,7 +45,7 @@ class LinuxPackage(unittest.TestCase):
         linux = workflow.split('  linux:\n', 1)[1]
         check = textwrap.dedent(linux.split('        run: |\n', 1)[1].split('\n      - ', 1)[0])
         asset = 'Daygo-1.2.3-ubuntu-24.04-amd64.deb'
-        cases = [('', True), (asset, True), (asset + '.sha256', True),
+        cases = [('', True), (asset, False), (asset + '.sha256', True),
                  (asset + '\n' + asset + '.sha256', False)]
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -65,6 +65,21 @@ class LinuxPackage(unittest.TestCase):
             failed = subprocess.run(['bash', '-c', check], env=dict(env, TEST_ASSETS='', TEST_EXIT='1'))
             self.assertNotEqual(failed.returncode, 0)
             self.assertEqual(output.read_text(), '')
+
+    def test_release_uploads_deb_only(self):
+        workflow = (ROOT / '.github/workflows/publish-release.yml').read_text()
+        linux = workflow.split('  linux:\n', 1)[1].split('\n  appcast:', 1)[0]
+        upload = textwrap.dedent(linux.rsplit('        run: |\n', 1)[1])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            gh = root / 'gh'
+            gh.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+            gh.chmod(0o755)
+            env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ['PATH'],
+                       VERSION='1.2.3', ARCH='arm64', RELEASE_TAG='v1.2.3', LINUX_PLATFORM='ubuntu-24.04')
+            args = subprocess.check_output(['bash', '-c', upload], env=env, text=True)
+            self.assertEqual(args.splitlines(), ['release', 'upload', 'v1.2.3',
+                                                 'dist/Daygo-1.2.3-ubuntu-24.04-arm64.deb', '--clobber'])
 
     def test_package_and_invalid_version(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -91,6 +106,7 @@ chmod +x build/bin/Daygo
             subprocess.run(['bash', str(script), '1.2.3'], env=env, check=True, capture_output=True)
             arch = subprocess.check_output(['dpkg', '--print-architecture'], text=True).strip()
             package = root / f'dist/Daygo-1.2.3-ubuntu-24.04-{arch}.deb'
+            self.assertEqual(list(package.parent.iterdir()), [package])
             for field, expected in [('Package', 'daygo'), ('Version', '1.2.3'), ('Architecture', arch)]:
                 self.assertEqual(subprocess.check_output(['dpkg-deb', '-f', str(package), field], text=True).strip(), expected)
             dependencies = subprocess.check_output(['dpkg-deb', '-f', str(package), 'Depends'], text=True)
@@ -105,7 +121,6 @@ chmod +x build/bin/Daygo
             self.assertFalse((target / 'home').exists())
             self.assertEqual((target / 'usr/share/doc/daygo/copyright').read_bytes(),
                              (ROOT / 'LICENSE').read_bytes())
-            subprocess.run(['sha256sum', '-c', package.name + '.sha256'], cwd=package.parent, check=True, capture_output=True)
 
 
 if __name__ == '__main__':

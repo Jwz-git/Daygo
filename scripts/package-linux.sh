@@ -47,4 +47,3 @@ Description: Local-first desktop activity agent
 CONTROL
 asset="Daygo-${version}-ubuntu-24.04-${arch}.deb"
 dpkg-deb --root-owner-group --build "$stage" "dist/$asset"
-(cd dist && sha256sum "$asset" > "$asset.sha256")

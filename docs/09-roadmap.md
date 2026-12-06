@@ -22,7 +22,7 @@
 | [weekly 每周复盘](modules/weekly.md) | `GetWeeklyDashboard` 只读聚合（周一 4 点）、六张周报图、Token 图 | 更丰富图表待 §9.8 #13 决策 |
 | [data 数据管理与诊断](modules/data.md) | db-core、实例锁与只读降级、迁移链（当前 v28）、备份 7 份 / 损坏恢复、磁盘上限与整段清理、诊断计数 | 遥测消费者未实现；已提交意图与软删截图的物理留存策略未定（§9.1.3 P0-1） |
 | [preferences 应用偏好](modules/preferences.md) | 外壳 / 路由、九语言、外观、偏好持久化、隐藏媒体暂停、设置搜索（12-01） | 统一错误模型、遥测消费者、`apiRevision` 生产检查未完成；设置搜索真实 Wails 定位未验证 |
-| [delivery 安装与更新](modules/delivery.md) | 首次引导、GitHub Actions 安装器与签名 appcast、Sparkle / WinSparkle、安装前收尾、九语言 NSIS、核心 CI、构建版本注入、Linux `.deb` 打包（12-03） | 版本注入待发布包核对（AUD-06）；Linux `.deb` 未经真实 Release 上传与桌面验收；Developer ID / 公证 / Authenticode 材料未独立核验 |
+| [delivery 安装与更新](modules/delivery.md) | 首次引导、GitHub Actions 安装器与签名 appcast、Sparkle / WinSparkle、安装前收尾、九语言 NSIS、核心 CI、构建版本注入、Linux `.deb` 打包（12-03） | 版本注入待发布包核对（AUD-06）；Linux 双架构 `.deb` 已随 `v1.0.0` 上传，仅上传 `.deb` 的流程和真实桌面待验收；Developer ID / 公证 / Authenticode 材料未独立核验 |
 | [plan 计划与提醒](modules/plan.md) | 计划时间块、完成 / 跳过、派生分钟、绑定与外部写操作、提醒对账、两平台通知、检查器面板与时间栏标记、12-02 状态栏勾选 | 通知点击唤回不在范围内 |
 | [agent 对外程序化接口](modules/agent.md) | CLI 读写、`agent.sock` 共享执行器、stdio MCP 六读十一写（含 `card_merge`）、来源审计 | search 与 Windows 终端 CLI（§9.8 #25）未实现 |
 | [chat 应用内对话](modules/chat.md) | 多会话、会话级 Provider / 模型、16 个封闭工具的 agent 循环、只读双门禁、调用预算 / 取消、`llm_calls` 审计元数据 | search / status 工具、独立写入审计与诊断计数未实现；消息留存待 §9.8 #23 |
