@@ -15,7 +15,7 @@
 
 | 模块 / 执行册 | 已实现（摘要） | 缺口与待验证 |
 |---|---|---|
-| [recording 常驻录制](modules/recording.md) | macOS ScreenCaptureKit 离散截图 + HEVC 分段；Windows DXGI/WGC + HEVC → H.264 → JPEG 降级；recorder 与 pending 对账、隐私双保护、自启、系统暂停收尾、状态栏 / Dock / 关窗留后台与真退出、Windows 录制目录迁移、独立缺帧看门狗后端与状态栏呈现（AUD-02）；Linux GNOME 46 扩展截图试点、HEVC / H.264 分段与 JPEG 降级、XDG 应用列表、托盘恢复入口与捕获服务不可用状态（12-01–02） | 空闲采样（AUD-01）、WebView 缺帧告警、Linux System 未实现；Linux 增量未经真实桌面验收；缺帧看门狗只有匿名夹具，11-08 关窗 / 退出、11-21 后窗口回收与性能改动、12-02 macOS 状态栏面板未经真实宿主确认 |
+| [recording 常驻录制](modules/recording.md) | macOS ScreenCaptureKit 离散截图 + HEVC 分段；Windows DXGI/WGC + HEVC → H.264 → JPEG 降级；recorder 与 pending 对账、隐私双保护、自启、系统暂停收尾、状态栏 / Dock / 关窗留后台与真退出、Windows 录制目录迁移、独立缺帧看门狗后端与状态栏呈现（AUD-02）；Linux GNOME 46 扩展截图试点、HEVC / H.264 分段与 JPEG 降级、XDG 应用列表、托盘恢复入口与捕获服务不可用状态（12-01–02） | 空闲采样（AUD-01）、WebView 缺帧告警、Linux System 未实现；Linux 增量未经真实桌面验收，分段收益仅有静态合成序列 / 局部缩放证据，回退、进程生命周期与读取成本边界见 [Linux 决策](decisions/recording-linux-segment-codec.md)；缺帧看门狗只有匿名夹具，11-08 关窗 / 退出、11-21 后窗口回收与性能改动、12-02 macOS 状态栏面板未经真实宿主确认 |
 | [providers AI 接入](modules/providers.md) | 五种协议（OpenAI Chat / Responses、Anthropic、Gemini 含 MP4 输入、ChatGPT 订阅 OAuth）、重试与有序回退链、三平台凭据存储、CRUD / 模型列表 / 连接测试 / 模型试用、Token 用量开关（默认关） | 订阅长期调用未验收；11-21 后请求编码与 Gemini 流式上传的真实 Provider 闭环未确认 |
 | [timeline 自动时间线](modules/timeline.md) | 两阶段分析（转录 → 卡片）、分批与积压调度、失败批次重试 / 删除、卡片编辑 / 删除 / 合并 / 审阅 / 重处理、人工卡片保留、分类、帧回放、跨 4 点投影、真退出取消手动分析、卡片搜索存储与绑定（AUD-07） | 搜索待接界面并用真实库验证。11-07 提示词与 12-01 转录调整（采样帧合并发送、输出上限、分段恢复）的真实 Provider 闭环未确认 |
 | [daily 每日复盘](modules/daily.md) | 日记 / 目标、日报手动生成与后台补生成 / 当天刷新、工作流与指标、日记提醒（macOS / Windows 原生投递）、Token 图 | 录制后即时日报、通知点击唤回暂缓 |

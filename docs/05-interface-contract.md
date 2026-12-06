@@ -1750,15 +1750,17 @@ Dock / Cmd+Tab 隐去。红叉隐藏窗口并请求 accessory，重开按已保�
 
 1. **端口只声明接口，不含实现细节。** 任何服务都不得构造 IPC 消息、拼接路径或直接调用
    系统 API。
-2. `Capture.Capture` 每次只截取调用时的主显示器一次；不拥有 timer、recorder 状态、事件流、
-   persistence 或分段编码器。
-3. 请求参数全量传入，适配层**不读设置为自己决策**。`blocked` 是成功控制结果：没有 error，
-   也不生成文件；`written` 返回时文件必须完整且元数据有效。
-4. `OutputPath` 必须是 Go 预先分配的绝对 JPEG 路径且调用前不存在。原生层在同目录写临时文件，
-   以排他、原子方式发布，绝不覆盖已有路径。
+2. `Capture.Capture` 每次按需捕获主显示器，不拥有 timer、recorder 状态、系统事件流或数据库。
+   支持分段的实现可以拥有媒体编码器，并通过 `SegmentCloser` 接受 recorder 的收尾协调。
+3. 请求参数全量传入，适配层**不读设置为自己决策**。`blocked` 是没有 error 的控制结果：
+   旧单图调用可以不生成文件；分段调用必须交付脱敏占位帧，不允许复用历史真实像素。
+4. 单图模式使用绝对 `OutputPath`，在同目录临时写入并排他发布，不覆盖已有文件；分段模式使用
+   `SegmentDirectory`，返回规范相对 `SegmentPath` 与 `FrameIndex`。追加成功不代表整段已完成或可读，
+   分析只消费已收尾段，不能将旧单图 ABI 的完整文件承诺套用到活跃 MP4。
 5. context、隐私双保护、参数边界和同步 C ABI 见
-   [截图 v2 实现与调用](decisions/recording-screen-capture-v2.md)。
-6. `Media` 是后续读取或转码能力；Capture 不直接创建媒体分段。
+   [截图 v2 实现与调用](decisions/recording-screen-capture-v2.md)；Linux 写入与关闭预算的实际边界见
+   [Linux 编码决策](decisions/recording-linux-segment-codec.md#实现语义)。
+6. `Media` 负责读取媒体段并兼容历史 JPEG；`EncodeVideo` 不承担录制时批量构段，用户视频合成仍未实现。
 
 ### 5.7.2 channel 语义
 
@@ -1772,18 +1774,23 @@ Dock / Cmd+Tab 隐去。红叉隐藏窗口并请求 accessory，重开按已保�
 
 ### 5.7.3 截图文件交付与恢复
 
-1. Go 在调用前创建 pending capture 记录并分配唯一 staging `OutputPath`；原生层不打开 SQLite。
-2. `written` 后 Go 校验结果并回填 pending 元数据；JPEG 仍是 staging，不直接成为长期 screenshot。
-3. `blocked` 不产生文件；Go 可记录不含路径、窗口标题、应用活动或图像内容的诊断计数。
-4. 超时、取消和原生失败不得产生可接受的过期结果；启动对账只处理 Go 已登记的 pending 路径。
-5. 达到轮换边界时，Go 协调独立 Media 能力从冻结的 staging 集合批量构建并原子发布分段；
-   一个短事务共同提交 closed segment 与全部 screenshot 行并删除 pending，成功后再删 staging。
-6. Linux GNOME 捕获的有界 PNG 经 Go 缩放后直接追加 MP4，依次探测 VAAPI HEVC / H.264、
-   软件 H.264；工具不可用或尺寸为奇数时回退 `staging/<随机>.jpg` 单帧段。`blocked` 写脱敏帧，
-   不回用前一帧。`CloseActiveSegment` 限时收尾，失败保留错误；读取走 Linux `Media`，兼容旧 JPEG。
-   扩展不接收输出路径；MP4 寻址、整段清理和收尾后计费沿用现有契约，见[Linux 编码决策](decisions/recording-linux-segment-codec.md)。
-7. SQLite 只存索引和生命周期状态，不存像素 BLOB。恢复、清理和分析发送的完整边界见
-   [图片存储决策](decisions/recording-image-storage.md)。数据库状态与清理所有权属于 Go recorder / storage；平台 Capture 仅追加与收尾媒体段。
+1. 当前分段路径由 recorder 传入 `SegmentDirectory`，Capture 追加后返回路径、帧号和元数据；
+   recorder 再执行 `Begin` / `MarkBlocked` / `Commit`。旧单图路径仍先登记 pending 再调用 Capture。
+   两条路径不得混写为“所有媒体写入前均已有 pending”。
+2. SQLite 只存索引和生命周期，不存像素；媒体 I/O 与数据库提交不是同一事务。未收尾 MP4
+   不能作为完整媒体发送，崩溃可能损失活跃段；启动按现有缺文件 / 缺 moov 对账规则处理。
+3. 分段路径的 `blocked` 记录脱敏占位帧及 redacted 状态；缺权限或不支持安全排除时返回错误，
+   不以未屏蔽画面补齐。旧单图协议的“blocked 不生成文件”不能替代分段隐私语义。
+4. recorder 序列化追加与收尾。活跃时的 `FileSize` 只用于暂估增量；滚动 / 收尾后读取实际大小，
+   调用 `AmortizeSegment` 均摊。收尾失败保留受保护路径并阻止自动恢复，不提前标记成功。
+5. Linux 使用 FFmpeg 直接追加普通 MP4；探测依次考虑 VAAPI HEVC、VAAPI H.264、软件 H.264，
+   工具缺失、探测失败或奇数尺寸回退独立 JPEG。运行中编码失败保留错误，不自动换编码器。
+   600 帧 / 600 秒边界在下一次追加时判断；10 秒仅是关闭输入后等待进程退出的预算。
+6. Linux 像素经扩展的有界 PNG 桥传入，扩展不接收输出路径；`Media` 读取 MP4 并兼容 JPEG。
+   读取按帧号从段首筛选，未实现基于关键帧的随机 seek 或段级批量缓存。
+7. 数据库状态与清理所有权属于 Go recorder / storage，平台 Capture 仅追加与收尾媒体段。
+   现行规则与历史 staging 方案的区别见[图片存储决策](decisions/recording-image-storage.md)，
+   Linux 的限制与验收见[分段编码决策](decisions/recording-linux-segment-codec.md)。
 
 ### 5.7.4 fake 实现与契约测试
 

@@ -139,8 +139,8 @@
 | D-Bus | 会话总线上 `org.gnome.Shell` 的 `/io/github/jwz_git/Daygo/Capture`，接口 `io.github.jwz_git.Daygo.Capture1`：`Status(s token) → (u version=1, b enabled)`；`Capture(s token, as blockedIDs, b cursor) → (s status, ay png)` |
 | 授权令牌 | 扩展启用时在 `$XDG_RUNTIME_DIR/daygo-capture.token` 写入 64 位十六进制随机令牌（权限 0600），停用即删除。Go 不跟随符号链接，要求属主为当前用户、普通文件、0600、恰好 64 字节，否则 `permission_denied`。同一 Unix 用户下能读该文件的进程不在防护范围内 |
 | 截图 | 每次请求只截主显示器一张 PNG；可选鼠标时截整个 stage 再裁剪主屏并合成指针。扩展无定时器、无 PipeWire 会话、无网络、不接收输出路径，日志与错误不含像素、标题、路径或令牌；同一时刻只处理一个请求（重叠返回 `native`） |
-| 上限 | PNG ≤32 MiB、像素 ≤32 Mpx；截图 / 缩放 / 追加共用 8 秒预算，分段收尾另有 10 秒上限 |
-| 落盘 | Go 按目标高度等比缩放后写 HEVC / H.264 MP4 分段；依赖不可用或奇数尺寸时回退原子发布的独立 JPEG。收尾和兼容规则见 [Linux 编码决策](recording-linux-segment-codec.md) |
+| 上限 | PNG ≤32 MiB、像素 ≤32 Mpx；截图 / 缩放 / 追加共用 8 秒预算；分段关闭输入后等待编码进程退出最多 10 秒，不含后续回收与 Sync 总耗时 |
+| 落盘 | Go 按目标高度等比缩放，探测后写 HEVC / H.264 MP4；缺依赖、探测无可用编码器或奇数尺寸时回退原子发布的独立 JPEG。运行中编码失败保留错误，不能承诺自动降级恢复；滚动在下一次追加时判断。收尾和兼容规则见 [Linux 编码决策](recording-linux-segment-codec.md) |
 
 **会话与隐私策略（失败关闭）。** 扩展在截图前后各判定一次，期间会话模式、睡眠信号或显示器
 变化会使在途帧作废：
