@@ -238,7 +238,7 @@ python3 scripts/windows-installer/test_installer.py   # use `python` on Windows
 
 ### Linux Debian packages
 
-`./scripts/package-linux.sh X.Y.Z` builds a production desktop binary on Ubuntu 24.04 with GTK4 / WebKitGTK 6.0 and creates a native amd64 or arm64 `.deb` plus SHA-256 checksum. Install build dependencies with `sudo apt-get install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libsecret-tools desktop-file-utils`, plus Go from `go.mod` and Node 22. The script stamps the version into both Debian metadata and the application.
+`./scripts/package-linux.sh X.Y.Z` builds a production desktop binary on Ubuntu 24.04 with GTK4 / WebKitGTK 6.0 and creates a native amd64 or arm64 `.deb` plus SHA-256 checksum. Install build dependencies with `sudo apt-get install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libsecret-tools ffmpeg desktop-file-utils`, plus Go from `go.mod` and Node 22. The script stamps the version into both Debian metadata and the application.
 
 Install or upgrade with `sudo apt install ./Daygo-X.Y.Z-ubuntu-24.04-amd64.deb` (use `arm64` on ARM). The `.deb` includes the desktop entry and icon. Enable the GNOME capture extension separately after installation. See the [Linux packaging decision](../docs/decisions/delivery-linux-packaging.md) for scope and rollback.
 

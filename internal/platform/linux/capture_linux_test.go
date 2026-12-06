@@ -15,7 +15,10 @@ import (
 	"testing"
 
 	"github.com/Jwz-git/Daygo/internal/platform"
+	"github.com/Jwz-git/Daygo/internal/platform/pixels"
 )
+
+func jpegCapture() *Capture { c := NewCapture(); c.segments.disabled = true; return c }
 
 func captureFixture(t *testing.T) []byte {
 	t.Helper()
@@ -34,8 +37,81 @@ func captureFixture(t *testing.T) []byte {
 func captureRequest(t *testing.T) platform.CaptureRequest {
 	return platform.CaptureRequest{OutputPath: filepath.Join(t.TempDir(), "frame.jpg"), ImageFormat: platform.CaptureImageJPEG, TargetHeight: 3, JPEGQuality: 80}
 }
+
+// The optimized path must preserve the previous nearest-neighbor JPEG bytes,
+// including alpha conversion and images with non-zero origins.
+func TestResizeCapturePreservesJPEG(t *testing.T) {
+	for _, src := range []image.Image{
+		image.NewRGBA(image.Rect(2, 3, 10, 9)),
+		image.NewNRGBA(image.Rect(2, 3, 10, 9)),
+		image.NewGray(image.Rect(2, 3, 10, 9)),
+	} {
+		mutable := src.(interface{ Set(int, int, color.Color) })
+		for y := 3; y < 9; y++ {
+			for x := 2; x < 10; x++ {
+				mutable.Set(x, y, color.NRGBA{uint8(x * 25), uint8(y * 20), 100, uint8(80 + x*15)})
+			}
+		}
+		for _, size := range []image.Point{{4, 3}, {8, 6}, {16, 12}} {
+			want := image.NewRGBA(image.Rect(0, 0, size.X, size.Y))
+			for y := 0; y < size.Y; y++ {
+				for x := 0; x < size.X; x++ {
+					want.Set(x, y, src.At(2+x*8/size.X, 3+y*6/size.Y))
+				}
+			}
+			got, err := resizeCapture(context.Background(), src, size.X, size.Y)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var expected, actual bytes.Buffer
+			if err := jpeg.Encode(&expected, want, &jpeg.Options{Quality: 85}); err != nil {
+				t.Fatal(err)
+			}
+			if err := jpeg.Encode(&actual, got, &jpeg.Options{Quality: 85}); err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(expected.Bytes(), actual.Bytes()) {
+				t.Fatalf("JPEG changed for %T at %v", src, size)
+			}
+		}
+	}
+}
+
+func TestResizeCaptureReusesSameSizeAndCancels(t *testing.T) {
+	src := image.NewRGBA(image.Rect(0, 0, 8, 6))
+	got, err := resizeCapture(context.Background(), src, 8, 6)
+	if err != nil || got != src {
+		t.Fatal("same-size image was copied", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := resizeCapture(ctx, src, 4, 3); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+}
+
+func BenchmarkResizeCapture(b *testing.B) {
+	src := image.NewRGBA(image.Rect(0, 0, 1920, 1080))
+	b.Run("copy", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			if _, err := pixels.Nearest(context.Background(), src, 1920, 1080); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("borrow", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			if _, err := resizeCapture(context.Background(), src, 1920, 1080); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+}
+
 func TestCaptureWritesJPEGAndNeverOverwrites(t *testing.T) {
-	c := NewCapture()
+	c := jpegCapture()
 	pixels := captureFixture(t)
 	c.exchange = func(context.Context, []string, bool) (string, []byte, error) { return "written", pixels, nil }
 	req := captureRequest(t)
@@ -69,7 +145,7 @@ func TestCaptureWritesJPEGAndNeverOverwrites(t *testing.T) {
 func TestCaptureRefusesUnsafeReplies(t *testing.T) {
 	for _, status := range []string{"blocked", "privacy_unsupported", "permission_denied", "unsupported", "native", "bogus", "written"} {
 		t.Run(status, func(t *testing.T) {
-			c := NewCapture()
+			c := jpegCapture()
 			c.exchange = func(context.Context, []string, bool) (string, []byte, error) {
 				return status, []byte("not pixels"), nil
 			}
@@ -89,7 +165,7 @@ func TestCaptureRefusesUnsafeReplies(t *testing.T) {
 	}
 }
 func TestCaptureCancellationAndValidation(t *testing.T) {
-	c := NewCapture()
+	c := jpegCapture()
 	calls := 0
 	ctx, cancel := context.WithCancel(context.Background())
 	c.exchange = func(context.Context, []string, bool) (string, []byte, error) {
@@ -113,7 +189,7 @@ func TestCaptureCancellationAndValidation(t *testing.T) {
 	}
 }
 func TestCaptureForwardsPrivacy(t *testing.T) {
-	c := NewCapture()
+	c := jpegCapture()
 	req := captureRequest(t)
 	req.BlockedApplicationIDs = []string{"private.desktop"}
 	c.exchange = func(_ context.Context, ids []string, _ bool) (string, []byte, error) {
@@ -132,7 +208,7 @@ func TestCaptureForwardsPrivacy(t *testing.T) {
 func TestSingleFrameSegmentsAndBlockedPlaceholder(t *testing.T) {
 	for _, status := range []string{"written", "blocked"} {
 		t.Run(status, func(t *testing.T) {
-			c := NewCapture()
+			c := jpegCapture()
 			c.exchange = func(context.Context, []string, bool) (string, []byte, error) { return status, captureFixture(t), nil }
 			req := captureRequest(t)
 			req.OutputPath = ""
@@ -198,7 +274,7 @@ func TestCaptureRejectsPNGDimensionBomb(t *testing.T) {
 	binary.BigEndian.PutUint32(pixels[16:20], 65535)
 	binary.BigEndian.PutUint32(pixels[20:24], 65535)
 	binary.BigEndian.PutUint32(pixels[29:33], crc32.ChecksumIEEE(pixels[12:29]))
-	c := NewCapture()
+	c := jpegCapture()
 	c.exchange = func(context.Context, []string, bool) (string, []byte, error) { return "written", pixels, nil }
 	req := captureRequest(t)
 	if _, err := c.Capture(context.Background(), req); err == nil {

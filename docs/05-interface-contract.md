@@ -1778,11 +1778,12 @@ Dock / Cmd+Tab 隐去。红叉隐藏窗口并请求 accessory，重开按已保�
 4. 超时、取消和原生失败不得产生可接受的过期结果；启动对账只处理 Go 已登记的 pending 路径。
 5. 达到轮换边界时，Go 协调独立 Media 能力从冻结的 staging 集合批量构建并原子发布分段；
    一个短事务共同提交 closed segment 与全部 screenshot 行并删除 pending，成功后再删 staging。
-6. Linux GNOME 试点不经 Media 批量构段：Capture 自行把每帧原子发布为 `staging/<随机>.jpg` 的
-   单帧段（`frame_index=0`，相对路径与真实尺寸回填 `CaptureResult`），`blocked` 时写一帧脱敏灰帧；
-   像素经扩展的内部 D-Bus 桥以有界 PNG 传入 Go，扩展不接收输出路径。读取仍经 `Media`（`mediafile`）。
+6. Linux GNOME 捕获的有界 PNG 经 Go 缩放后直接追加 MP4，依次探测 VAAPI HEVC / H.264、
+   软件 H.264；工具不可用或尺寸为奇数时回退 `staging/<随机>.jpg` 单帧段。`blocked` 写脱敏帧，
+   不回用前一帧。`CloseActiveSegment` 限时收尾，失败保留错误；读取走 Linux `Media`，兼容旧 JPEG。
+   扩展不接收输出路径；MP4 寻址、整段清理和收尾后计费沿用现有契约，见[Linux 编码决策](decisions/recording-linux-segment-codec.md)。
 7. SQLite 只存索引和生命周期状态，不存像素 BLOB。恢复、清理和分析发送的完整边界见
-   [图片存储决策](decisions/recording-image-storage.md)。不得把分段所有权重新塞回 Capture。
+   [图片存储决策](decisions/recording-image-storage.md)。数据库状态与清理所有权属于 Go recorder / storage；平台 Capture 仅追加与收尾媒体段。
 
 ### 5.7.4 fake 实现与契约测试
 

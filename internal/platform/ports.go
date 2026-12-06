@@ -6,7 +6,8 @@ import (
 )
 
 // Capture performs one caller-driven screenshot of the current primary display.
-// It owns no timer, recorder state, event stream, persistence, or segment encoder.
+// It owns no timer, recorder state, or database persistence. Implementations
+// with segment encoders expose SegmentCloser for recorder-owned finalization.
 type Capture interface {
 	Capture(ctx context.Context, req CaptureRequest) (CaptureResult, error)
 }

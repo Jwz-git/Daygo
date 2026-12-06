@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
@@ -28,15 +29,26 @@ const maxCaptureBytes = 32 << 20
 const maxCapturePixels = 32 << 20
 
 // Capture uses the explicitly enabled GNOME extension. No streaming fallback.
-// Each JPEG is a complete, independently cleanable one-frame segment.
+// Pixels append to bounded MP4 segments when an encoder is available.
 type Capture struct {
+	mu       sync.Mutex
+	segments segmentWriter
 	exchange func(context.Context, []string, bool) (string, []byte, error)
 }
 
 func NewCapture() *Capture                                { return &Capture{exchange: captureExchange} }
 func captureFailure(code platform.CaptureErrorCode) error { return &platform.CaptureError{Code: code} }
 
-func (c *Capture) Capture(ctx context.Context, req platform.CaptureRequest) (platform.CaptureResult, error) {
+func (c *Capture) Capture(ctx context.Context, req platform.CaptureRequest) (result platform.CaptureResult, captureErr error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	defer func() {
+		// A bridge rejection (including lock/sleep privacy checks) must not
+		// leave previously accepted pixels in an indefinitely open MP4.
+		if captureErr != nil && c.segments.active != nil {
+			captureErr = errors.Join(captureErr, c.segments.close(context.WithoutCancel(ctx)))
+		}
+	}()
 	if err := ctx.Err(); err != nil {
 		return platform.CaptureResult{}, err
 	}
@@ -77,7 +89,12 @@ func (c *Capture) Capture(ctx context.Context, req platform.CaptureRequest) (pla
 		if int64(width)*int64(req.TargetHeight) > maxCapturePixels {
 			return platform.CaptureResult{}, captureFailure(platform.CaptureInvalidArgument)
 		}
-		size, err := publishJPEG(ctx, req.OutputPath, image.NewGray(image.Rect(0, 0, width, req.TargetHeight)), req.JPEGQuality)
+		placeholder := image.NewGray(image.Rect(0, 0, width, req.TargetHeight))
+		if result, ok, err := c.segments.append(ctx, req.SegmentDirectory, placeholder, time.Now()); ok || err != nil {
+			result.Outcome = platform.CaptureBlocked
+			return result, err
+		}
+		size, err := publishJPEG(ctx, req.OutputPath, placeholder, req.JPEGQuality)
 		if err != nil {
 			return platform.CaptureResult{}, captureFailure(platform.CaptureIO)
 		}
@@ -108,10 +125,16 @@ func (c *Capture) Capture(ctx context.Context, req platform.CaptureRequest) (pla
 		return platform.CaptureResult{}, captureFailure(platform.CaptureNative)
 	}
 	finishresize := perf.Start(ctx, "resize")
-	dst, err := pixels.Nearest(ctx, src, width, req.TargetHeight)
+	dst, err := resizeCapture(ctx, src, width, req.TargetHeight)
 	finishresize(err == nil)
 	if err != nil {
 		return platform.CaptureResult{}, err
+	}
+	if req.SegmentDirectory != "" {
+		if result, ok, err := c.segments.append(ctx, req.SegmentDirectory, dst, time.Now()); ok || err != nil {
+			result.Outcome = platform.CaptureWritten
+			return result, err
+		}
 	}
 	size, err := publishJPEG(ctx, req.OutputPath, dst, req.JPEGQuality)
 	if err != nil {
@@ -122,6 +145,19 @@ func (c *Capture) Capture(ctx context.Context, req platform.CaptureRequest) (pla
 	}
 	return platform.CaptureResult{Outcome: platform.CaptureWritten, CapturedAt: time.Now(), Width: width, Height: req.TargetHeight, FileSize: size, SegmentPath: segmentPath}, nil
 }
+
+// resizeCapture borrows an already correctly sized RGBA image for synchronous
+// encoding. Other inputs retain the existing premultiplied conversion semantics.
+func resizeCapture(ctx context.Context, src image.Image, width, height int) (image.Image, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if rgba, ok := src.(*image.RGBA); ok && width > 0 && height > 0 && rgba.Bounds() == image.Rect(0, 0, width, height) {
+		return rgba, nil
+	}
+	return pixels.Nearest(ctx, src, width, height)
+}
+
 func publishJPEG(ctx context.Context, path string, img image.Image, quality int) (int64, error) {
 	f, err := os.CreateTemp(filepath.Dir(path), ".daygo-capture-*.partial")
 	if err != nil {
@@ -257,5 +293,8 @@ func (*Capture) CapturePrivacyCompatibility(context.Context) (platform.CapturePr
 	return platform.CapturePrivacyCompatibility{Platform: "linux", Supported: false}, nil
 }
 
-// Every frame is already sealed; there is no long-lived encoder to finalize.
-func (*Capture) CloseActiveSegment(ctx context.Context) error { return ctx.Err() }
+func (c *Capture) CloseActiveSegment(ctx context.Context) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.segments.close(ctx)
+}

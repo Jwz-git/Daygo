@@ -93,6 +93,8 @@ chmod +x build/bin/Daygo
             package = root / f'dist/Daygo-1.2.3-ubuntu-24.04-{arch}.deb'
             for field, expected in [('Package', 'daygo'), ('Version', '1.2.3'), ('Architecture', arch)]:
                 self.assertEqual(subprocess.check_output(['dpkg-deb', '-f', str(package), field], text=True).strip(), expected)
+            dependencies = subprocess.check_output(['dpkg-deb', '-f', str(package), 'Depends'], text=True)
+            self.assertIn('ffmpeg', [value.strip() for value in dependencies.strip().split(',')])
             target = root / 'extracted'
             subprocess.run(['dpkg-deb', '-x', str(package), str(target)], check=True)
             self.assertTrue(os.access(target / 'usr/bin/daygo', os.X_OK))

@@ -38,7 +38,7 @@ Section: utils
 Priority: optional
 Architecture: $arch
 Maintainer: Daygo contributors <noreply@github.com>
-Depends: libc6 (>= 2.39), libgtk-4-1, libwebkitgtk-6.0-4, libstdc++6, libgcc-s1, libsecret-tools
+Depends: libc6 (>= 2.39), libgtk-4-1, libwebkitgtk-6.0-4, libstdc++6, libgcc-s1, libsecret-tools, ffmpeg
 Installed-Size: $(du -sk "$stage/usr" | cut -f1)
 Homepage: https://github.com/Jwz-git/Daygo
 Description: Local-first desktop activity agent

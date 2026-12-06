@@ -11,7 +11,7 @@
 ## 安装边界
 
 系统包只安装 `/usr/bin/daygo`、桌面入口和图标，依赖系统 GTK4 / WebKitGTK 6.0、
-Secret Service 命令行客户端。安装不启动应用、不启用 GNOME 扩展、不申请捕获权限，
+Secret Service 命令行客户端与 FFmpeg（Linux 分段编码 / 读取，见[媒体决策](recording-linux-segment-codec.md)）。安装不启动应用、不启用 GNOME 扩展、不申请捕获权限，
 升级与卸载不操作用户数据库、录制、设置或凭据。GNOME 捕获扩展仍由现有独立安装流程处理。
 安装命令为 `sudo apt install ./Daygo-X.Y.Z-ubuntu-24.04-amd64.deb`（arm64 替换架构）。
 文件名标明构建基线，包标识仍是 `daygo`，已有安装可用新版 `.deb` 直接升级。每个包附独立 SHA-256 文件。

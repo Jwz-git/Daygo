@@ -33,8 +33,8 @@
   `NewSystem()` 返回 `nil`：无系统事件订阅、通知、自启、显示器枚举与原生状态栏；
   录制权限改由 Capture 的可选 `CapturePermissionReporter` 报告（见 §7）。
 - 关窗恢复入口由 `internal/app` 宿主层的 Wails SystemTray 提供（§8），不是 System 适配器。
-- `Media` 在 Linux 是**真实实现**（[`internal/platform/mediafile`](../../internal/platform/mediafile/mediafile.go)，
-  纯 Go JPEG 单帧解码 / 探测）；`EncodeVideo` 未实现，视频合成仍待单独决策。
+- `Media` 在 Linux 是**真实实现**（[`internal/platform/linux/media_linux.go`](../../internal/platform/linux/media_linux.go)，
+  FFmpeg MP4 逐帧读取与纯 Go JPEG 兼容；见[分段编码决策](recording-linux-segment-codec.md)）；`EncodeVideo` 未实现，视频合成仍待单独决策。
 - `Secrets` 已决定用 freedesktop Secret Service / `secret-tool`
   （[Linux 密钥决策](providers-secrets-linux.md)），真实桌面钥环经用户确认已验收（无逐项记录）；
   适配器启动时查找 `secret-tool`，缺失时使用即报 `SecretUnsupported`。
@@ -139,8 +139,8 @@
 | D-Bus | 会话总线上 `org.gnome.Shell` 的 `/io/github/jwz_git/Daygo/Capture`，接口 `io.github.jwz_git.Daygo.Capture1`：`Status(s token) → (u version=1, b enabled)`；`Capture(s token, as blockedIDs, b cursor) → (s status, ay png)` |
 | 授权令牌 | 扩展启用时在 `$XDG_RUNTIME_DIR/daygo-capture.token` 写入 64 位十六进制随机令牌（权限 0600），停用即删除。Go 不跟随符号链接，要求属主为当前用户、普通文件、0600、恰好 64 字节，否则 `permission_denied`。同一 Unix 用户下能读该文件的进程不在防护范围内 |
 | 截图 | 每次请求只截主显示器一张 PNG；可选鼠标时截整个 stage 再裁剪主屏并合成指针。扩展无定时器、无 PipeWire 会话、无网络、不接收输出路径，日志与错误不含像素、标题、路径或令牌；同一时刻只处理一个请求（重叠返回 `native`） |
-| 上限 | PNG ≤32 MiB、像素 ≤32 Mpx；Go 单次调用超时 8 秒 |
-| 落盘 | Go 按目标高度等比缩放并编码 JPEG，临时文件 `fsync` 后以硬链接原子发布到 `staging/<随机>.jpg`，不覆盖已存在文件；每个 JPEG 是一帧一段（`frame_index=0`），`CloseActiveSegment` 为空操作 |
+| 上限 | PNG ≤32 MiB、像素 ≤32 Mpx；截图 / 缩放 / 追加共用 8 秒预算，分段收尾另有 10 秒上限 |
+| 落盘 | Go 按目标高度等比缩放后写 HEVC / H.264 MP4 分段；依赖不可用或奇数尺寸时回退原子发布的独立 JPEG。收尾和兼容规则见 [Linux 编码决策](recording-linux-segment-codec.md) |
 
 **会话与隐私策略（失败关闭）。** 扩展在截图前后各判定一次，期间会话模式、睡眠信号或显示器
 变化会使在途帧作废：
@@ -166,7 +166,7 @@
 超过间隔 5 倍无新帧时触发缺帧告警。屏蔽名单非空且前台不是被屏蔽应用时同理，每次都是
 `privacy_unsupported`。即这两种场景下用户会看到捕获异常提示，而不是暂停状态。
 
-**不在本试点内。** 多屏选择、画面级窗口排除、HEVC 多帧分段、Linux System（系统事件、通知、
+**不在本试点内。** 多屏选择、画面级窗口排除、Linux System（系统事件、通知、
 自启）、其它 GNOME 版本与桌面。
 
 **验收与回退。** 自动化证据与未验证项见 [recording 执行册](../modules/recording.md#验证记录)；

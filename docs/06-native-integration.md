@@ -30,7 +30,7 @@ Go 能做完这个产品的绝大部分：分批、调度、解析、存储、�
 | 4 | 枚举显示器 | 选择捕获目标 | `System.Displays` | Windows 已实现；macOS 此端口返回 ErrCapabilityUnavailable，Capture 内部独立选主屏 |
 | 5 | 截取当前主显示器的一帧 | 捕获 | `Capture.Capture` | macOS / Windows 已实现并经用户确认验收；Linux GNOME 46 扩展试点已接入，未经真实桌面验收 |
 | 6 | 从捕获中排除指定应用 | 隐私屏蔽 | `CaptureRequest.BlockedApplicationIDs` | macOS / Windows 双保护已实现；Windows 非空名单要求 build 26100+；Linux 无画面级排除，非空名单失败关闭（仅前台命中写脱敏帧） |
-| 7 | 持久化捕获像素 | 帧段写入 | `Capture.Capture` / `SegmentCloser` | macOS 直接追加 HEVC；Windows HEVC → H.264 → 单帧 JPEG；Linux 一帧一段 JPEG；旧原子 JPEG ABI 保留 |
+| 7 | 持久化捕获像素 | 帧段写入 | `Capture.Capture` / `SegmentCloser` | macOS 直接追加 HEVC；Windows HEVC → H.264 → 单帧 JPEG；Linux FFmpeg HEVC / H.264 分段，缺依赖或奇数尺寸回退 JPEG；旧原子 JPEG ABI 保留 |
 | 8 | 从分段解出单帧为 JPEG | 缩略图、帧条 | `Media.DecodeFrame(s)` | macOS / Windows 原生解码已实现；legacy JPEG 兼容 |
 | 9 | 把多帧合成为 mp4 | timelapse | `Media.EncodeVideo` | 未实现；录制帧段追加不等于 timelapse 合成 |
 | 10 | 探测分段的帧数与尺寸、可读性 | 崩溃恢复 | `Media.ProbeSegment` | macOS / Windows 已实现 |
@@ -151,7 +151,7 @@ macOS 是当前主线，Windows 与 Linux 是已排期的一等发布目标。ma
 | 应用枚举（第 14 项） | `InstalledApplications` 已实现（含 Go cgo smoke） | `InstalledApplications` 已实现，并在一台 Windows 11 机器核对过枚举结果 | Windows 设置页网格的视觉与交互由用户确认已验收，未附逐项记录；枚举不可用时仍回落到 Explorer `.exe` picker |
 | 系统事件（第 15 / 16 项） | System ABI 已实现（睡眠 / 唤醒 / 锁屏 / 解锁 / 屏保 / 显示器变化） | 睡眠 / 唤醒 / 锁屏 / 解锁 ABI 已实现；显示器可枚举 | Windows 编译与回调夹具有记录；已实现事件与长期观察经用户确认验收，未附逐项记录 |
 | 状态栏（第 19 项） | `SetStatusItem` ABI 已实现并接入 | 通知区图标、菜单、左键重开及 open/toggle/pause/quit 动作已接入 | Windows 回调夹具通过；关窗后持续捕获、Explorer 重启恢复及完整交互由用户确认已验收，未附逐项记录 |
-| 帧解码 / 段探测（第 8、10 项） | 原生段读取（`frameDecode` / `segmentProbe`） | Media Foundation / WIC 原生读取 | 两平台均经 `platform.Media` 读取帧段并兼容 JPEG；Linux / 其他非原生路径使用 [`mediafile`](../internal/platform/mediafile/mediafile.go)，仅支持 JPEG 单帧段 |
+| 帧解码 / 段探测（第 8、10 项） | 原生段读取（`frameDecode` / `segmentProbe`） | Media Foundation / WIC 原生读取 | 两平台均经 `platform.Media` 读取帧段并兼容 JPEG；Linux 由 [`linux.Media`](../internal/platform/linux/media_linux.go) 经 FFmpeg 读取 MP4 并兼容 JPEG；其他便携路径使用 [`mediafile`](../internal/platform/mediafile/mediafile.go)，仅支持 JPEG 单帧段 |
 | 视频编码（第 9 项） | 未实现 | 未实现 | 两平台 `EncodeVideo` 均返回错误；录制帧段格式已决定，timelapse 合成须另行决定 |
 | 更新与发布（第 22 项） | Sparkle 2.10.0 适配器（仅发行 tag 构建） | WinSparkle 0.9.4 动态适配器 | GitHub Actions 已实现发布后构建并上传两端安装器；正式版在两个安装器齐备且 Ed25519 签名成功后上传 appcast。此处的发布自动化不等于客户端升级验收；后者按 [delivery 决策](decisions/delivery-auto-update.md)记录 |
 | 显示器枚举（第 4 项） | System 返回 ErrCapabilityUnavailable | 已实现 | Capture 内部选主屏不依赖公共枚举 |
