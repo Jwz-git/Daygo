@@ -7,6 +7,7 @@ import type { SettingsSearchItemDTO } from '@/api/dto'
 import DgIcon from '@/components/DgIcon.vue'
 import LiquidGlassSurface from '@/components/LiquidGlassSurface.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useSettingsFeedbackStore } from '@/stores/settingsFeedback'
 import { useProvidersStore } from '@/stores/providers'
 
 import AgentAccessSection from './AgentAccessSection.vue'
@@ -26,6 +27,20 @@ import {
 import { expandAncestorDetails, findSettingAnchor } from './settingsSearch'
 
 const { t } = useI18n()
+const feedback = useSettingsFeedbackStore()
+const showSaved = ref(false)
+let savedTimer: ReturnType<typeof setTimeout> | null = null
+watch(() => feedback.revision, () => {
+  showSaved.value = true
+  if (savedTimer !== null) clearTimeout(savedTimer)
+  savedTimer = setTimeout(() => {
+    showSaved.value = false
+    savedTimer = null
+  }, 2500)
+})
+onBeforeUnmount(() => {
+  if (savedTimer !== null) clearTimeout(savedTimer)
+})
 
 /*
  * Every section is routed explicitly in the template. There is no account
@@ -218,6 +233,15 @@ watch(active, () => void nextTick(measurePill))
 <template>
   <div class="page">
     <PageHeader :title="t('settings.title')" />
+    <Teleport to="body">
+      <div class="settings-feedback" role="status" aria-live="polite" aria-atomic="true">
+        <Transition name="saved">
+          <div v-if="showSaved" class="settings-feedback__message">
+            {{ t('settings.saved') }}
+          </div>
+        </Transition>
+      </div>
+    </Teleport>
 
     <div class="body">
       <div class="section-nav">
@@ -281,6 +305,43 @@ watch(active, () => void nextTick(measurePill))
 </template>
 
 <style scoped>
+.settings-feedback {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  max-width: calc(100vw - 32px);
+  pointer-events: none;
+}
+
+.settings-feedback__message {
+  padding: 12px 20px;
+  border: 1px solid var(--dg-success);
+  border-radius: 12px;
+  background: var(--dg-surface);
+  color: var(--dg-text-primary);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 14%);
+  font-size: 13px;
+}
+
+.saved-enter-active,
+.saved-leave-active {
+  transition: opacity 150ms ease;
+}
+
+.saved-enter-from,
+.saved-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .saved-enter-active,
+  .saved-leave-active {
+    transition: none;
+  }
+}
+
 .body {
   display: grid;
   grid-template-columns: var(--dg-settings-nav-width) minmax(0, 1fr);

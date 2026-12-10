@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSettingsFeedbackStore } from '@/stores/settingsFeedback'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -12,6 +13,7 @@ import {
 import SettingRow from './SettingRow.vue'
 import SwitchControl from './SwitchControl.vue'
 
+const feedback = useSettingsFeedbackStore()
 const { t, d } = useI18n()
 const state = ref<UpdaterState | null>(null)
 const loading = ref(true)
@@ -64,6 +66,7 @@ async function setAutomatic(enabled: boolean): Promise<void> {
   try {
     await setAutomaticUpdateChecks(enabled)
     await load()
+    feedback.saved()
   } catch {
     failed.value = true
     await load()

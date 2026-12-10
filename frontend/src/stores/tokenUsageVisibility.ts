@@ -1,3 +1,4 @@
+import { useSettingsFeedbackStore } from '@/stores/settingsFeedback'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
@@ -17,6 +18,7 @@ const SHOW_TOKEN_USAGE_KEY = 'llm.showTokenUsage'
  * read stays the report's own concern.
  */
 export const useTokenUsageVisibilityStore = defineStore('tokenUsageVisibility', () => {
+  const feedback = useSettingsFeedbackStore()
   const showTokenUsage = ref(false)
   const loaded = ref(false)
   let stopEvents: (() => void) | null = null
@@ -46,6 +48,7 @@ export const useTokenUsageVisibilityStore = defineStore('tokenUsageVisibility', 
     try {
       const settings = await updateSettings({ showTokenUsage: next })
       showTokenUsage.value = settings.llm.showTokenUsage
+      feedback.saved()
       return true
     } catch {
       return false

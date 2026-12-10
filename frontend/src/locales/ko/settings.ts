@@ -1,4 +1,5 @@
 export default {
+  saved: '설정이 저장되었습니다',
   title: '설정',
   search: {
     placeholder: '설정 검색',

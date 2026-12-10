@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSettingsFeedbackStore } from '@/stores/settingsFeedback'
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
@@ -15,6 +16,7 @@ import { useSettingsSection } from './useSettingsSection'
 
 const BYTES_PER_GB = 1024 ** 3
 
+const feedback = useSettingsFeedbackStore()
 const { t, locale } = useI18n()
 const { state, settings, load, persist, writeFailed } = useSettingsSection()
 
@@ -108,6 +110,7 @@ async function performMove(target: string): Promise<void> {
     pendingTarget.value = ''
     const status = await getRecordingDirectoryMigration()
     cleanupPending.value = status.phase === 'committed'
+    feedback.saved()
   } catch {
     moveFailed.value = true
     const pending = await getRecordingDirectoryMigration().catch(() => null)

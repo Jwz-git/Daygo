@@ -1,4 +1,5 @@
 export default {
+  saved: '設定修改成功',
   title: '設定',
   search: {
     placeholder: '搜尋設定',

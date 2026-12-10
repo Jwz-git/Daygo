@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSettingsFeedbackStore } from '@/stores/settingsFeedback'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ProviderDTO } from '@/api/dto'
@@ -9,6 +10,7 @@ import { useProvidersStore } from '@/stores/providers'
 
 const props = defineProps<{ provider: ProviderDTO | null }>()
 const emit = defineEmits<{ done: [] }>()
+const feedback = useSettingsFeedbackStore()
 const { t } = useI18n()
 const providers = useProvidersStore()
 const setup = createChatGPTSetup(undefined, props.provider?.id)
@@ -38,7 +40,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => { stopEvents?.(); setup.dispose() })
 async function save(): Promise<void> {
-  if (await setup.save(name.value, selected.value)) { await providers.refresh(); emit('done') }
+  if (await setup.save(name.value, selected.value)) { await providers.refresh(); feedback.saved(); emit('done') }
 }
 async function disconnect(): Promise<void> { await setup.disconnect(); await providers.refresh() }
 </script>

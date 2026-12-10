@@ -1,3 +1,4 @@
+import { useSettingsFeedbackStore } from '@/stores/settingsFeedback'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
@@ -196,6 +197,7 @@ function decodeLegacyProvider(raw: Record<string, unknown>): LegacyProvider | nu
  * back from the backend, which derives it from the keychain on read.
  */
 export const useProvidersStore = defineStore('providers', () => {
+  const feedback = useSettingsFeedbackStore()
   const providers = ref<ProviderDTO[]>([])
   const routing = ref<ProviderRoutingDTO>({ chain: [] })
 
@@ -307,6 +309,7 @@ export const useProvidersStore = defineStore('providers', () => {
       await setProviderRouting({ chain: [{ providerId: id, model: '' }] })
       await refresh()
     }
+    feedback.saved()
     return null
   }
 
@@ -326,6 +329,7 @@ export const useProvidersStore = defineStore('providers', () => {
       secret: draft.secret.trim(),
     })
     await refresh()
+    feedback.saved()
     return null
   }
 
@@ -333,16 +337,19 @@ export const useProvidersStore = defineStore('providers', () => {
     // DeleteProvider prunes routing and the keychain entry server-side.
     await deleteProvider(id)
     await refresh()
+    feedback.saved()
   }
 
   async function setChain(chain: ProviderRoutingEntry[]): Promise<void> {
     await setProviderRouting({ chain })
     await refresh()
+    feedback.saved()
   }
 
   async function clearSecret(id: string): Promise<void> {
     await deleteProviderSecret(id)
     await refresh()
+    feedback.saved()
   }
 
   return {

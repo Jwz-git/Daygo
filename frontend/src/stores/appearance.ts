@@ -1,3 +1,4 @@
+import { useSettingsFeedbackStore } from '@/stores/settingsFeedback'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
@@ -92,6 +93,7 @@ function normalizeBackendAppearance(theme: string, language: string): Appearance
  * writes or preference loss when database startup fails.
  */
 export const useAppearanceStore = defineStore('appearance', () => {
+  const feedback = useSettingsFeedbackStore()
   const theme = ref<AppTheme>(DEFAULT_THEME)
   const language = ref<LanguagePreference>(DEFAULT_LANGUAGE)
   const appearance = ref<ResolvedAppearance>('light')
@@ -195,6 +197,7 @@ export const useAppearanceStore = defineStore('appearance', () => {
     if (persistence.value === 'local') {
       await applyPreference({ theme: next, language: language.value })
       persistLocal()
+      feedback.saved()
       return
     }
 
@@ -204,6 +207,7 @@ export const useAppearanceStore = defineStore('appearance', () => {
       await applyPreference(
         normalizeBackendAppearance(settings.appearance.theme, settings.appearance.language),
       )
+      feedback.saved()
     } catch {
       await reloadBackend().catch(() => undefined)
     } finally {
@@ -216,6 +220,7 @@ export const useAppearanceStore = defineStore('appearance', () => {
     if (persistence.value === 'local') {
       await applyPreference({ theme: theme.value, language: next })
       persistLocal()
+      feedback.saved()
       return
     }
 
@@ -225,6 +230,7 @@ export const useAppearanceStore = defineStore('appearance', () => {
       await applyPreference(
         normalizeBackendAppearance(settings.appearance.theme, settings.appearance.language),
       )
+      feedback.saved()
     } catch {
       await reloadBackend().catch(() => undefined)
     } finally {

@@ -1,4 +1,5 @@
 export default {
+  saved: 'Settings saved',
   title: 'Settings',
   search: {
     placeholder: 'Search settings',

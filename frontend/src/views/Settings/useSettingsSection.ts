@@ -1,3 +1,4 @@
+import { useSettingsFeedbackStore } from '@/stores/settingsFeedback'
 import { ref, shallowRef } from 'vue'
 
 import { WAILS_UNAVAILABLE, getSettings, updateSettings } from '@/api/settings'
@@ -16,6 +17,7 @@ export type SettingsSectionState = 'loading' | 'ready' | 'unavailable' | 'error'
 export function useSettingsSection() {
   const state = ref<SettingsSectionState>('loading')
   const settings = shallowRef<SettingsDTO | null>(null)
+  const feedback = useSettingsFeedbackStore()
   const writeFailed = ref(false)
 
   async function load(): Promise<void> {
@@ -32,6 +34,7 @@ export function useSettingsSection() {
     try {
       settings.value = await updateSettings(patch)
       state.value = 'ready'
+      feedback.saved()
     } catch {
       writeFailed.value = true
       try {

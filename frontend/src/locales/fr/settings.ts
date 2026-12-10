@@ -1,4 +1,5 @@
 export default {
+  saved: 'Paramètres enregistrés',
   title: 'Réglages',
   search: {
     placeholder: 'Rechercher dans les réglages',
