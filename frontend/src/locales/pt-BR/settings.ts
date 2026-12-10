@@ -170,7 +170,7 @@ export default {
     cleanupPending: "O novo local está ativo. As cópias antigas ainda precisam ser removidas; o Daygo tentará novamente na próxima inicialização.",
     moveFailed: "A mudança não foi concluída. O local antigo continua em uso. O cancelamento pode deixar cópias parciais no destino; confira a unidade, o espaço livre e as permissões antes de tentar de novo.",
     limit: 'Limite de armazenamento',
-    limitHint: 'Ao atingir o limite, as gravações mais antigas são apagadas automaticamente; os registros da linha do tempo permanecem.',
+    limitHint: 'Verificação a cada hora. Acima do limite, as gravações mais antigas são apagadas em lotes para deixar uma margem de 1 GB (no máximo metade do limite). A linha do tempo é preservada.',
     writeError: 'Não foi possível salvar. A configuração anterior foi restaurada.',
     qualityTitle: 'Qualidade da gravação',
     qualityHint: 'Imagens mais nítidas e capturas mais frequentes ocupam mais espaço em disco.',

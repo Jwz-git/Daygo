@@ -122,16 +122,14 @@ segment 的帧全部可见，要么一帧都不可见。
 
 ## 7. 清理流程
 
-当前实现没有 `recording_segments` 表，而是按 `screenshots.segment_path` 聚合整段；下列状态名
-是早期显式分段表方案。现行实现必须保持同一结果：只删除完整、非活跃、未被分析租用的整段。
+当前实现没有 `recording_segments` 表，按 `screenshots.segment_path` 聚合整段；只删除完整、非活跃、未被分析租用的分段。
 
-1. 计算所有 `closed` segment 的 `total_bytes`，而不是对目录做不受控扫描；
-2. 排除当前 building segment，以及被 `analysis_batches.status IN ('pending','processing')` 引用的段；
-3. 从最旧 segment 开始选到低于 `storage.recordingsLimitBytes`；
-4. 短事务把候选改为 `deleting`，形成可恢复意图；
-5. 事务外删除完整 segment 文件；
-6. 第二个短事务软删除对应 screenshots，并把 segment 标为 `deleted`；
-7. 任一步崩溃由启动对账根据 `deleting` 与文件是否存在继续。
+1. 计算有效 screenshots 行的 `SUM(file_size)`，不用目录扫描计算容量；
+2. 排除 pending / blocked 捕获、未收尾 MP4，以及被 `pending` / `processing` 分析批次引用的段；
+3. 每小时检查，严格超过 `storage.recordingsLimitBytes` 后，从最旧 segment 开始清到上限减去 `min(1 GiB, 上限 / 2)`；每批最多 32 段或 64 MiB（单个超大段可独占一批），批间释放录制锁并可取消地等待 100 ms，详见[回落空间决策](data-recording-cleanup-headroom.md)；
+4. 每批重新检查活跃集合，并在短事务内复查捕获 / 分析引用，软删除实际可删除段的 screenshots 行；
+5. 提交后在事务外删除这些完整段文件，不删除事务跳过的段；
+6. 删除失败或取消留下的无引用文件，由后续孤儿清扫在满足年龄条件且重新核对引用、身份后删除。软删除的逻辑字节不等于已回收的物理空间。
 
 时间线卡片和 observations 不因像素被清理而删除；UI 应显示“该时段媒体已清理”。
 

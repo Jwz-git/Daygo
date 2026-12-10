@@ -95,34 +95,34 @@ func TestCleanupConvergesAndKeepsActiveSegment(t *testing.T) {
 	root, activeFile := seedCleanupWorld(t, store)
 	ctx := context.Background()
 
-	// Ten 1000-byte frames = 10000 bytes; the limit keeps the four newest.
+	// Ten 1000-byte frames = 10000 bytes; the 4000-byte upper limit falls to a 2000-byte target.
 	result, err := store.CleanupRecordings(ctx, root, 4000)
 	if err != nil {
 		t.Fatalf("CleanupRecordings: %v", err)
 	}
-	if result.Deleted != 6 {
-		t.Fatalf("deleted %d frames, want 6 (the six oldest)", result.Deleted)
+	if result.Deleted != 8 {
+		t.Fatalf("deleted %d frames, want 8 (the eight oldest)", result.Deleted)
 	}
-	if result.FreedBytes != 6000 {
-		t.Fatalf("freed %d bytes, want 6000", result.FreedBytes)
+	if result.FreedBytes != 8000 {
+		t.Fatalf("freed %d bytes, want 8000", result.FreedBytes)
 	}
 
 	usage, err := store.recordingsUsage(ctx)
 	if err != nil {
 		t.Fatalf("usage: %v", err)
 	}
-	if usage != 4000 {
-		t.Fatalf("usage = %d after cleanup, want 4000", usage)
+	if usage != 2000 {
+		t.Fatalf("usage = %d after cleanup, want 2000", usage)
 	}
 
-	// The six oldest files are gone from disk; the four newest remain.
-	for i := 0; i < 6; i++ {
+	// The eight oldest files are gone from disk; the two newest remain.
+	for i := 0; i < 8; i++ {
 		rel := fmt.Sprintf("staging/frame-%04d.jpg", i)
 		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); !os.IsNotExist(err) {
 			t.Errorf("frame %d survived cleanup", i)
 		}
 	}
-	for i := 6; i < 10; i++ {
+	for i := 8; i < 10; i++ {
 		rel := fmt.Sprintf("staging/frame-%04d.jpg", i)
 		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
 			t.Errorf("kept frame %d is missing: %v", i, err)
@@ -135,8 +135,8 @@ func TestCleanupConvergesAndKeepsActiveSegment(t *testing.T) {
 	}
 
 	// Deleted rows are soft-deleted, not gone.
-	if got := liveFrameCount(t, store); got != 4 {
-		t.Fatalf("live rows = %d, want 4 (soft delete, not hard delete)", got)
+	if got := liveFrameCount(t, store); got != 2 {
+		t.Fatalf("live rows = %d, want 2 (soft delete, not hard delete)", got)
 	}
 }
 
@@ -351,7 +351,7 @@ func TestCleanupMultiFrameSegmentDeletesAllRowsAndFile(t *testing.T) {
 		}
 	}
 
-	// Limit is 1000 bytes: segment 1 (1500 bytes) must be deleted entirely, keeping segment 2 (1000 bytes)
+	// Upper limit 2000, target 1000: delete segment 1 entirely and keep segment 2.
 	// These fixture containers are finalized; per-frame Commit alone is not closure.
 	if err := store.Captures().AmortizeSegment(ctx, seg1, 1500); err != nil {
 		t.Fatal(err)
@@ -359,7 +359,7 @@ func TestCleanupMultiFrameSegmentDeletesAllRowsAndFile(t *testing.T) {
 	if err := store.Captures().AmortizeSegment(ctx, seg2, 1000); err != nil {
 		t.Fatal(err)
 	}
-	res, err := store.CleanupRecordings(ctx, root, 1000)
+	res, err := store.CleanupRecordings(ctx, root, 2000)
 	if err != nil {
 		t.Fatalf("CleanupRecordings: %v", err)
 	}

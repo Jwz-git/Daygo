@@ -77,6 +77,9 @@ type Store struct {
 	segmentMu    sync.Mutex
 	openSegments map[string]struct{}
 
+	// cleanupMu rejects overlapping passes without holding segmentMu between batches.
+	cleanupMu sync.Mutex
+
 	// subscribers receive settings-change notifications. The mutex guards both
 	// the set and the sends, so a notify never races with a Watch teardown.
 	subMu       sync.Mutex

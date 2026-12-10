@@ -126,7 +126,7 @@ export default {
   },
   storage: {
     limit: '存储空间上限',
-    limitHint: '超出后自动清理最早的录制画面，时间线记录不受影响。',
+    limitHint: '每小时检查；超限后分批清理最早画面，预留 1 GB（最多为上限的一半），时间线记录保留。',
     writeError: '保存失败，已恢复原设置。',
     qualityTitle: '录制质量',
     qualityHint: '画面越清晰、截图越频繁，占用空间越多。',

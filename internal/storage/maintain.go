@@ -93,11 +93,10 @@ func NewMaintainer(store *Store, opts MaintainerOptions) *Maintainer {
 // The schedule follows docs/03 §3.6: checkpoint every 300 seconds, and backups
 // one hour after startup and every 24 hours after that.
 //
-// Recording cleanup (§3.6's third row) runs on the hourly tick. It works at
-// the current pipeline's granularity — one JPEG per screenshots row, so the
-// "active segment" is a pending capture's staging file — and never needs
-// platform.Media: the boundaries come from the tables, per the image-storage
-// decision's rule that cleanup computes from recorded bytes, not scans.
+// Recording cleanup runs on the hourly tick. Above the configured upper limit,
+// it reclaims headroom in small whole-segment batches, yielding the capture lock
+// between them. The lifecycle-owned loop provides background execution; cleanup
+// never starts an unowned goroutine and never pauses the recorder.
 //
 // A read-only instance still runs the loop. Its maintenance actions are refused
 // by the store, and a refusal is reported once per action rather than treated as

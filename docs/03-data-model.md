@@ -433,7 +433,7 @@ decisions/providers-multi-model.md）。模型无独立身份，只是附在 pro
 | `capture.intervalSeconds` | int | `10` |
 | `capture.heightPixels` | int | `1080` |
 | `privacy.blockedApplicationIds` | string[] | `[]` |
-| `storage.recordingsLimitBytes` | int64 | `0`（不限） |
+| `storage.recordingsLimitBytes` | int64 | `0`（不限）；超限清到上限减去 `min(1 GiB, 上限 / 2)` |
 | `notifications.journalReminderEnabled` | bool | `false` |
 | `notifications.journalReminderTime` | string `HH:mm` | `"18:00"` |
 | `appearance.theme` | string | `"system"` |
@@ -580,12 +580,12 @@ metadata、视频和反馈保持在旧行，新行不继承评分 / 审阅或视
 |------|------|------|------|
 | WAL checkpoint | 300 秒 | ★ 已实现 | `PASSIVE`：不阻塞读写，宁可 WAL 大一会儿也不要卡住一次捕获写入 |
 | 数据库备份 | 启动后 1 小时，之后每 24 小时 | ★ 已实现 | `VACUUM INTO`（不是文件复制，避免撕裂的 WAL），保留最近 **7** 份（[决策](decisions/data-backup-retention.md)） |
-| 录制清理 | 启动 1 小时，之后每小时 | ★ 已实现（分段粒度） | 清理以完整分段为单位（按 segment_path 聚合软删除 screenshots 行后物理删除段文件），保留未收尾 pending 段与活跃批次租用段，时间线卡片保留。见[HEVC分段落盘决策](decisions/recording-frame-segments-hevc.md)与[图片存储决策](decisions/recording-image-storage.md#7-清理流程) |
+| 录制清理 | 启动 1 小时，之后每小时 | ★ 已实现（分段粒度、双阈值分批） | 严格超限后清到上限减去 `min(1 GiB, 上限 / 2)`；每批最多 32 段或 64 MiB（单个超大段独占一批），批间释放录制锁等待 100 ms。清理以完整分段为单位（按 segment_path 聚合软删除 screenshots 行后物理删除段文件），保留未收尾 pending 段与活跃批次租用段，时间线卡片保留。见[HEVC分段落盘决策](decisions/recording-frame-segments-hevc.md)与[图片存储决策](decisions/recording-image-storage.md#7-清理流程) |
 | `llm_calls` 元数据留存 | 待定 | 写入已实现（analysis 与 chat）；清理未实现 | 只含 attempt 元数据，不含正文 |
 
 维护循环由 app 生命周期持有（`storage.Maintainer`），`ctx` 取消即退出，不存在全局单例。
 只读实例照常跑循环，它的写操作被存储层拒绝——第二个实例是预期状态，不是故障。
 
-清理规则：**从不删除 staging、building、活跃或被分析租用的分段**；先记录 `deleting` 意图，
-事务外删除完整文件，再软删除其 `screenshots` 行并完成状态；对应卡片保留
+清理规则：**从不删除 pending / blocked 捕获、活跃或被分析租用的分段**；事务内复查保护并软删除对应 `screenshots` 行，
+提交后在事务外删除完整文件。未成功删除的文件由后续孤儿清扫复查引用、身份与年龄后重试；对应卡片保留
 （用户仍能看到那段时间做了什么，只是没有帧可看）。

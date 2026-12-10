@@ -170,7 +170,7 @@ export default {
     cleanupPending: "新位置已啟用。舊副本尚待清理；Daygo 會在下次啟動時重試。",
     moveFailed: "搬移未完成，仍使用舊位置。取消可能在目標位置留下部分副本；重試前請檢查磁碟機、可用空間和權限。",
     limit: '儲存空間上限',
-    limitHint: '超出後自動清理最早的錄製畫面，時間軸記錄不受影響。',
+    limitHint: '每小時檢查；超限後分批清理最早畫面，預留 1 GB（最多為上限的一半），時間軸記錄保留。',
     writeError: '儲存失敗，已還原原設定。',
     qualityTitle: '錄製品質',
     qualityHint: '畫面越清晰、截圖越頻繁，佔用的空間越多。',

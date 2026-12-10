@@ -126,7 +126,7 @@ export default {
   },
   storage: {
     limit: 'Storage limit',
-    limitHint: 'When the limit is reached, the oldest recordings are deleted automatically; timeline records stay.',
+    limitHint: 'Checked hourly. Above the limit, the oldest recordings are deleted in batches to leave 1 GB of headroom (at most half the limit). Timeline records stay.',
     qualityTitle: 'Recording quality',
     qualityHint: 'Sharper and more frequent screenshots use more disk space.',
     interval: 'Capture interval',

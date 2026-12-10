@@ -923,7 +923,7 @@ type PrivacyCompatibilityDTO struct {
 }
 
 type StorageSettingsDTO struct {
-    RecordingsLimitBytes int64 `json:"recordingsLimitBytes"` // → storage.recordingsLimitBytes；0 = 不限
+    RecordingsLimitBytes int64 `json:"recordingsLimitBytes"` // → storage.recordingsLimitBytes；0 = 不限；超限回落 min(1 GiB, 上限 / 2)
 }
 
 type NotificationSettingsDTO struct {

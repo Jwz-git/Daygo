@@ -170,7 +170,7 @@ export default {
     cleanupPending: "Der neue Ort ist aktiv. Alte Kopien müssen noch entfernt werden; Daygo versucht es beim nächsten Start erneut.",
     moveFailed: "Das Verschieben wurde nicht abgeschlossen. Der alte Ort bleibt in Verwendung. Nach dem Abbruch können Teilkopien am Ziel verbleiben. Prüfe Laufwerk, freien Speicher und Berechtigungen vor einem neuen Versuch.",
     limit: 'Speicherlimit',
-    limitHint: 'Ist das Limit erreicht, werden die ältesten Aufzeichnungen automatisch gelöscht; Zeitleisteneinträge bleiben erhalten.',
+    limitHint: 'Stündliche Prüfung. Bei Überschreitung werden die ältesten Aufzeichnungen schrittweise gelöscht, um 1 GB Spielraum zu schaffen (höchstens die Hälfte des Limits). Zeitleisteneinträge bleiben erhalten.',
     writeError: 'Sichern fehlgeschlagen. Deine vorherige Einstellung wurde wiederhergestellt.',
     qualityTitle: 'Aufnahmequalität',
     qualityHint: 'Schärfere und häufigere Screenshots belegen mehr Speicherplatz.',

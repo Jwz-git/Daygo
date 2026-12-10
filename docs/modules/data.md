@@ -26,7 +26,7 @@
 | settings-store | `SettingsRepo` 往返、单事务批量写、错误路径与 `Watch`（ctx 结束关闭）；规范化留给 `internal/settings` | 用户确认 |
 | 维护 | `Checkpoint`（WAL，300 秒）、每日 `VACUUM INTO` 备份保留 7 份并轮换（互斥区内单调序号命名）、`IntegrityCheck`；首轮备份与每小时清扫共用一个定时器；`Maintainer` 由 app 生命周期持有，ctx 取消即退出 | 用户确认 |
 | 损坏恢复（DB-7） | 写入实例遇到归类为损坏的打开失败时，还原 `backups/` 最新一份并重试一次；无备份、环境故障、只读实例都不碰文件；原库改名为 `.replaced`（不覆盖）；恢复先流式复制并同步暂存文件，成功后才替换；来源经 `DiagnosticsDTO.RecoveredFromBackup` 暴露 | 匿名夹具；用户确认。未在真实宿主触发过恢复，未测大库恢复成本 |
-| 录制清理（DB-9） | 按 `segment_path` 聚合候选并整段软删除，事务外只删实际软删除的段文件；pending / blocked 捕获、未收尾 MP4 与被 `pending` / `processing` 批次租用的分段绝不删除，卡片保留；活跃 MP4 由 Store 的保护集合记录（Begin 注册，收尾记账成功才释放）；删除事务内重查租用，批次创建拒绝已删除帧；孤儿清扫遍历目录时释放录制锁、删除前复查引用 / 身份 / 年龄；上限从 `storage.recordingsLimitBytes` 实时读取，读取失败按不限处理 | 用户确认；11-21 候选查询优化（匿名 259,200 帧夹具约 3.89 秒 → 72 毫秒）只测了查询，未测真实录制 |
+| 录制清理（DB-9） | 按 `segment_path` 聚合候选并整段软删除，事务外只删实际软删除的段文件；pending / blocked 捕获、未收尾 MP4 与被 `pending` / `processing` 批次租用的分段绝不删除，卡片保留；活跃 MP4 由 Store 的保护集合记录（Begin 注册，收尾记账成功才释放）；删除事务内重查租用，批次创建拒绝已删除帧；孤儿清扫遍历目录时释放录制锁、删除前复查引用 / 身份 / 年龄；每小时读取 `storage.recordingsLimitBytes`，读取失败按不限处理；严格超限后清到上限减去 `min(1 GiB, 上限 / 2)`；每批最多 32 段或 64 MiB（单个超大段独占一批），批间释放录制锁并可取消地等待 100 ms；重入返回 busy，详见[回落空间决策](../decisions/data-recording-cleanup-headroom.md) | 原有清理经用户确认；双阈值与分批的匿名稀疏文件夹具、存储全量测试及清理专项 race 已通过；固定 Go 1.26.10 的完整门禁退出 0，缺少 makensis 跳过 12 项 Windows 安装器夹具，其余检查通过，命令见下方；真实桌面并行录制、CPU / I/O 峰值和退出延迟未验证，不宣称性能降幅 |
 | 分段记账 | `screenshots.file_size` 为分段实际字节数均摊到每帧，整数余数随逐帧份额写入，求和还原总大小；无法确认大小时返回错误并保留清理保护 | 匿名 macOS HEVC 夹具；Windows 原生与真实宿主未验证 |
 | 诊断 | `Store.Stats` 与 `GetDiagnostics`：数据库状态、原生服务、捕获所有者、最近截图（指针表达“尚无帧”）、待处理 / 失败批次、今日跳过卡片数、数据库大小及本进程慢查询 / 查询失败 / 争用 / 维护失败计数（定长原子计数，不持久化、不上报、不含错误文本）；无数据源的字段经 `Unavailable` 说明而非裸零；错误映射集中在 `mapStorageError`；设置页“存储与诊断”展示，详情默认折叠 | 用户确认 |
 | 查询性能 | 有效卡片读查询以 4 小时跨度上限收窄索引范围；v26 `llm_calls(started_at)` 索引；v28 部分索引定位异常活跃卡片（匿名 20 万卡基准 24.94 ms → 0.0143 ms） | 匿名基准；真实长周期耗时与首屏耗时未测 |
@@ -86,8 +86,9 @@ opt-in 和隐私载荷符合 07；已完成 db-core 可提前被接入。
   2026-09-12（`893f2b3`，macOS arm64）3600.11 秒内 writer 35431 次写入、reader 69654 次读取，零 `SQLITE_BUSY`
   风暴、零损坏，`integrity_check` 为 `ok`。单次运行，长期稳定性属 G-stability。
 - **迁移与清理**：`CGO_ENABLED=0 go test ./internal/storage` 覆盖每版旧库夹具（`internal/storage/testdata/` 与生成器）、
-  DB-7 恢复、DB-9 整段清理与活跃段 / 租用保护；并发边界用
-  `go test -race ./internal/storage -run '^(TestCleanup|TestOrphanSweep|TestCreateBatch)'`。
+  DB-7 恢复、DB-9 整段清理、3 GiB → 2 GiB、批大小、取消 / 重入及批间活跃段 / 租用保护；并发边界用
+  `go test -race ./internal/storage -run 'TestCleanup|TestOrphanSweep|TestCreateBatchRefuses' -count=1`；
+  完整门禁使用 `GOTOOLCHAIN=go1.26.10 ./scripts/gate.sh`（Windows 安装器的 12 项 NSIS 夹具因缺少 makensis 跳过）。
   旧库夹具跨越 04:00 的断言须用固定时区打开（UTC 下曾误判为 0 条）。
 - **Windows 锁**：2026-09-11 Windows 11 上 `LockFileEx` 对第二实例返回 `ErrLockBusy`，正常关闭与强制终止后均可重取。
 - **用户确认**：10-13 确认 Windows 跨盘 / 拔盘 / 重启恢复 / 长时录制迁移、整段清理、维护与诊断增量、DB-8 及长期观察。

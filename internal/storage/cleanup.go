@@ -10,13 +10,13 @@ import (
 
 // CleanupResult reports what one recordings-cleanup pass did.
 type CleanupResult struct {
-	// Deleted is how many screenshots were soft-deleted and their files removed.
+	// Deleted counts screenshots whose soft-delete committed. File removal is best-effort.
 	Deleted int
-	// FreedBytes is the file_size the deleted rows carried.
+	// FreedBytes is the logical file_size removed from live rows, not confirmed disk reclamation.
 	FreedBytes int64
-	// SkippedRented is how many live frames remain over the limit after the
-	// pass: they are rented by an in-flight analysis batch or are a pending
-	// capture's staging file, and converging must never force-delete them.
+	// SkippedRented counts all live frames when a completed pass remains above
+	// target. This legacy field includes protected frames and recordings added
+	// after the candidate snapshot; it is not an exact rental count.
 	SkippedRented int
 }
 
@@ -24,9 +24,34 @@ type CleanupResult struct {
 // that no database row references is a crash leftover of the two-phase delete;
 // one hour of age keeps the sweep away from any window where the recorder is
 // still writing a frame whose pending intent has not landed yet.
-const cleanupStaleFileAge = time.Hour
+const (
+	cleanupStaleFileAge        = time.Hour
+	cleanupHeadroomBytes int64 = 1 << 30
+	cleanupBatchBytes    int64 = 64 << 20
+	cleanupBatchSegments       = 32
+	cleanupBatchDelay          = 100 * time.Millisecond
+)
 
-// CleanupRecordings brings the recordings directory under limitBytes by
+// Small quotas retain at least half their limit before whole-segment rounding.
+func cleanupTarget(limit int64) int64 {
+	if limit <= 0 {
+		return 0
+	}
+	return limit - min(cleanupHeadroomBytes, limit/2)
+}
+
+func waitCleanupBatch(ctx context.Context) error {
+	timer := time.NewTimer(cleanupBatchDelay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return ctx.Err()
+	}
+}
+
+// CleanupRecordings starts above limitBytes and falls to cleanupTarget(limitBytes) by
 // deleting the oldest frames first — the DB-9 boundary (docs/08 §8.4) and the
 // rules of docs/03 §3.6:
 //
@@ -42,7 +67,16 @@ const cleanupStaleFileAge = time.Hour
 //
 // Cleanup groups all frames by segment_path. limitBytes <= 0 is a no-op.
 func (s *Store) CleanupRecordings(ctx context.Context, root string, limitBytes int64) (CleanupResult, error) {
+	return s.cleanupRecordings(ctx, root, limitBytes, waitCleanupBatch)
+}
+
+// pause implements the batch delay; fixtures can exercise interleavings
+// deterministically at the same lock-free boundary without wall-clock sleeps.
+func (s *Store) cleanupRecordings(ctx context.Context, root string, limitBytes int64, pause func(context.Context) error) (CleanupResult, error) {
 	var result CleanupResult
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
 	if s == nil {
 		return result, newError(KindEnvironment, "cleanup: no store")
 	}
@@ -53,87 +87,114 @@ func (s *Store) CleanupRecordings(ctx context.Context, root string, limitBytes i
 		// 0 is the documented "no limit": nothing to enforce.
 		return result, nil
 	}
-	result, err := s.cleanupSegments(ctx, root, limitBytes)
+	// A second caller must not perform a second headroom reduction while a
+	// previous pass is yielded. This mutex never serializes recording itself.
+	if !s.cleanupMu.TryLock() {
+		return result, newError(KindBusy, "recording cleanup already running")
+	}
+	defer s.cleanupMu.Unlock()
+	result, err := s.cleanupSegments(ctx, root, limitBytes, pause)
 	if err != nil {
 		return result, err
 	}
 	// A failed removal or an abandoned capture can leave files unreferenced
 	// even while usage is below the limit. Walk without the capture lock.
-	return result, s.sweepOrphanFiles(ctx, root)
+	return result, s.sweepOrphanFiles(ctx, root, pause)
 }
 
-func (s *Store) cleanupSegments(ctx context.Context, root string, limitBytes int64) (CleanupResult, error) {
+func (s *Store) cleanupSegments(ctx context.Context, root string, limitBytes int64, pause func(context.Context) error) (CleanupResult, error) {
 	var result CleanupResult
+	// Query candidates once. New recordings are not pulled into this pass.
 	s.segmentMu.Lock()
-	defer s.segmentMu.Unlock()
-
 	usage, err := s.recordingsUsage(ctx)
-	if err != nil {
+	var candidates []cleanupSegment
+	if err == nil && usage > limitBytes {
+		candidates, err = s.cleanupCandidates(ctx)
+	}
+	s.segmentMu.Unlock()
+	if err != nil || usage <= limitBytes {
 		return result, err
 	}
-	if usage <= limitBytes {
-		return result, nil
-	}
-
-	candidates, err := s.cleanupCandidates(ctx)
-	if err != nil {
-		return result, err
-	}
-
-	// Oldest first, stopping the moment the limit would be met.
-	var selected []cleanupSegment
-	freed := int64(0)
-	for _, seg := range candidates {
-		if usage-freed <= limitBytes {
+	target := cleanupTarget(limitBytes)
+	for len(candidates) > 0 {
+		batch, consumed, reached, err := s.cleanupSegmentBatch(ctx, root, candidates, target)
+		result.Deleted += batch.Deleted
+		result.FreedBytes += batch.FreedBytes
+		if err != nil {
+			return result, err
+		}
+		candidates = candidates[consumed:]
+		if reached || len(candidates) == 0 {
 			break
 		}
-		selected = append(selected, seg)
-		freed += seg.fileSize
-	}
-	result.SkippedRented = len(candidates) - len(selected)
-	if len(selected) == 0 {
-		// Everything old enough to delete is rented or active: report rather than force.
-		result.SkippedRented, err = s.remainingOverLimit(ctx)
-		return result, err
-	}
-
-	// Phase 1: the intent. Soft-delete exactly these rows, re-asserting
-	// is_deleted = 0 so a concurrent pass cannot double-delete; only rows the
-	// update actually touched count toward the result.
-	deleted, freed, removed, err := s.softDeleteSegments(ctx, selected)
-	if err != nil {
-		return result, err
-	}
-	result.Deleted = deleted
-	result.FreedBytes = freed
-
-	// Phase 2: the files, outside any transaction. A missing file is fine —
-	// the row is already soft-deleted either way, and a removal failure only
-	// leaves an orphan the next pass's sweep will catch.
-	for _, seg := range removed {
-		if seg.segmentPath == "" {
-			continue
-		}
-		if err := os.Remove(filepath.Join(root, filepath.FromSlash(seg.segmentPath))); err != nil && !os.IsNotExist(err) {
-			continue
+		if err := pause(ctx); err != nil {
+			return result, err
 		}
 	}
-	// After the pass, report how much is STILL over the limit: those are the
-	// frames the boundary protected (rented or active), not an under-count.
 	usage, err = s.recordingsUsage(ctx)
 	if err != nil {
 		return result, err
 	}
-	if usage > limitBytes {
-		if result.SkippedRented, err = s.remainingOverLimit(ctx); err != nil {
-			return result, err
-		}
+	if usage > target {
+		result.SkippedRented, err = s.remainingOverLimit(ctx)
 	}
-	return result, nil
+	return result, err
 }
 
-// remainingOverLimit counts live frames left when usage is still over the
-// limit — the frames the exclusion rules protected.
+// Hold the capture lock only for one bounded batch. Revalidate open segments
+// here, and DB leases in softDeleteSegments, because the snapshot can be stale.
+func (s *Store) cleanupSegmentBatch(ctx context.Context, root string, candidates []cleanupSegment, target int64) (result CleanupResult, consumed int, reached bool, err error) {
+	s.segmentMu.Lock()
+	defer s.segmentMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return result, 0, false, err
+	}
+	usage, err := s.recordingsUsage(ctx)
+	if err != nil {
+		return result, 0, false, err
+	}
+	if usage <= target {
+		return result, 0, true, nil
+	}
+	var selected []cleanupSegment
+	var planned int64
+	for _, seg := range candidates {
+		if len(selected) >= cleanupBatchSegments || planned >= usage-target {
+			break
+		}
+		if _, open := s.openSegments[seg.segmentPath]; open {
+			consumed++
+			continue
+		}
+		if len(selected) > 0 && seg.fileSize > cleanupBatchBytes-planned {
+			break
+		}
+		consumed++
+		selected = append(selected, seg)
+		planned += seg.fileSize
+	}
+	if len(selected) > 0 {
+		deleted, freed, removed, err := s.softDeleteSegments(ctx, selected)
+		if err != nil {
+			return result, consumed, false, err
+		}
+		result.Deleted, result.FreedBytes = deleted, freed
+		// Commit deletion intent before filesystem I/O. A canceled or failed removal
+		// leaves a recoverable orphan, never a live reference to a removed file.
+		for _, seg := range removed {
+			if err := ctx.Err(); err != nil {
+				return result, consumed, false, err
+			}
+			if seg.segmentPath != "" {
+				_ = os.Remove(filepath.Join(root, filepath.FromSlash(seg.segmentPath)))
+			}
+		}
+	}
+	usage, err = s.recordingsUsage(ctx)
+	return result, consumed, usage <= target, err
+}
+
+// remainingOverLimit counts all live frames when the cleanup target is unmet.
 func (s *Store) remainingOverLimit(ctx context.Context) (int, error) {
 	var n int
 	err := s.Read(ctx, "cleanup remaining", func(ctx context.Context, tx *sql.Tx) error {
@@ -246,7 +307,7 @@ func (s *Store) softDeleteSegments(ctx context.Context, segments []cleanupSegmen
 // from a deleted row whose file removal never ran. Files a pending capture
 // may still be writing, and anything young, are left alone. Best-effort: one
 // unreadable entry never fails the pass, the next one retries.
-func (s *Store) sweepOrphanFiles(ctx context.Context, root string) error {
+func (s *Store) sweepOrphanFiles(ctx context.Context, root string, pause func(context.Context) error) error {
 	referenced := make(map[string]bool)
 	s.segmentMu.Lock()
 	for segment := range s.openSegments {
@@ -275,6 +336,7 @@ func (s *Store) sweepOrphanFiles(ctx context.Context, root string) error {
 	}
 
 	staleBefore := s.now().Add(-cleanupStaleFileAge)
+	attempts := 0
 	return filepath.WalkDir(root, func(p string, entry os.DirEntry, walkErr error) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -294,6 +356,13 @@ func (s *Store) sweepOrphanFiles(ctx context.Context, root string) error {
 		if infoErr != nil || info.ModTime().After(staleBefore) {
 			return nil
 		}
+		if attempts == cleanupBatchSegments {
+			if err := pause(ctx); err != nil {
+				return err
+			}
+			attempts = 0
+		}
+		attempts++
 		return s.removeStaleOrphan(ctx, p, segment, info, staleBefore)
 	})
 }

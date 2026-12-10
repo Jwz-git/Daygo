@@ -170,7 +170,7 @@ export default {
     cleanupPending: "Le nouvel emplacement est actif. Les anciennes copies restent à supprimer ; Daygo réessaiera au prochain démarrage.",
     moveFailed: "Le déplacement n’est pas terminé. L’ancien emplacement reste utilisé. L’annulation peut laisser des copies partielles à destination ; vérifiez le disque, l’espace libre et les autorisations avant de réessayer.",
     limit: 'Limite de stockage',
-    limitHint: 'Lorsque la limite est atteinte, les enregistrements les plus anciens sont supprimés automatiquement ; la chronologie est conservée.',
+    limitHint: 'Vérification chaque heure. Au-delà de la limite, les enregistrements les plus anciens sont supprimés par lots pour libérer une marge de 1 Go (au plus la moitié de la limite). La chronologie est conservée.',
     writeError: 'Échec de l’enregistrement. Votre réglage précédent a été rétabli.',
     qualityTitle: 'Qualité d’enregistrement',
     qualityHint: 'Des captures plus nettes et plus fréquentes occupent plus d’espace disque.',
