@@ -158,6 +158,12 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "Built $Archive"
 
 if ($RunSmoke) {
+    $WriterTest = Join-Path $OutDir 'daygo-segment-writer-test.exe'
+    & $toolchain.CXX -std=c++17 -O2 (Join-Path $PSScriptRoot 'segment_writer_test.cpp') @runtimeFlags -o $WriterTest
+    if ($LASTEXITCODE -ne 0) { throw 'Segment writer fixture compilation failed.' }
+    & $WriterTest
+    if ($LASTEXITCODE -ne 0) { throw 'Segment writer preference checks failed.' }
+
     $SmokeSource = Join-Path $PSScriptRoot 'smoke.cpp'
     $SmokeBinary = Join-Path $OutDir 'daygo-capture-smoke.exe'
     $SmokeOutputDir = Join-Path $RootDir 'temp'

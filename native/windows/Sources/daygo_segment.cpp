@@ -2,6 +2,7 @@
 #define NOMINMAX
 #endif
 #include "daygo_capture.h"
+#include "segment_writer.h"
 
 #include <windows.h>
 #include <mfapi.h>
@@ -40,7 +41,8 @@ constexpr uint32_t kFallbackJPEGQuality = 90;
 // edition; WIC JPEG is always present. A resident recorder must not stop because
 // the preferred encoder is absent, so the adapter resolves the best available
 // codec once and degrades instead of failing every frame.
-enum class SegmentCodec { kHevc = 0, kH264 = 1, kJpeg = 2 };
+using daygo::SegmentCodec;
+daygo::WriterPreference g_preference;
 
 std::mutex g_segment_mutex;
 ComPtr<IMFSinkWriter> g_writer;
@@ -49,8 +51,6 @@ uint32_t g_width = 0, g_height = 0, g_frames = 0;
 std::chrono::steady_clock::time_point g_started;
 std::wstring g_path;
 std::string g_relative;
-SegmentCodec g_codec = SegmentCodec::kHevc;
-bool g_codec_resolved = false;
 uint64_t g_segment_sequence = 0;
 
 bool segment_debug_enabled() {
@@ -166,12 +166,36 @@ bool segment_name(const std::wstring& root, const wchar_t* extension, std::wstri
   return true;
 }
 
+// An installed GPU encoder does not imply that the system reader has a
+// decoder (notably HEVC on Windows). Do not expand the set of formats the
+// machine can write unless the normal reader has a matching decoder.
+bool has_decoder(SegmentCodec codec) {
+  MFT_REGISTER_TYPE_INFO input{MFMediaType_Video, codec_subtype(codec)};
+  IMFActivate** decoders = nullptr;
+  UINT32 count = 0;
+  const HRESULT hr = MFTEnumEx(MFT_CATEGORY_VIDEO_DECODER,
+      MFT_ENUM_FLAG_SYNCMFT | MFT_ENUM_FLAG_ASYNCMFT | MFT_ENUM_FLAG_SORTANDFILTER,
+      &input, nullptr, &decoders, &count);
+  if (FAILED(hr)) return false;
+  for (UINT32 i = 0; i < count; ++i) decoders[i]->Release();
+  CoTaskMemFree(decoders);
+  return count != 0;
+}
+
 // build_writer creates a sink writer for `codec` at `path` and starts it. Every
 // failure path releases the writer and deletes the partial file, so the caller
 // can try the next codec at the same path without leaving debris behind.
 HRESULT build_writer(const std::wstring& path, uint32_t width, uint32_t height,
-                     SegmentCodec codec, ComPtr<IMFSinkWriter>* writer, DWORD* stream) {
-  HRESULT hr = MFCreateSinkWriterFromURL(path.c_str(), nullptr, nullptr, &(*writer));
+                     SegmentCodec codec, bool hardware, ComPtr<IMFSinkWriter>* writer, DWORD* stream) {
+  ComPtr<IMFAttributes> attributes;
+  if (hardware) {
+    if (!has_decoder(codec)) return MF_E_TOPO_CODEC_NOT_FOUND;
+    HRESULT hr = MFCreateAttributes(&attributes, 1);
+    if (FAILED(hr)) return hr;
+    hr = attributes->SetUINT32(MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, TRUE);
+    if (FAILED(hr)) return hr;
+  }
+  HRESULT hr = MFCreateSinkWriterFromURL(path.c_str(), nullptr, attributes.Get(), &(*writer));
   ComPtr<IMFMediaType> output;
   if (SUCCEEDED(hr)) hr = MFCreateMediaType(&output);
   if (SUCCEEDED(hr)) hr = output->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
@@ -230,42 +254,22 @@ HRESULT start_writer(const std::wstring& root, uint32_t width, uint32_t height) 
   std::string relative;
   if (!segment_name(root, L"mp4", &path, &relative)) return E_FAIL;
 
-  // Once resolved, the working codec is tried first; a segment still walks the
-  // remaining lower codecs so a one-off failure does not end the process.
-  const int first = g_codec_resolved ? static_cast<int>(g_codec) : static_cast<int>(SegmentCodec::kHevc);
-  for (int index = first; index <= static_cast<int>(SegmentCodec::kH264); ++index) {
-    const SegmentCodec candidate = static_cast<SegmentCodec>(index);
-    ComPtr<IMFSinkWriter> writer;
-    DWORD stream = 0;
-    if (SUCCEEDED(build_writer(path, width, height, candidate, &writer, &stream))) {
-      g_codec = candidate;
-      g_codec_resolved = true;
-      g_writer = writer;
-      g_stream = stream;
-      g_path = path;
-      g_relative = relative;
-      g_width = width;
-      g_height = height;
-      g_frames = 0;
-      g_started = std::chrono::steady_clock::now();
-      segment_debug_codec("codec.resolved", candidate);
-      return S_OK;
-    }
-  }
-
-  g_codec = SegmentCodec::kJpeg;
-  g_codec_resolved = true;
-  segment_debug_codec("codec.resolved", SegmentCodec::kJpeg);
-  return MF_E_TOPO_CODEC_NOT_FOUND;
-}
-
-// degrade_codec steps down the preference chain after the resolved codec failed
-// to encode a real frame. Only the first frame of a segment may degrade: once
-// frames are committed to a file, switching codecs would leave a segment that no
-// single decoder can read.
-void degrade_codec() {
-  g_codec = g_codec == SegmentCodec::kHevc ? SegmentCodec::kH264 : SegmentCodec::kJpeg;
-  g_codec_resolved = true;
+  ComPtr<IMFSinkWriter> writer;
+  DWORD stream = 0;
+  const bool opened = g_preference.open([&](SegmentCodec codec, bool hardware) {
+    return SUCCEEDED(build_writer(path, width, height, codec, hardware, &writer, &stream));
+  });
+  segment_debug_codec("codec.resolved", g_preference.codec);
+  if (!opened) return MF_E_TOPO_CODEC_NOT_FOUND;
+  g_writer = writer;
+  g_stream = stream;
+  g_path = path;
+  g_relative = relative;
+  g_width = width;
+  g_height = height;
+  g_frames = 0;
+  g_started = std::chrono::steady_clock::now();
+  return S_OK;
 }
 
 // encode_jpeg_file writes tightly packed BGRA `pixels` to `path` as a JPEG. The
@@ -353,7 +357,7 @@ HRESULT append_pixels(const std::wstring& root, const std::vector<uint8_t>& pixe
   }
   // The JPEG path owns no container writer, so the rollover above never applies
   // to it: every frame is already its own finalized segment.
-  if (g_codec_resolved && g_codec == SegmentCodec::kJpeg) {
+  if (g_preference.codec == SegmentCodec::kJpeg) {
     return append_jpeg_frame(root, pixels, width, height, index);
   }
   if (!g_writer) {
@@ -371,20 +375,21 @@ HRESULT append_pixels(const std::wstring& root, const std::vector<uint8_t>& pixe
   if (SUCCEEDED(hr)) hr = sample->AddBuffer(buffer.Get());
   if (SUCCEEDED(hr)) hr = sample->SetSampleTime(static_cast<LONGLONG>(g_frames) * kFrameDuration);
   if (SUCCEEDED(hr)) hr = sample->SetSampleDuration(kFrameDuration);
-  if (SUCCEEDED(hr)) hr = g_writer->WriteSample(g_stream, sample.Get());
-  if (SUCCEEDED(hr)) { *index = g_frames; ++g_frames; return hr; }
-  if (g_frames == 0) {
-    // The writer accepted the stream but rejected the very first real frame, so
-    // the resolved codec is not usable at this resolution after all. Drop the
-    // empty segment and step down the chain: the recorder's next attempt lands
-    // on the fallback codec instead of spending its failure budget here.
+  if (FAILED(hr)) return hr;
+  for (;;) {
+    hr = g_writer->WriteSample(g_stream, sample.Get());
+    if (SUCCEEDED(hr)) { *index = g_frames; ++g_frames; return hr; }
+    // Never replace a segment that already owns frames. For a rejected first
+    // frame retry the very same protected pixels, without another capture.
+    if (!g_preference.reject(g_frames)) return hr;
     const std::wstring empty_segment = g_path;
     finish_writer();
     DeleteFileW(empty_segment.c_str());
-    degrade_codec();
-    segment_debug_codec("codec.degraded", g_codec);
+    segment_debug_codec("codec.degraded", g_preference.codec);
+    hr = start_writer(root, width, height);
+    if (hr == MF_E_TOPO_CODEC_NOT_FOUND) return append_jpeg_frame(root, pixels, width, height, index);
+    if (FAILED(hr)) return hr;
   }
-  return hr;
 }
 
 uint64_t file_size(const std::wstring& path) {
