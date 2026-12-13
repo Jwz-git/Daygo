@@ -12,6 +12,7 @@ import (
 	"github.com/Jwz-git/Daygo/internal/platform"
 	"github.com/Jwz-git/Daygo/internal/platform/fake"
 	"github.com/Jwz-git/Daygo/internal/settings"
+	"github.com/Jwz-git/Daygo/internal/storage"
 )
 
 type systemSegmentCapture struct {
@@ -111,6 +112,72 @@ func TestSystemPauseWaitsForInFlightSegmentCapture(t *testing.T) {
 	store.mu.Unlock()
 	if c.closedDuringCapture || commits != 1 || r.ActiveSegmentPath() != "" {
 		t.Fatalf("close raced capture=%v commits=%d active=%q", c.closedDuringCapture, commits, r.ActiveSegmentPath())
+	}
+}
+
+// Return the irreversible append only after Stop has cancelled the caller.
+// This models a native call that cannot observe cancellation while writing.
+type stoppingSegmentCapture struct {
+	*fake.SegmentCapture
+	appended chan time.Time
+	outcome  platform.CaptureOutcome
+}
+
+func (c *stoppingSegmentCapture) Capture(ctx context.Context, req platform.CaptureRequest) (platform.CaptureResult, error) {
+	result, err := c.SegmentCapture.Capture(ctx, req)
+	if err != nil {
+		return platform.CaptureResult{}, err
+	}
+	result.Outcome = c.outcome
+	c.appended <- result.CapturedAt
+	<-ctx.Done()
+	return result, nil
+}
+
+func TestStopCommitsAlreadyAppendedFrame(t *testing.T) {
+	for _, outcome := range []platform.CaptureOutcome{platform.CaptureWritten, platform.CaptureBlocked} {
+		t.Run(string(outcome), func(t *testing.T) {
+			ctx := t.Context()
+			db, err := storage.Open(ctx, storage.Options{Dir: t.TempDir(), CaptureOwnerRequested: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			c := &stoppingSegmentCapture{
+				SegmentCapture: fake.NewSegmentCapture(), appended: make(chan time.Time, 1), outcome: outcome,
+			}
+			r, err := New(Config{
+				Capture: c, Store: db.Captures(), Directory: t.TempDir(),
+				Settings: settings.Snapshot{CaptureIntervalSeconds: 10, CaptureHeightPixels: 18},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := r.Start(ctx); err != nil {
+				t.Fatal(err)
+			}
+			var capturedAt time.Time
+			select {
+			case capturedAt = <-c.appended:
+			case <-time.After(3 * time.Second):
+				_ = r.Stop()
+				t.Fatal("capture did not append")
+			}
+			if err := r.Stop(); err != nil {
+				t.Fatal(err)
+			}
+			frames, err := db.Analysis().UnbatchedFrames(ctx, capturedAt, capturedAt.Add(time.Second))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(frames) != 1 || frames[0].FrameIndex != 0 || frames[0].Redacted != (outcome == platform.CaptureBlocked) {
+				t.Fatalf("unexpected frames after stop: %+v", frames)
+			}
+			size, err := platform.FinalizedSegmentSize(r.cfg.Directory, frames[0].SegmentPath)
+			if err != nil || size != frames[0].FileSize {
+				t.Fatalf("final size=%d recorded=%d err=%v", size, frames[0].FileSize, err)
+			}
+		})
 	}
 }
 

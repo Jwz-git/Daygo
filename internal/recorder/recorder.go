@@ -1,5 +1,5 @@
 // Package recorder owns the Go recording lifecycle. It drives one-shot Capture
-// calls and persists their intent before pixels are written.
+// calls and commits frame metadata before finalizing the enclosing segment.
 package recorder
 
 import (
@@ -678,8 +678,11 @@ func (r *Recorder) capture(ctx context.Context) (captureErr error) {
 			return err
 		}
 
-		// A segment frame already appended by the adapter must settle in storage
-		// even if a pause arrived in flight. Finalization waits on captureMu.
+		// Stop cancels the capture loop, but the adapter cannot roll back an
+		// appended frame. Give just its storage work a separate, bounded lifetime.
+		// Finalization waits on captureMu. Keep the original diagnostic values.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
 
 		redacted := result.Outcome == platform.CaptureBlocked
 		finishBegin := perf.Start(ctx, "db_begin")

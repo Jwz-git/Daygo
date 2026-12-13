@@ -1575,6 +1575,7 @@ type Capture interface {
 
 type CaptureRequest struct {
     OutputPath            string // Go 分配的绝对、尚不存在的 .jpg/.jpeg 路径
+    SegmentDirectory      string // 分段模式使用的绝对录制根目录
     ImageFormat           CaptureImageFormat
     TargetHeight          int
     JPEGQuality           int
@@ -1583,11 +1584,13 @@ type CaptureRequest struct {
 }
 
 type CaptureResult struct {
-    Outcome    CaptureOutcome // written 或 blocked
-    CapturedAt time.Time
-    Width      int
-    Height     int
-    FileSize   int64
+    Outcome     CaptureOutcome // written 或 blocked
+    CapturedAt  time.Time
+    Width       int
+    Height      int
+    FileSize    int64
+    SegmentPath string // 分段模式返回的相对路径
+    FrameIndex  int
 }
 
 type CaptureError struct {
@@ -1777,7 +1780,9 @@ Dock / Cmd+Tab 隐去。红叉隐藏窗口并请求 accessory，重开按已保�
 
 1. 当前分段路径由 recorder 传入 `SegmentDirectory`，Capture 追加后返回路径、帧号和元数据；
    recorder 再执行 `Begin` / `MarkBlocked` / `Commit`。旧单图路径仍先登记 pending 再调用 Capture。
-   两条路径不得混写为“所有媒体写入前均已有 pending”。
+   Windows 在进入原生追加前检查取消。原生追加已成功时，即使同时收到停止请求，
+   也要返回该帧索引，包括脱敏占位帧。recorder 为已返回的分段帧单独给出 10 秒入库预算，
+   不继承录制循环的取消信号。收尾等待本次入库完成或失败，预算不含原生捕获和容器关闭。
 2. SQLite 只存索引和生命周期，不存像素；媒体 I/O 与数据库提交不是同一事务。未收尾 MP4
    不能作为完整媒体发送，崩溃可能损失活跃段；启动按现有缺文件 / 缺 moov 对账规则处理。
 3. 分段路径的 `blocked` 记录脱敏占位帧及 redacted 状态；缺权限或不支持安全排除时返回错误，

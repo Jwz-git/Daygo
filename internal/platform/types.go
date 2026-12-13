@@ -56,8 +56,8 @@ func (r CaptureRequest) Validate() error {
 	return nil
 }
 
-// CaptureResult describes one completed call. Image metadata is valid only
-// when Outcome is CaptureWritten.
+// CaptureResult describes one completed call. A blocked segment append also
+// returns the path, index and metadata of its redacted placeholder.
 type CaptureResult struct {
 	Outcome     CaptureOutcome
 	CapturedAt  time.Time

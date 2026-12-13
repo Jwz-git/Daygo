@@ -119,12 +119,17 @@ func frameAppend(ctx context.Context, req platform.CaptureRequest) (platform.Cap
 	}
 	result := C.dg_frame_append_result_v1{struct_size: C.sizeof_dg_frame_append_result_v1}
 	nativeErr := C.dg_capture_error_v1{struct_size: C.sizeof_dg_capture_error_v1}
-	status := C.dg_frame_append(C.DG_CAPTURE_ABI_MAJOR, &nativeReq, &result, &nativeErr)
-	runtime.KeepAlive(req)
 	if err := ctx.Err(); err != nil {
 		return platform.CaptureResult{}, err
 	}
+	status := C.dg_frame_append(C.DG_CAPTURE_ABI_MAJOR, &nativeReq, &result, &nativeErr)
+	runtime.KeepAlive(req)
+	// Both success codes have already appended a frame. Returning cancellation
+	// here would discard its only (segment, index) reference.
 	if status != C.DG_CAPTURE_OK && status != C.DG_CAPTURE_BLOCKED {
+		if err := ctx.Err(); err != nil {
+			return platform.CaptureResult{}, err
+		}
 		return platform.CaptureResult{}, mapCaptureError(status, nativeErr)
 	}
 	outcome := platform.CaptureWritten
