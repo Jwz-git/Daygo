@@ -1,6 +1,35 @@
 package app
 
-import "testing"
+import (
+	"errors"
+	"testing"
+
+	"github.com/Jwz-git/Daygo/internal/platform"
+	"github.com/Jwz-git/Daygo/internal/platform/fake"
+	"github.com/Jwz-git/Daygo/internal/recorder"
+)
+
+func TestWindowsReleaseRequiresHiddenWindowAndWorkingTray(t *testing.T) {
+	b := NewBackend(fake.NewSystem(), nil)
+	b.setWindowHidden(true)
+	if b.canReleaseWindow("windows") {
+		t.Fatal("released without a tray")
+	}
+	b.setStatusUpdater(func(platform.StatusItemState) error { return errors.New("unavailable") })
+	b.updateStatus(recorder.StateIdle)
+	if b.canReleaseWindow("windows") {
+		t.Fatal("failed tray is not a recovery path")
+	}
+	b.setStatusUpdater(func(platform.StatusItemState) error { return nil })
+	b.updateStatus(recorder.StateIdle)
+	if !b.canReleaseWindow("windows") || b.canReleaseWindow("linux") {
+		t.Fatal("hidden release on wrong host")
+	}
+	b.setWindowHidden(false)
+	if b.canReleaseWindow("windows") {
+		t.Fatal("released visible window")
+	}
+}
 
 func TestResidentReleaseRequiresCurrentRequestAndRestorableState(t *testing.T) {
 	var release windowRelease

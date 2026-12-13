@@ -31,6 +31,7 @@
 | macOS 捕获与分段 | ScreenCaptureKit 离散单帧截主显示器；`SegmentWriter` 经 VideoToolbox / `AVAssetWriter` 直接追加 HEVC（质量 0.55、关键帧间隔 30、600 帧 / 600 秒或分辨率变化时滚动）；屏蔽应用在前台时写脱敏占位帧；writer 创建 / 滚动 / 收尾在完整 autoreleasepool 内，收尾等待上限 10 秒 | 用户确认；匿名原生内存门禁见下方验证记录。未注入编码器卡死 / 收尾超时 |
 | macOS 读取 | `SegmentReader` 用 `AVAssetReader` 按 `(segment_path, frame_index)` 随机访问，LRU 段缓存、`maxPixelSize` 缩略图，每次读取后 `cancelReading()`；保留 legacy JPEG 直读；AVAsset 载入在缓存锁外 | 用户确认；11-21 锁外载入只有匿名合成媒体夹具 |
 | Windows 捕获与分段 | DXGI / WGC；Media Foundation HEVC → H.264 → 单帧 JPEG 降级，视频按系统能力允许硬编，建流或首帧拒绝时先重试同格式默认配置，Source Reader 按帧读取，单帧命中后停止读取；build 26100+ 用 WGC `SetWindowExclusionList` 排除屏蔽窗口，更旧系统返回 `privacy_unsupported`；无旋转 / 缩放时复用 BGRA；不合成鼠标指针 | 硬编选择与回读见下方 Windows 证据；11-21 BGRA 复用有替身夹具，真实桌面旋转与延迟未验证 |
+| Windows 关窗回收 | 自绘关闭按钮与 Alt+F4 走同一隐藏流程；满 120 秒后，如通知区图标最近更新成功且页面确认可恢复，则关闭 WebView2。托盘打开时按内存快照重建；提前重开取消回收，编辑中保留窗口 | Windows x64 匿名 Wails 宿主实测见下；真实安装身份、手动托盘重开及多设备长期使用未验收 |
 | Windows 系统能力 | 睡眠 / 唤醒 / 锁屏 / 解锁 / 屏保、`WM_DISPLAYCHANGE`、通知区；隐私应用从 App Paths 与 Uninstall 注册表枚举，图标经 `IShellItemImageFactory` 取 96px，DLL 图标缓存上限 256 条 / 8 MiB；`LockFileEx` 实例锁；`SetActivationPolicy` 为幂等等价语义 | 用户确认；图标缓存上限仅匿名 C++ 夹具，真实提取耗时未测 |
 | Linux 捕获（GNOME 46 试点） | GNOME 扩展按需返回主屏 PNG；Go 最近邻缩放，同尺寸 RGBA 借用原缓冲；探测阶段按 VAAPI HEVC → VAAPI H.264 → libx264 选择，缺依赖 / 无可用编码器 / 奇数尺寸回退 JPEG；运行中失败保留错误，需要重建适配器。追加时检查 600 帧 / 600 秒、尺寸或目录变化；关闭输入后等待进程退出预算 10 秒，不是收尾总耗时上限；`Media` 按帧解码并兼容旧 JPEG。隐私拒绝策略不变，命中屏蔽名单写脱敏帧；见 [Linux 编码决策](../decisions/recording-linux-segment-codec.md) | Linux amd64 匿名 Go 夹具及真实 FFmpeg 6.1.1 / libx264 往返、帧号像素对应、缩略图、滚动、脱敏、取消 / 超时回收、SQLite 闭环及 race 检查通过；`gate.sh` 退出 0（12 项 NSIS 夹具因缺 `makensis` 跳过，FFmpeg 夹具另行显式运行）；60 张相同 640×360 合成图由 JPEG 997,680 B 降至 MP4 98,569 B（非同画质、非真实桌面对照）；原点为零的 1080p RGBA 同尺寸缩放约 8.3 MB/op → 0 B/op，不代表总 RSS。VAAPI、真实 GNOME 长时录制、文字可读性、CPU / 总 RSS 与真实压缩率未验收；Linux System 仍为 nil；缺工具夹具覆盖不足、批量读取成本与进程生命周期补验见 [验证矩阵](../08-testing-strategy.md#linux-分段优化验证) |
 | 显式性能诊断 | 启动时设置 `DAYGO_PERF_OUTPUT` 才启用本地 JSONL，文件独占创建 / 0600 / 16 MiB 上限；Linux 记录桥接、PNG 解码、缩放、数据库 Begin/Commit、落库帧与捕获尝试，JPEG 降级路径另有编码、Sync、发布阶段；FFmpeg 子进程的 CPU / RSS 不在 Go 堆统计内；附进程级分配 / 堆 / GC 计数，不含像素、标题、媒体路径或错误原文；默认关闭，不开放网络或 pprof 端点。容量耗尽 / 写入失败不改变录制结果，退出提示诊断不完整 | 匿名计时输出与捕获回环夹具；真实桌面观测扰动、阶段耗时和函数级分配热点未验证；累计分配属于整个进程，不能归因于单个阶段。独立 Monitor 可按时间窗口生成场景对照 |
@@ -133,3 +134,8 @@ G-host / G-native 失败限制原生接入与大规模 UI；核心状态机、fi
 - **Windows**：Windows 11 双屏机器完成过原生与 Go cgo 的非黑 JPEG smoke；其余 Windows 已实现能力为
   历史用户确认，未附 WC 矩阵逐项结果。硬编选择有 C++ 回退夹具和 Windows x64 合成帧
   [分段回读对照](../decisions/recording-windows-segment-codec.md#7-验证状态)，未覆盖无硬编设备、驱动故障与长期功耗。
+  匿名 Wails 宿主使用隔离空库、真实 Vue 前端、模拟通知区与 1080p 合成帧。关闭后等待 120 秒，
+  时间线确认快照，WebView2 子进程从 6 个降至 0，进程组私有工作集从约 155 MiB 降至约 52 MiB。
+  释放后新帧继续提交，模拟打开操作重建页面并取走快照，录制仍为 `capturing`。短计时夹具另覆盖
+  提前重开与两轮回收。测试窗口保持不可见，未验证实际显示、焦点、真实屏幕或系统托盘点击。
+  测试宿主退出时 WebView2 报窗口类注销错误 1412，未触发回收的对照宿主也出现该错误。

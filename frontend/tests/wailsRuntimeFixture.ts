@@ -1,6 +1,7 @@
 /** Test double for the v3 runtime boundary. Existing anonymous backend and
  * event fixtures are reused; application code still consumes v3 envelopes. */
 type FixtureRuntime = {
+ WindowClose?: () => void
  EventsOnMultiple?: (name: string, callback: (...data: unknown[]) => void, max: number) => (() => void) | undefined
  BrowserOpenURL?: (url: string) => void
  Environment?: () => Promise<unknown>
@@ -25,6 +26,6 @@ export const System = { Environment: async () => {
  return { OS: typeof value === 'object' && value !== null && 'platform' in value ? value.platform : 'darwin' }
 } }
 export const Window = {
- Hide: async () => undefined, Minimise: async () => undefined,
+ Close: async () => fixture().runtime?.WindowClose?.(), Minimise: async () => undefined,
  ToggleMaximise: async () => undefined, IsMaximised: async () => false,
 }

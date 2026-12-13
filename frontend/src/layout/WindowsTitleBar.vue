@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import {
-  hideDesktopWindow as WindowHide,
+  requestDesktopWindowClose,
   desktopIsMaximised as WindowIsMaximised,
   minimiseDesktopWindow as WindowMinimise,
   toggleDesktopMaximise as WindowToggleMaximise,
@@ -64,7 +64,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
         class="window-titlebar__control window-titlebar__control--close"
         type="button"
         :aria-label="$t('common.window.close')"
-        @click.stop="WindowHide"
+        @click.stop="requestDesktopWindowClose"
       >
         <svg class="window-titlebar__glyph" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
           <path d="M1 1l8 8M9 1 1 9" />

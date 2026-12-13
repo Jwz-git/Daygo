@@ -51,7 +51,8 @@ export async function desktopEnvironment(): Promise<unknown> {
 }
 
 export function openDesktopURL(url: string): void { void Browser.OpenURL(url) }
-export function hideDesktopWindow(): void { void NativeWindow.Hide() }
+// The host cancels this close and handles tray residency and delayed release.
+export function requestDesktopWindowClose(): void { void NativeWindow.Close() }
 export function minimiseDesktopWindow(): void { void NativeWindow.Minimise() }
 export function toggleDesktopMaximise(): void { void NativeWindow.ToggleMaximise() }
 export function desktopIsMaximised(): Promise<boolean> { return NativeWindow.IsMaximised() }

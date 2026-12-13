@@ -38,8 +38,26 @@ func (s WindowResumeDTO) valid() bool {
 		(p.Rate == 20 || p.Rate == 40 || p.Rate == 60 || p.Rate == 120) && (!p.Playing || p.Started))
 }
 
+// On Windows only the notification area can restore a released window.
+// A failed status update clears paintedStatus until the tray is installed again.
+func (b *Backend) canReleaseWindow(goos string) bool {
+	if b.GetUIVisibility().Visible {
+		return false
+	}
+	switch goos {
+	case "darwin":
+		return true
+	case "windows":
+		b.statusPaintMu.Lock()
+		defer b.statusPaintMu.Unlock()
+		return b.paintedStatus != nil
+	default:
+		return false
+	}
+}
+
 // windowRelease is owned by the desktop main thread. A fresh token binds the
-// frontend's positive acknowledgement to one red-button background interval.
+// frontend's positive acknowledgement to one hidden interval.
 type windowRelease struct {
 	sequence  int
 	active    int

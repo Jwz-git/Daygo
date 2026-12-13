@@ -50,6 +50,11 @@ func (d *desktopWindows) create() *application.WebviewWindow {
 			application.InvokeSync(d.host.Hide)
 		} else {
 			w.Hide()
+			// macOS schedules via its native close event. Windows only has
+			// this hook, shared by the custom title bar and Alt+F4.
+			if runtime.GOOS == "windows" {
+				d.scheduleRelease()
+			}
 		}
 		go func() {
 			if err := d.backend.enterBackground(d.ctx); err != nil {
@@ -98,7 +103,7 @@ func (d *desktopWindows) scheduleRelease() {
 				return
 			}
 			application.InvokeAsync(func() {
-				if d.ctx.Err() == nil && d.release.request(token) {
+				if d.ctx.Err() == nil && !d.quit.Load() && d.backend.canReleaseWindow(runtime.GOOS) && d.release.request(token) {
 					d.host.Event.Emit("ui:prepare-window-release", token)
 				}
 			})
@@ -109,7 +114,7 @@ func (d *desktopWindows) scheduleRelease() {
 func (d *desktopWindows) confirm(token int, snapshot WindowResumeDTO) {
 	application.InvokeAsync(func() {
 		w := d.current.Load()
-		if d.ctx.Err() != nil || w == nil || d.backend.GetUIVisibility().Visible || w.IsVisible() || !d.release.accept(token, snapshot) {
+		if d.ctx.Err() != nil || d.quit.Load() || w == nil || !d.backend.canReleaseWindow(runtime.GOOS) || w.IsVisible() || !d.release.accept(token, snapshot) {
 			return
 		}
 		d.backend.windowResume.Store(&snapshot)
