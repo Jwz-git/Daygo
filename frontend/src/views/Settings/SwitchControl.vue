@@ -20,6 +20,7 @@ function onChange(event: Event): void {
       role="switch"
       class="switch__input"
       :checked="checked"
+      :data-resume-value="String(checked)"
       :disabled="disabled"
       :aria-label="label"
       @change="onChange"

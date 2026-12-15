@@ -1,9 +1,11 @@
 package app
 
-import "time"
+import (
+	"runtime"
+	"time"
+)
 
-// Only numeric playback state and an optional ISO day can cross a window
-// release. No editor text, media bytes, secrets or route URLs are retained.
+// No editor text, media bytes, secrets or route URLs cross a window release.
 type WindowPlayerDTO struct {
 	Progress float64 `json:"progress"`
 	Rate     int     `json:"rate"`
@@ -12,14 +14,23 @@ type WindowPlayerDTO struct {
 	Expanded bool    `json:"expanded"`
 }
 type WindowResumeDTO struct {
-	Route  string           `json:"route"`
-	Day    string           `json:"day"`
-	CardID int64            `json:"cardId"`
-	Player *WindowPlayerDTO `json:"player"`
+	Route           string           `json:"route"`
+	SettingsSection string           `json:"settingsSection,omitempty"`
+	Day             string           `json:"day"`
+	CardID          int64            `json:"cardId"`
+	Player          *WindowPlayerDTO `json:"player"`
 }
 
-func (s WindowResumeDTO) valid() bool {
-	if s.Route != "timeline" && s.Route != "daily" && s.Route != "weekly" {
+func (s WindowResumeDTO) valid(goos string) bool {
+	if s.Route == "settings" {
+		switch s.SettingsSection {
+		case "general", "recording", "providers", "storage", "agentAccess":
+			return goos == "darwin" && s.Day == "" && s.CardID == 0 && s.Player == nil
+		default:
+			return false
+		}
+	}
+	if s.SettingsSection != "" || (s.Route != "timeline" && s.Route != "daily" && s.Route != "weekly") {
 		return false
 	}
 	if s.Route != "timeline" && (s.CardID != 0 || s.Player != nil) {
@@ -79,7 +90,7 @@ func (r *windowRelease) request(token int) bool {
 	return true
 }
 func (r *windowRelease) accept(token int, s WindowResumeDTO) bool {
-	if !r.requested || token != r.active || !s.valid() {
+	if !r.requested || token != r.active || !s.valid(runtime.GOOS) {
 		return false
 	}
 	r.cancel()

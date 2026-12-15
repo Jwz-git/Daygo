@@ -7,6 +7,7 @@ import type { SettingsSearchItemDTO } from '@/api/dto'
 import DgIcon from '@/components/DgIcon.vue'
 import LiquidGlassSurface from '@/components/LiquidGlassSurface.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { registerWindowView, settingsSnapshot } from '@/lib/windowResume'
 import { useSettingsFeedbackStore } from '@/stores/settingsFeedback'
 import { useProvidersStore } from '@/stores/providers'
 
@@ -66,6 +67,11 @@ watch(() => route.query.section, (value) => {
 
 const contentEl = ref<HTMLElement | null>(null)
 const paneEl = ref<HTMLElement | null>(null)
+const unregisterWindow = registerWindowView(() => {
+  if (paneEl.value?.dataset.settingsSection !== active.value) return null
+  return settingsSnapshot(document.documentElement.dataset.dgPlatform, route, active.value)
+})
+onBeforeUnmount(unregisterWindow)
 
 const HIGHLIGHT_DURATION_MS = 1800
 

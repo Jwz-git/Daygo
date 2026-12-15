@@ -139,6 +139,7 @@ const languageOptions = computed<DgSelectOption<LanguagePreference>[]>(() =>
         class="dg-input reminder-time"
         type="time"
         :value="journalReminderTime"
+        :data-resume-value="journalReminderTime"
         :disabled="systemState !== 'ready'"
         :aria-label="t('settings.general.journalReminderTime')"
         @change="onJournalReminderTimeChange"

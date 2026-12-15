@@ -135,3 +135,64 @@ test('native plan navigation handles startup handoff and later events', async ()
     else Reflect.deleteProperty(globalThis, 'window')
   }
 })
+
+test('macOS settings restores only the section and refuses incomplete navigation', async () => {
+  const { SETTINGS_SECTIONS } = await import('../src/api/dto')
+  const { settingsSnapshot, resumeLocation } = await import('../src/lib/windowResume')
+  for (const section of SETTINGS_SECTIONS) {
+    const route = { name: 'settings', hash: '', query: { section } }
+    const unregister = registerWindowView(() => settingsSnapshot('darwin', route, section))
+    try {
+      const snapshot = windowSnapshot()
+      assert.deepEqual(snapshot, { route: 'settings', settingsSection: section, day: '', cardId: 0, player: null })
+      assert.deepEqual(resumeLocation(snapshot), { name: 'settings', query: { section } })
+      assert.equal(settingsSnapshot('windows', route, section), null)
+      assert.equal(settingsSnapshot('darwin', { ...route, hash: '#editing' }, section), null)
+      assert.equal(settingsSnapshot('darwin', { ...route, query: { section, extra: 'x' } }, section), null)
+    } finally { unregister() }
+  }
+  const root = { name: 'settings', hash: '', query: {} }
+  assert.equal(settingsSnapshot('darwin', root, 'general')?.settingsSection, 'general')
+  assert.equal(settingsSnapshot('darwin', root, 'providers'), null)
+  assert.equal(settingsSnapshot('darwin', { ...root, name: 'chat' }, 'general'), null)
+  assert.equal(settingsSnapshot('darwin', { ...root, query: { section: 'unknown' } }, 'general'), null)
+  assert.deepEqual(resumeLocation({ route: 'daily', day: '2026-12-01', cardId: 0, player: null }),
+    { name: 'daily', query: { day: '2026-12-01' } })
+  assert.deepEqual(resumeLocation({ route: 'weekly', day: '2026-12-01', cardId: 0, player: null }),
+    { name: 'weekly', query: {} })
+})
+
+test('only marked settings inputs matching their committed values can be discarded', async () => {
+  const { savedSettingsInput } = await import('../src/lib/windowResume')
+  const field = { type: 'text', value: '', checked: false, dataset: { resumeValue: '' }, validity: { valid: true } }
+  assert.equal(savedSettingsInput(field), true)
+  assert.equal(savedSettingsInput({ ...field, dataset: {} }), false)
+  assert.equal(savedSettingsInput({ ...field, type: 'password' }), false)
+  assert.equal(savedSettingsInput({ ...field, value: ' ' }), false)
+  assert.equal(savedSettingsInput({ ...field, type: 'search', value: 'filter' }), false)
+  for (const [type, value] of [['number', '5'], ['time', '18:00']]) {
+    const saved = { ...field, type, value, dataset: { resumeValue: value } }
+    assert.equal(savedSettingsInput(saved), true)
+    assert.equal(savedSettingsInput({ ...saved, value: '' }), false)
+    assert.equal(savedSettingsInput({ ...saved, value: '2' }), false)
+    assert.equal(savedSettingsInput({ ...saved, validity: { valid: false } }), false)
+  }
+  const toggle = { ...field, type: 'checkbox', dataset: { resumeValue: 'false' } }
+  assert.equal(savedSettingsInput(toggle), true)
+  assert.equal(savedSettingsInput({ ...toggle, checked: true }), false)
+})
+
+test('direct settings writes block release until completion even after navigating', async () => {
+  const { createPinia, setActivePinia } = await import('pinia')
+  const { useSettingsSection } = await import('../src/views/Settings/useSettingsSection')
+  setActivePinia(createPinia())
+  const section = useSettingsSection()
+  const write = section.persist({ launchAtLogin: true })
+  const unregister = registerWindowView(() => ({ route: 'daily', day: '', cardId: 0 }))
+  try {
+    assert.equal(windowSnapshot(), null)
+    await write
+    assert.equal(section.writeFailed.value, true)
+    assert.ok(windowSnapshot())
+  } finally { unregister() }
+})

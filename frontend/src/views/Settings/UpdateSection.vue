@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useSettingsFeedbackStore } from '@/stores/settingsFeedback'
+import { trackWindowAction } from '@/lib/windowResume'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -49,6 +50,7 @@ function schedulePoll(): void {
 }
 
 async function check(): Promise<void> {
+  const done = trackWindowAction()
   checking.value = true
   failed.value = false
   try {
@@ -58,10 +60,12 @@ async function check(): Promise<void> {
     failed.value = true
   } finally {
     checking.value = false
+    done()
   }
 }
 
 async function setAutomatic(enabled: boolean): Promise<void> {
+  const done = trackWindowAction()
   failed.value = false
   try {
     await setAutomaticUpdateChecks(enabled)
@@ -70,6 +74,8 @@ async function setAutomatic(enabled: boolean): Promise<void> {
   } catch {
     failed.value = true
     await load()
+  } finally {
+    done()
   }
 }
 
@@ -84,7 +90,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="update" data-setting-id="software-update">
+  <div class="update" data-setting-id="software-update" :aria-busy="loading || checking || state?.checking">
     <template v-if="!unavailable">
       <SettingRow data-setting-id="automatic-updates" :title="t('settings.update.automatic')" :hint="t('settings.update.automaticHint')">
         <SwitchControl

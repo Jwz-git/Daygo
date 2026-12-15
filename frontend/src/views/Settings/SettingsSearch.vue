@@ -153,6 +153,7 @@ onBeforeUnmount(() => {
         ref="inputEl"
         class="settings-search__input"
         type="text"
+        :data-resume-value="!composing && query === '' ? '' : undefined"
         :value="query"
         role="combobox"
         aria-autocomplete="list"

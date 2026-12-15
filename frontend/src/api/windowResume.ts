@@ -13,7 +13,7 @@ export async function recoverWindow(): Promise<WindowResumeDTO | null> {
   return snapshot
 }
 
-export function onWindowRelease(isVisible: () => boolean, canRelease: () => boolean): () => void {
+export function onWindowRelease(isVisible: () => boolean, canRelease: (snapshot: WindowResumeDTO) => boolean): () => void {
   let cancelPending = () => {}
   const unsubscribe = desktopRuntime()?.EventsOnMultiple('ui:prepare-window-release', (token) => {
     if (typeof token !== 'number' || !Number.isSafeInteger(token) || token <= 0) return
@@ -24,7 +24,8 @@ export function onWindowRelease(isVisible: () => boolean, canRelease: () => bool
     const observer = new MutationObserver(() => triggerRef(domChanged))
     observer.observe(document.body, {
       subtree: true, childList: true, attributes: true,
-      attributeFilter: ['role', 'aria-busy', 'contenteditable', 'class', 'data-journal-field', 'data-retain-window'],
+      attributeFilter: ['role', 'aria-busy', 'contenteditable', 'class', 'open',
+        'data-journal-field', 'data-retain-window', 'data-resume-value'],
     })
     const stopCheck = watchPostEffect(() => {
       void domChanged.value
@@ -32,9 +33,8 @@ export function onWindowRelease(isVisible: () => boolean, canRelease: () => bool
         cancelPending()
         return
       }
-      if (!canRelease()) return
       const snapshot = windowSnapshot()
-      if (snapshot) {
+      if (snapshot && canRelease(snapshot)) {
         cancelPending()
         void ConfirmWindowRelease(token, snapshot).catch(() => {})
       }

@@ -74,7 +74,7 @@ async function copy(id: SnippetId, text: string): Promise<void> {
 </script>
 
 <template>
-  <div class="agent">
+  <div class="agent" :data-retain-window="activeTab !== 'mcp' ? '' : undefined">
     <SettingGroup data-setting-id="local-tools" :title="t('settings.agentAccess.connectTitle')" :hint="t('settings.agentAccess.connectHint')">
       <div class="agent__bar">
         <div v-if="cliAvailable" class="segmented" role="tablist">

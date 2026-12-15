@@ -3,7 +3,7 @@ import { createApp } from 'vue'
 
 import App from './App.vue'
 import { connectStatusPanelPlanNavigation, recoverWindow } from './api/windowResume'
-import { clearWindowRestore, STATUS_PANEL_PLAN_HASH, trackWindowAction } from './lib/windowResume'
+import { clearWindowRestore, resumeLocation, STATUS_PANEL_PLAN_HASH, trackWindowAction } from './lib/windowResume'
 import { i18n } from './i18n'
 import { clearFatalError, reportFatalError } from './lib/fatalError'
 import { resolveDesktopPlatform } from './lib/desktopPlatform'
@@ -61,10 +61,7 @@ async function bootstrap(): Promise<void> {
   // in the wrong locale and a dark-appearance window flashes light.
   await useAppearanceStore().hydrate()
 
-  if (resume) await router.replace({
-    name: resume.route,
-    query: resume.route !== 'weekly' && resume.day ? { day: resume.day } : {},
-  })
+  if (resume) await router.replace(resumeLocation(resume))
   app.use(router)
   // A new location is a fresh chance: clear the previous fatal error so a
   // working page is not hidden behind a stale overlay. If the destination also

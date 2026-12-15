@@ -149,7 +149,7 @@ function labelOf(application: ApplicationDTO): string {
 </script>
 
 <template>
-  <section class="privacy">
+  <section class="privacy" :data-retain-window="selecting || page !== 0 ? '' : undefined">
     <div class="privacy__text" data-setting-id="screen-privacy">
       <h2 class="privacy__title">{{ t('settings.privacy.blockedTitle') }}</h2>
       <p class="privacy__hint">{{ t('settings.privacy.blockedHint') }}</p>
@@ -189,6 +189,7 @@ function labelOf(application: ApplicationDTO): string {
           v-model="query"
           class="dg-input"
           type="search"
+          :data-resume-value="query === '' ? '' : undefined"
           :placeholder="t('settings.privacy.searchPlaceholder')"
           :aria-label="t('settings.privacy.searchPlaceholder')"
         >

@@ -75,7 +75,7 @@ async function confirmRemove(id: string): Promise<void> {
 </script>
 
 <template>
-  <header class="head" data-setting-id="ai-services">
+  <header class="head" data-setting-id="ai-services" :data-retain-window="editing !== null || pendingRemoveId !== null ? '' : undefined">
     <div class="head__text">
       <h2 class="head__title">{{ t('settings.providers.title') }}</h2>
       <p class="head__hint">{{ t('settings.providers.description') }}</p>

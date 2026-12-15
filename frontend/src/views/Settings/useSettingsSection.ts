@@ -1,4 +1,5 @@
 import { useSettingsFeedbackStore } from '@/stores/settingsFeedback'
+import { trackWindowAction } from '@/lib/windowResume'
 import { ref, shallowRef } from 'vue'
 
 import { WAILS_UNAVAILABLE, getSettings, updateSettings } from '@/api/settings'
@@ -30,6 +31,7 @@ export function useSettingsSection() {
   }
 
   async function persist(patch: SettingsPatch): Promise<void> {
+    const done = trackWindowAction()
     writeFailed.value = false
     try {
       settings.value = await updateSettings(patch)
@@ -43,6 +45,8 @@ export function useSettingsSection() {
       } catch {
         state.value = 'error'
       }
+    } finally {
+      done()
     }
   }
 

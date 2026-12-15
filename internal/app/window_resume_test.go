@@ -65,3 +65,26 @@ func TestResidentReleaseRequiresCurrentRequestAndRestorableState(t *testing.T) {
 		t.Fatal("late reply closed a reopened window")
 	}
 }
+
+func TestSettingsWindowResumeOnlyAllowsMacSection(t *testing.T) {
+	for _, section := range []string{"general", "recording", "providers", "storage", "agentAccess"} {
+		s := WindowResumeDTO{Route: "settings", SettingsSection: section}
+		if !s.valid("darwin") || s.valid("windows") || s.valid("linux") {
+			t.Fatalf("unexpected host for settings section %q", section)
+		}
+	}
+	for _, s := range []WindowResumeDTO{
+		{Route: "settings"},
+		{Route: "settings", SettingsSection: "providers?extra=1"},
+		{Route: "settings", SettingsSection: "storage", Day: "2026-12-01"},
+		{Route: "settings", SettingsSection: "general", CardID: 1},
+		{Route: "settings", SettingsSection: "general", Player: &WindowPlayerDTO{Rate: 20}},
+		{Route: "timeline", SettingsSection: "recording"},
+		{Route: "weekly", SettingsSection: "storage"},
+		{Route: "unknown", SettingsSection: "general"},
+	} {
+		if s.valid("darwin") {
+			t.Fatalf("accepted unsupported snapshot %+v", s)
+		}
+	}
+}

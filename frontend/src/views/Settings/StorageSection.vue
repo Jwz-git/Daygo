@@ -233,6 +233,7 @@ function onLimitChange(event: Event): void {
           class="dg-checkbox"
           type="checkbox"
           :checked="unlimited"
+          :data-resume-value="String(unlimited)"
           :disabled="state !== 'ready'"
           @change="onUnlimitedToggle"
         >
@@ -245,6 +246,7 @@ function onLimitChange(event: Event): void {
         min="1"
         step="1"
         :value="limitGb"
+        :data-resume-value="String(limitGb)"
         :disabled="unlimited || state !== 'ready'"
         :aria-label="t('settings.storage.limit')"
         @change="onLimitChange"

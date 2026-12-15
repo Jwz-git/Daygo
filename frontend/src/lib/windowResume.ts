@@ -1,9 +1,47 @@
 import { shallowRef } from 'vue'
+import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router'
+import { SETTINGS_SECTIONS, type SettingsSection } from '@/api/dto'
 import type { WindowPlayerDTO, WindowResumeDTO } from '../../bindings/github.com/Jwz-git/Daygo/internal/app/models'
 
 export const STATUS_PANEL_PLAN_HASH = '#today-plan'
 
-type ViewSnapshot = Pick<WindowResumeDTO, 'route' | 'day' | 'cardId'>
+type ViewSnapshot = Pick<WindowResumeDTO, 'route' | 'day' | 'cardId' | 'settingsSection'>
+
+export function settingsSnapshot(
+  platform: string | undefined,
+  route: Pick<RouteLocationNormalizedLoaded, 'name' | 'hash' | 'query'>,
+  section: SettingsSection,
+): ViewSnapshot | null {
+  if (platform !== 'darwin' || route.name !== 'settings' || route.hash ||
+      Object.keys(route.query).some(key => key !== 'section') ||
+      (route.query.section === undefined ? 'general' : route.query.section) !== section) return null
+  return { route: 'settings', settingsSection: section, day: '', cardId: 0 }
+}
+
+export function resumeLocation(snapshot: WindowResumeDTO): RouteLocationRaw {
+  if (snapshot.route === 'settings') {
+    const section = SETTINGS_SECTIONS.find(value => value === snapshot.settingsSection)
+    return { name: 'settings', query: { section } }
+  }
+  return { name: snapshot.route, query: snapshot.route !== 'weekly' && snapshot.day ? { day: snapshot.day } : {} }
+}
+
+// Inspect live DOM properties too. A partial number or time can differ from
+// the committed value without ever firing a change event.
+export function savedSettingsInput(input: Pick<HTMLInputElement, 'type' | 'checked' | 'value' | 'dataset'> & {
+  validity: Pick<ValidityState, 'valid'>
+}): boolean {
+  const saved = input.dataset.resumeValue
+  if (saved === undefined || !input.validity.valid) return false
+  switch (input.type) {
+    case 'checkbox': return String(input.checked) === saved
+    case 'text':
+    case 'search': return saved === '' && input.value === ''
+    case 'time':
+    case 'number': return saved !== '' && input.value === saved
+    default: return false
+  }
+}
 
 // Lives only inside this WebView. Views whose state has no restore contract
 // keep their existing window, including any stores retained after navigation.
