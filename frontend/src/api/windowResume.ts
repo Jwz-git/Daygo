@@ -31,6 +31,7 @@ export function onWindowRelease(
         'data-journal-field', 'data-retain-window', 'data-resume-value'],
     })
     // Report only changes, so a page that stays busy sends one status word.
+    let sequence = 0
     let reported: WindowHoldReason | null = null
     const stopCheck = watchPostEffect(() => {
       void domChanged.value
@@ -45,7 +46,7 @@ export function onWindowRelease(
         void ConfirmWindowRelease(token, snapshot).catch(() => {})
       } else if (reason !== null && reason !== reported) {
         reported = reason
-        void ReportWindowReleaseHold(token, reason).catch(() => {})
+        void ReportWindowReleaseHold(token, reason, ++sequence).catch(() => {})
       }
     })
     cancelPending = () => {

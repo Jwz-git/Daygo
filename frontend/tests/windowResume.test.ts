@@ -49,7 +49,7 @@ test('a hidden window retries the same request when busy state clears and cancel
         runtime: { EventsOnMultiple: (_name: string, cb: (token: number) => void) => { receive = cb; return () => {} } },
         go: { app: { Backend: {
           ConfirmWindowRelease: (token: number) => { confirmations.push(token) },
-          ReportWindowReleaseHold: (token: number, reason: string) => { holds.push(`${token}:${reason}`) },
+          ReportWindowReleaseHold: (token: number, reason: string, sequence: number) => { holds.push(`${token}:${sequence}:${reason}`) },
         } } },
       },
       document: { body: {} },
@@ -76,11 +76,12 @@ test('a hidden window retries the same request when busy state clears and cancel
     await nextTick()
     assert.deepEqual(confirmations, [1])
     // One status word per change while the request stays pending.
-    assert.deepEqual(holds, ['1:editing', '1:action'])
+    assert.deepEqual(holds, ['1:1:editing', '1:2:action'])
 
     editorOpen = true
     receive!(2)
     await nextTick()
+    assert.equal(holds.at(-1), '2:1:editing')
     visible.value = true
     await nextTick()
     visible.value = false

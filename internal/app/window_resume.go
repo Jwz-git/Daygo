@@ -81,14 +81,16 @@ func (b *Backend) dropWindowCaches() {
 // windowRelease is owned by the desktop main thread. A fresh token binds the
 // frontend's positive acknowledgement to one hidden interval.
 type windowRelease struct {
-	sequence  int
-	active    int
-	requested bool
+	sequence         int
+	active           int
+	requested        bool
+	lastHoldSequence int
 }
 
 func (r *windowRelease) begin() int {
 	r.sequence++
 	r.active = r.sequence
+	r.lastHoldSequence = 0
 	r.requested = false
 	return r.active
 }
@@ -105,6 +107,17 @@ func (r *windowRelease) request(token int) bool {
 func (r *windowRelease) holding(token int) bool {
 	return r.requested && token != 0 && token == r.active
 }
+
+// Wails calls can reach the app thread in a different order from the page.
+// Only the newest report for the pending token may replace the diagnostic.
+func (r *windowRelease) recordHold(b *Backend, token int, reason string, sequence int) {
+	if !r.holding(token) || sequence <= r.lastHoldSequence {
+		return
+	}
+	r.lastHoldSequence = sequence
+	b.setWindowReleaseHold(reason)
+}
+
 func (r *windowRelease) accept(token int, s WindowResumeDTO) bool {
 	if !r.requested || token != r.active || !s.valid(runtime.GOOS) {
 		return false
@@ -135,10 +148,15 @@ var windowHoldReasons = map[string]bool{
 
 // ReportWindowReleaseHold records why the page could not answer a pending
 // release yet. It is diagnostic only and never changes the release decision.
-func (b *Backend) ReportWindowReleaseHold(token int, reason string) {
-	if windowHoldReasons[reason] && b.holdWindowRelease != nil {
-		b.holdWindowRelease(token, reason)
+func (b *Backend) ReportWindowReleaseHold(token int, reason string, sequence int) {
+	if sequence > 0 && uint64(sequence) <= 1<<53-1 && windowHoldReasons[reason] && b.holdWindowRelease != nil {
+		b.holdWindowRelease(token, reason, sequence)
 	}
+}
+
+func (b *Backend) finishWindowRelease() {
+	b.windowReleaseHold.Store(nil)
+	b.dropWindowCaches()
 }
 
 // The value survives reopening the window so diagnostics can show it; a

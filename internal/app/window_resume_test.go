@@ -107,13 +107,13 @@ func TestWindowReleaseHoldAcceptsOnlyClosedReasonsForThePendingRequest(t *testin
 
 	b := &Backend{clock: fixedClock{now: time.Unix(1_765_000_000, 0)}}
 	var got []string
-	b.holdWindowRelease = func(token int, reason string) {
+	b.holdWindowRelease = func(token int, reason string, sequence int) {
 		got = append(got, reason)
 		b.setWindowReleaseHold(reason)
 	}
-	for _, reason := range []string{"", "Editing", "route ", "chat", "startup", "action", "route", "view",
+	for i, reason := range []string{"", "Editing", "route ", "chat", "startup", "action", "route", "view",
 		"retained", "dialog", "alert", "busy", "editing"} {
-		b.ReportWindowReleaseHold(1, reason)
+		b.ReportWindowReleaseHold(1, reason, i+1)
 	}
 	want := []string{"startup", "action", "route", "view", "retained", "dialog", "alert", "busy", "editing"}
 	if !slices.Equal(got, want) {
@@ -127,9 +127,47 @@ func TestWindowReleaseHoldAcceptsOnlyClosedReasonsForThePendingRequest(t *testin
 	if b.currentWindowReleaseHold().Reason != "editing" {
 		t.Fatal("diagnostics returned a shared hold value")
 	}
-	b.windowReleaseHold.Store(nil)
+	b.finishWindowRelease()
 	if b.currentWindowReleaseHold() != nil {
 		t.Fatal("a completed release must clear the hold")
 	}
-	(&Backend{}).ReportWindowReleaseHold(1, "editing") // Hosts without a window ignore it.
+	(&Backend{}).ReportWindowReleaseHold(1, "editing", 1) // Hosts without a window ignore it.
+}
+
+func TestWindowReleaseHoldsFollowPageOrderAndClearOnRelease(t *testing.T) {
+	b := &Backend{}
+	var r windowRelease
+	b.holdWindowRelease = func(token int, reason string, sequence int) {
+		r.recordHold(b, token, reason, sequence)
+	}
+	first := r.begin()
+	b.ReportWindowReleaseHold(first, "editing", 1)
+	if b.currentWindowReleaseHold() != nil {
+		t.Fatal("hold accepted before request")
+	}
+	r.request(first)
+	b.ReportWindowReleaseHold(first, "busy", 2)
+	for _, sequence := range []int{1, 2, 0, -1} {
+		b.ReportWindowReleaseHold(first, "editing", sequence)
+	}
+	r.cancel()
+	b.ReportWindowReleaseHold(first, "route", 3)
+	if got := b.currentWindowReleaseHold(); got == nil || got.Reason != "busy" {
+		t.Fatalf("reopened window lost latest hold: %+v", got)
+	}
+	next := r.begin()
+	r.request(next)
+	b.ReportWindowReleaseHold(first, "route", 4)
+	b.ReportWindowReleaseHold(next, "alert", 1)
+	if got := b.currentWindowReleaseHold(); got == nil || got.Reason != "alert" {
+		t.Fatalf("sequence did not reset for new request: %+v", got)
+	}
+	if !r.accept(next, WindowResumeDTO{Route: "timeline"}) {
+		t.Fatal("hold blocked release")
+	}
+	b.finishWindowRelease()
+	b.ReportWindowReleaseHold(next, "action", 2)
+	if b.currentWindowReleaseHold() != nil {
+		t.Fatal("completed release kept or restored hold")
+	}
 }

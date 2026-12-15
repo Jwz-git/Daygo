@@ -273,7 +273,7 @@ export function toApiError(e: unknown): ApiError {
 | `GetCapabilities() (CapabilitiesDTO, error)` | preferences | 实际功能 / 锁状态 | 读 | — | — |
 | `GetUIVisibility() UIVisibilityDTO` | preferences | UI 宿主 | 读 | `ui:visibility-changed` | — |
 | `ConfirmWindowRelease(token, state)` / `TakeWindowResumeState()` | preferences | UI 宿主 | 确认回收 / 一次性读取内存快照 | `ui:prepare-window-release` | — |
-| `ReportWindowReleaseHold(token, reason)` | preferences | UI 宿主 | 诊断：记录页面暂不能回收的封闭原因，不影响回收决定 | `ui:prepare-window-release` | — |
+| `ReportWindowReleaseHold(token, reason, sequence)` | preferences | UI 宿主 | 诊断：记录页面暂不能回收的封闭原因，不影响回收决定 | `ui:prepare-window-release` | — |
 | `TakeStatusPanelPlanDay() string` | plan | macOS 状态栏 | 一次性读取内存中的逻辑日，无待办跳转时返回空串 | `ui:show-status-panel-plans` | — |
 | `GetDiagnostics() (DiagnosticsDTO, error)` | data | diagnostics / db-core | 读 | — | `database_error` |
 
@@ -1331,8 +1331,8 @@ general / recording / providers / storage / agentAccess，日期为空、卡片 
 表单、未保存编辑、未结束的 store 操作、未知页面或未确认状态保留原窗口。设置页仅放行显式标记且与已提交值一致的控件及空搜索框，
 服务配置 / 授权、非空搜索、应用选择器、未结束的设置写入与更新检查等仍阻止回收。
 请求期间，前端在页面状态变化或保存结束后重新检查，窗口仍隐藏且状态可恢复时用同一 token 确认；暂不可恢复时在原因变化时调用
-`ReportWindowReleaseHold(token, reason)`，`reason` 仅限 `startup` / `action` / `route` / `view` / `retained` / `dialog` /
-`alert` / `busy` / `editing`，宿主只接受当前请求 token，保存最近一次原因与秒级时间供 `GetDiagnostics().windowReleaseHold`
+`ReportWindowReleaseHold(token, reason, sequence)`，`reason` 仅限 `startup` / `action` / `route` / `view` / `retained` / `dialog` /
+`alert` / `busy` / `editing`，每个 token 的 `sequence` 从 1 递增。宿主只接受当前请求中比已接收序号更大的报告，忽略重复和乱序旧报告。保存最近一次原因与秒级时间供 `GetDiagnostics().windowReleaseHold`
 读取（重开窗口后仍保留，完成回收后清空），不含路由参数、文本或卡片。该调用不改变回收决定。重开取消回收，
 Cmd+H 与最小化不启动回收。Windows 在请求与确认阶段都要求最近一次通知区图标更新成功。
 Windows 设置页、各平台聊天、首次引导和工具窗口沿用隐藏恢复行为。
