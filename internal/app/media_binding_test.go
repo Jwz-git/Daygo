@@ -182,9 +182,19 @@ func TestMediaBoundsConcurrentDecodes(t *testing.T) {
 	}
 }
 
+type pageIcons struct {
+	cached favicon.Result
+}
+
+func (icons *pageIcons) Resolve(context.Context, string) (favicon.Result, error) {
+	return icons.cached, nil
+}
+func (icons *pageIcons) DropMemoryCache() { icons.cached = favicon.Result{} }
+
 func TestWindowReleaseDropsThumbnailAndFaviconCaches(t *testing.T) {
 	b, media, id := mediaFixtureBackend(t)
-	b.favicons = favicon.New(t.TempDir())
+	icons := &pageIcons{cached: favicon.Result{Data: []byte{1, 2, 3}}}
+	b.favicons = icons
 	path := "/media/thumbnail?id=" + strconv.FormatInt(id, 10)
 	serve := func() {
 		t.Helper()
@@ -201,6 +211,9 @@ func TestWindowReleaseDropsThumbnailAndFaviconCaches(t *testing.T) {
 	}
 
 	b.dropWindowCaches()
+	if len(icons.cached.Data) != 0 {
+		t.Fatal("window release left favicon data cached")
+	}
 	if len(b.frameDecoder.cache) != 0 || b.frameDecoder.order.Len() != 0 || b.frameDecoder.bytes != 0 {
 		t.Fatalf("thumbnail cache entries=%d order=%d bytes=%d after release",
 			len(b.frameDecoder.cache), b.frameDecoder.order.Len(), b.frameDecoder.bytes)
@@ -214,4 +227,45 @@ func TestWindowReleaseDropsThumbnailAndFaviconCaches(t *testing.T) {
 
 func TestDropWindowCachesToleratesMissingCaches(t *testing.T) {
 	(&Backend{}).dropWindowCaches()
+}
+
+func TestWindowReleaseDiscardsAllInFlightThumbnails(t *testing.T) {
+	d := newFrameDecoder()
+	m := blockingMedia{started: make(chan struct{}, frameDecodeSlots), release: make(chan struct{})}
+	release := sync.OnceFunc(func() { close(m.release) })
+	t.Cleanup(release)
+	done := make(chan error, frameDecodeSlots)
+	ctx := t.Context()
+	for i := range frameDecodeSlots {
+		go func() {
+			_, err := d.decode(ctx, ctx, int64(i+1), m, platform.DecodeRequest{MaxPixelSize: 256})
+			done <- err
+		}()
+	}
+	for range frameDecodeSlots {
+		select {
+		case <-m.started:
+		case <-time.After(2 * time.Second):
+			t.Fatal("decodes did not start")
+		}
+	}
+	(&Backend{frameDecoder: d}).dropWindowCaches()
+	release()
+	for range frameDecodeSlots {
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(d.cache) != 0 || d.order.Len() != 0 || d.bytes != 0 {
+		t.Fatalf("old page refilled %d thumbnails (%d bytes)", len(d.cache), d.bytes)
+	}
+	media := &fixtureMedia{}
+	for range 2 {
+		if _, err := d.decode(ctx, ctx, 1, media, platform.DecodeRequest{MaxPixelSize: 256}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(media.requests) != 1 {
+		t.Fatalf("reopened page decoded %d times, want 1", len(media.requests))
+	}
 }

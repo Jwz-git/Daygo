@@ -19,12 +19,13 @@ const (
 )
 
 type frameDecoder struct {
-	slots   chan struct{}
-	pending singleflight.Group
-	mu      sync.Mutex
-	cache   map[string]*list.Element
-	order   list.List
-	bytes   int
+	slots      chan struct{}
+	pending    singleflight.Group
+	mu         sync.Mutex
+	cache      map[string]*list.Element
+	order      list.List
+	bytes      int
+	generation uint64
 }
 
 type cachedThumbnail struct {
@@ -44,11 +45,12 @@ func (d *frameDecoder) decode(ctx, host context.Context, id int64, media platfor
 		return nil, err
 	}
 	key := strconv.FormatInt(id, 10) + ":" + strconv.Itoa(req.MaxPixelSize)
-	if data := d.thumbnail(key); data != nil {
+	data, generation := d.thumbnail(key)
+	if data != nil {
 		return data, nil
 	}
 	flight := d.pending.DoChan(key, func() (any, error) {
-		if data := d.thumbnail(key); data != nil {
+		if data, _ := d.thumbnail(key); data != nil {
 			return data, nil
 		}
 		// Duplicate readers have independent HTTP lifetimes. The shared job
@@ -66,7 +68,7 @@ func (d *frameDecoder) decode(ctx, host context.Context, id int64, media platfor
 		}
 		data, err := media.DecodeFrame(decodeCtx, req)
 		if err == nil && req.MaxPixelSize > 0 {
-			d.rememberThumbnail(key, data)
+			d.rememberThumbnail(generation, key, data)
 		}
 		return data, err
 	})
@@ -81,33 +83,37 @@ func (d *frameDecoder) decode(ctx, host context.Context, id int64, media platfor
 	}
 }
 
-func (d *frameDecoder) thumbnail(key string) []byte {
+func (d *frameDecoder) thumbnail(key string) ([]byte, uint64) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	entry := d.cache[key]
 	if entry == nil {
-		return nil
+		return nil, d.generation
 	}
 	d.order.MoveToFront(entry)
-	return entry.Value.(cachedThumbnail).data
+	return entry.Value.(cachedThumbnail).data, d.generation
 }
 
-// purge drops every cached thumbnail. A decode still in flight may store its
-// own result afterwards; the next release drops that one too.
+// In-flight decodes may finish for their callers, but cannot refill a
+// released page's cache. Capture the generation before queuing the flight.
 func (d *frameDecoder) purge() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	d.generation++
 	clear(d.cache)
 	d.order.Init()
 	d.bytes = 0
 }
 
-func (d *frameDecoder) rememberThumbnail(key string, data []byte) {
+func (d *frameDecoder) rememberThumbnail(generation uint64, key string, data []byte) {
 	if len(data) == 0 || len(data) > thumbnailBytes {
 		return
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if generation != d.generation {
+		return
+	}
 	d.cache[key] = d.order.PushFront(cachedThumbnail{key: key, data: data})
 	d.bytes += len(data)
 	for len(d.cache) > thumbnailEntries || d.bytes > thumbnailBytes {

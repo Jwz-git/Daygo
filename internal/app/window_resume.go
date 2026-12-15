@@ -67,7 +67,7 @@ func (b *Backend) canReleaseWindow(goos string) bool {
 	}
 }
 
-// dropWindowCaches runs after the WebView closes. Thumbnails and favicons are
+// dropWindowCaches runs when the host requests WebView closure. Thumbnails and favicons are
 // only served to that page; a reopened page refills them on demand.
 func (b *Backend) dropWindowCaches() {
 	if b.frameDecoder != nil {

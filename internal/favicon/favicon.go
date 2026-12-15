@@ -85,9 +85,10 @@ type Resolver struct {
 	requests     *semaphore.Weighted
 	disk         diskIconCache
 
-	mu       sync.Mutex
-	memory   *lruCache[Result]    // host -> cached icon (bounded session hot cache)
-	negative *lruCache[time.Time] // host -> earliest retry time (bounded)
+	mu         sync.Mutex
+	generation uint64
+	memory     *lruCache[Result]    // host -> cached icon (bounded session hot cache)
+	negative   *lruCache[time.Time] // host -> earliest retry time (bounded)
 }
 
 // New builds a Resolver caching to dir (created on first successful write).
@@ -142,7 +143,8 @@ func (r *Resolver) Resolve(ctx context.Context, host string) (Result, error) {
 	}
 	normalized = resolveAlias(normalized)
 
-	if hit, ok := r.lookup(normalized); ok {
+	hit, ok, generation := r.lookupWithGeneration(normalized)
+	if ok {
 		return hit, nil
 	}
 	if r.negativeActive(normalized) {
@@ -159,7 +161,7 @@ func (r *Resolver) Resolve(ctx context.Context, host string) (Result, error) {
 			return Result{}, errNotFound
 		}
 		if disk, ok := r.readDisk(normalized); ok {
-			r.storeMemory(normalized, disk)
+			r.storeIfCurrent(generation, normalized, disk)
 			return disk, nil
 		}
 		result, ferr := r.fetch(ctx, normalized)
@@ -169,7 +171,7 @@ func (r *Resolver) Resolve(ctx context.Context, host string) (Result, error) {
 			}
 			return Result{}, ferr
 		}
-		r.storeMemory(normalized, result)
+		r.storeIfCurrent(generation, normalized, result)
 		r.writeDisk(normalized, result)
 		return result, nil
 	})
@@ -185,19 +187,31 @@ func (r *Resolver) Resolve(ctx context.Context, host string) (Result, error) {
 func (r *Resolver) DropMemoryCache() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	// Disk reads and fetches already in flight may still serve their
+	// callers and write to disk. Only the next page may warm memory.
+	r.generation++
 	r.memory.clear()
 }
 
 // lookup consults the in-memory cache of successful results.
 func (r *Resolver) lookup(host string) (Result, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.memory.get(host)
+	hit, ok, _ := r.lookupWithGeneration(host)
+	return hit, ok
 }
 
-func (r *Resolver) storeMemory(host string, result Result) {
+func (r *Resolver) lookupWithGeneration(host string) (Result, bool, uint64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	hit, ok := r.memory.get(host)
+	return hit, ok, r.generation
+}
+
+func (r *Resolver) storeIfCurrent(generation uint64, host string, result Result) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if generation != r.generation {
+		return
+	}
 	r.memory.put(host, result)
 	r.negative.delete(host)
 }

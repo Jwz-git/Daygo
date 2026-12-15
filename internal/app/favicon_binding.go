@@ -16,6 +16,11 @@ import (
  * connect to non-public addresses (docs/decisions/timeline-favicon-fetch.md).
  */
 
+type faviconResolver interface {
+	Resolve(context.Context, string) (favicon.Result, error)
+	DropMemoryCache()
+}
+
 // attachFavicons wires the resolver with a disk cache under the support dir.
 // It runs during startup before any request can arrive, so no lock guards it.
 func (b *Backend) attachFavicons(cacheDir string) {

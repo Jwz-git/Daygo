@@ -12,7 +12,6 @@ import (
 	"github.com/Jwz-git/Daygo/internal/analysis"
 	"github.com/Jwz-git/Daygo/internal/app/apperr"
 	"github.com/Jwz-git/Daygo/internal/chat"
-	"github.com/Jwz-git/Daygo/internal/favicon"
 	"github.com/Jwz-git/Daygo/internal/perf"
 	"github.com/Jwz-git/Daygo/internal/platform"
 	"github.com/Jwz-git/Daygo/internal/recorder"
@@ -157,7 +156,7 @@ type Backend struct {
 	// favicons resolves site icons for timeline cards on the Go side. It is
 	// nil in headless construction (no support dir); the handler then 404s and
 	// the frontend renders its monogram fallback. Set once during startup.
-	favicons *favicon.Resolver
+	favicons faviconResolver
 	// no store is attached. With a store present they are ignored in favor of
 	// the real instance locks, so the reported ownership cannot drift from
 	// the locks actually held (docs/modules/data.md).
