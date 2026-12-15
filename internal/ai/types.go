@@ -64,21 +64,46 @@ func TextPart(text string) Part {
 	return Part{kind: PartText, text: text}
 }
 
+// ImagePart copies data, so the caller may keep using its slice.
 func ImagePart(mediaType MediaType, data []byte) (Part, error) {
+	part, err := AdoptImagePart(mediaType, data)
+	if err != nil {
+		return Part{}, err
+	}
+	part.data = append([]byte(nil), data...)
+	return part, nil
+}
+
+// AdoptImagePart is ImagePart without the defensive copy. The caller hands
+// over a freshly read slice and must not modify it afterwards; Part itself
+// never writes to it.
+func AdoptImagePart(mediaType MediaType, data []byte) (Part, error) {
 	if !mediaType.valid() {
 		return Part{}, NewError(ErrorInvalidRequest, "unsupported image type", 0, nil)
 	}
 	if len(data) == 0 || len(data) > MaxImageBytes {
 		return Part{}, NewError(ErrorInvalidRequest, "image size is outside the allowed range", 0, nil)
 	}
-	return Part{kind: PartImage, mediaType: mediaType, data: append([]byte(nil), data...)}, nil
+	return Part{kind: PartImage, mediaType: mediaType, data: data}, nil
 }
 
+// VideoPart copies data, so the caller may keep using its slice.
 func VideoPart(data []byte) (Part, error) {
+	part, err := AdoptVideoPart(data)
+	if err != nil {
+		return Part{}, err
+	}
+	part.data = append([]byte(nil), data...)
+	return part, nil
+}
+
+// AdoptVideoPart is VideoPart without the defensive copy, with the same
+// ownership rule as AdoptImagePart.
+func AdoptVideoPart(data []byte) (Part, error) {
 	if len(data) == 0 || len(data) > MaxVideoBytes {
 		return Part{}, NewError(ErrorInvalidRequest, "video size is outside the allowed range", 0, nil)
 	}
-	return Part{kind: PartVideo, mediaType: MediaMP4, data: append([]byte(nil), data...)}, nil
+	return Part{kind: PartVideo, mediaType: MediaMP4, data: data}, nil
 }
 
 func (p Part) Kind() PartKind       { return p.kind }

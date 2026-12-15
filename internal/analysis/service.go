@@ -899,7 +899,8 @@ func (s *Service) transcribeGroupWithVideo(ctx context.Context, chain *ai.Chain,
 			if imageBytes > 0 && imageBytes+len(data) > ai.MaxTotalBytes {
 				break
 			}
-			part, err := ai.ImagePart(ai.MediaJPEG, data)
+			// FrameBytes returns a fresh decode that nothing else references.
+			part, err := ai.AdoptImagePart(ai.MediaJPEG, data)
 			if err != nil {
 				return ai.Request{}, fmt.Errorf("prepare frame %d for transcription: %w", frame.FrameIndex, err)
 			}
@@ -915,7 +916,7 @@ func (s *Service) transcribeGroupWithVideo(ctx context.Context, chain *ai.Chain,
 		if err != nil {
 			return nil
 		}
-		part, err := ai.VideoPart(data)
+		part, err := ai.AdoptVideoPart(data) // A fresh read, like FrameBytes.
 		if err != nil {
 			return nil
 		}
