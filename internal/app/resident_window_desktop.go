@@ -124,5 +124,6 @@ func (d *desktopWindows) confirm(token int, snapshot WindowResumeDTO) {
 		d.allowClose.Store(true)
 		d.current.Store(nil)
 		w.Close()
+		d.backend.dropWindowCaches()
 	})
 }

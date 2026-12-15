@@ -67,6 +67,17 @@ func (b *Backend) canReleaseWindow(goos string) bool {
 	}
 }
 
+// dropWindowCaches runs after the WebView closes. Thumbnails and favicons are
+// only served to that page; a reopened page refills them on demand.
+func (b *Backend) dropWindowCaches() {
+	if b.frameDecoder != nil {
+		b.frameDecoder.purge()
+	}
+	if b.favicons != nil {
+		b.favicons.DropMemoryCache()
+	}
+}
+
 // windowRelease is owned by the desktop main thread. A fresh token binds the
 // frontend's positive acknowledgement to one hidden interval.
 type windowRelease struct {

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Jwz-git/Daygo/internal/favicon"
 	"github.com/Jwz-git/Daygo/internal/platform"
 )
 
@@ -179,4 +180,38 @@ func TestMediaBoundsConcurrentDecodes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+func TestWindowReleaseDropsThumbnailAndFaviconCaches(t *testing.T) {
+	b, media, id := mediaFixtureBackend(t)
+	b.favicons = favicon.New(t.TempDir())
+	path := "/media/thumbnail?id=" + strconv.FormatInt(id, 10)
+	serve := func() {
+		t.Helper()
+		response := httptest.NewRecorder()
+		b.serveAsset(response, httptest.NewRequest("GET", path, nil))
+		if response.Code != 200 {
+			t.Fatalf("thumbnail status=%d", response.Code)
+		}
+	}
+	serve()
+	serve()
+	if len(media.requests) != 1 {
+		t.Fatalf("thumbnail decoded %d times before release, want 1", len(media.requests))
+	}
+
+	b.dropWindowCaches()
+	if len(b.frameDecoder.cache) != 0 || b.frameDecoder.order.Len() != 0 || b.frameDecoder.bytes != 0 {
+		t.Fatalf("thumbnail cache entries=%d order=%d bytes=%d after release",
+			len(b.frameDecoder.cache), b.frameDecoder.order.Len(), b.frameDecoder.bytes)
+	}
+	serve()
+	serve()
+	if len(media.requests) != 2 {
+		t.Fatalf("thumbnail decoded %d times after release, want 2", len(media.requests))
+	}
+}
+
+func TestDropWindowCachesToleratesMissingCaches(t *testing.T) {
+	(&Backend{}).dropWindowCaches()
 }

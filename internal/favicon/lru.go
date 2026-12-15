@@ -58,5 +58,10 @@ func (c *lruCache[V]) delete(key string) {
 		delete(c.items, key)
 	}
 }
+func (c *lruCache[V]) clear() {
+	c.ll.Init()
+	clear(c.items)
+	c.used = 0
+}
 func (c *lruCache[V]) len() int    { return c.ll.Len() }
 func (c *lruCache[V]) weight() int { return c.used }

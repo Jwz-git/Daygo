@@ -92,6 +92,16 @@ func (d *frameDecoder) thumbnail(key string) []byte {
 	return entry.Value.(cachedThumbnail).data
 }
 
+// purge drops every cached thumbnail. A decode still in flight may store its
+// own result afterwards; the next release drops that one too.
+func (d *frameDecoder) purge() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	clear(d.cache)
+	d.order.Init()
+	d.bytes = 0
+}
+
 func (d *frameDecoder) rememberThumbnail(key string, data []byte) {
 	if len(data) == 0 || len(data) > thumbnailBytes {
 		return

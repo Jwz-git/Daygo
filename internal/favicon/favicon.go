@@ -179,6 +179,15 @@ func (r *Resolver) Resolve(ctx context.Context, host string) (Result, error) {
 	return value.(Result), nil
 }
 
+// DropMemoryCache empties the hot cache of successful results. The disk
+// cache stays the source of truth, so a later Resolve costs one disk read.
+// Negative entries are kept so a broken host is not refetched early.
+func (r *Resolver) DropMemoryCache() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.memory.clear()
+}
+
 // lookup consults the in-memory cache of successful results.
 func (r *Resolver) lookup(host string) (Result, bool) {
 	r.mu.Lock()
