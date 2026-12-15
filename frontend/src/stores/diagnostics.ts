@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 import { getDiagnostics, type DiagnosticsDTO } from '@/api/diagnostics'
 
@@ -23,3 +23,19 @@ export const useDiagnosticsStore = defineStore('diagnostics', () => {
 
   return { diagnostics, loading, loadFailed, load }
 })
+
+// Scoped to the storage pane. A retained WebView does not mount again on
+// reopen. Wait for any previous read to settle before requesting fresh data.
+export function useVisibleDiagnostics(visible: () => boolean) {
+  const store = useDiagnosticsStore()
+  let refreshDue = true
+  watch([visible, () => store.loading], ([shown, loading]) => {
+    if (!shown) {
+      refreshDue = true
+    } else if (refreshDue && !loading) {
+      refreshDue = false
+      void store.load()
+    }
+  }, { immediate: true })
+  return store
+}

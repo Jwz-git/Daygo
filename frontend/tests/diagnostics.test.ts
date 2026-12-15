@@ -4,7 +4,8 @@ import test from 'node:test'
 import { createPinia, setActivePinia } from 'pinia'
 
 import type { DiagnosticsDTO } from '../src/api/diagnostics'
-import { useDiagnosticsStore } from '../src/stores/diagnostics'
+import { effectScope, nextTick, ref } from 'vue'
+import { useDiagnosticsStore, useVisibleDiagnostics } from '../src/stores/diagnostics'
 
 test('diagnostic refresh retains measured data on failure and retries without inventing counters', async () => {
   const previousWindow = globalThis.window
@@ -55,6 +56,51 @@ test('window release hold keeps only closed reasons with a safe timestamp', asyn
       assert.equal((await getDiagnostics()).windowReleaseHold, null, JSON.stringify(invalid))
     }
   } finally {
+    globalThis.window = previousWindow
+  }
+})
+
+test('a retained diagnostics pane refreshes once on return, including during a pending read', async () => {
+  const previousWindow = globalThis.window
+  const scope = effectScope()
+  const visible = ref(true)
+  let calls = 0
+  let resolveFirst!: () => void
+  const first = new Promise<void>(resolve => { resolveFirst = resolve })
+  globalThis.window = nativeFixtureWindow({ go: { app: { Backend: { GetDiagnostics: async () => {
+    const n = ++calls
+    if (n === 1) await first
+    return { windowReleaseHold: n === 1 ? null : { reason: 'editing', atTs: n } }
+  } } } } } as unknown as Window & typeof globalThis)
+  const settle = () => new Promise<void>(resolve => setImmediate(resolve))
+  try {
+    setActivePinia(createPinia())
+    const store = scope.run(() => useVisibleDiagnostics(() => visible.value))!
+    await settle()
+    assert.equal(calls, 1)
+    visible.value = false
+    await nextTick()
+    visible.value = true
+    await nextTick()
+    assert.equal(calls, 1, 'reads must not overlap')
+    resolveFirst()
+    await settle()
+    assert.deepEqual(store.diagnostics?.windowReleaseHold, { reason: 'editing', atTs: 2 })
+    visible.value = false
+    await settle()
+    assert.equal(calls, 2)
+    visible.value = true
+    await settle()
+    assert.equal(store.diagnostics?.windowReleaseHold?.atTs, 3)
+    scope.stop()
+    visible.value = false
+    await nextTick()
+    visible.value = true
+    await settle()
+    assert.equal(calls, 3, 'disposed pane must not reload')
+  } finally {
+    resolveFirst()
+    scope.stop()
     globalThis.window = previousWindow
   }
 })

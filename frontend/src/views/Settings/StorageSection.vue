@@ -5,7 +5,8 @@ import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 
 import { CAPTURE_HEIGHTS, CAPTURE_INTERVAL_SECONDS } from '@/api/dto'
-import { useDiagnosticsStore } from '@/stores/diagnostics'
+import { useVisibleDiagnostics } from '@/stores/diagnostics'
+import { useUIVisibilityStore } from '@/stores/uiVisibility'
 import type { WindowHoldReason } from '@/lib/windowResume'
 import { cancelRecordingDirectoryMove, getRecordingDirectory, getRecordingDirectoryMigration, moveRecordingDirectory, pickRecordingDirectory } from '@/api/recording'
 import DgIcon from '@/components/DgIcon.vue'
@@ -41,7 +42,8 @@ const moveFailed = ref(false)
 const pendingTarget = ref('')
 const cleanupPending = ref(false)
 const directoryAvailable = ref(true)
-const diagnosticsStore = useDiagnosticsStore()
+const visibility = useUIVisibilityStore()
+const diagnosticsStore = useVisibleDiagnostics(() => visibility.visible)
 const { diagnostics, loading: diagnosticsLoading, loadFailed: diagnosticsFailed } = storeToRefs(diagnosticsStore)
 const recordingsBytes = computed(() => diagnostics.value?.recordingsBytes ?? 0)
 const gbInput = ref('1')
@@ -120,7 +122,6 @@ onMounted(() => {
   if (isWindows) void getRecordingDirectoryMigration()
     .then((value) => { if (value.phase === 'copying') pendingTarget.value = value.target; cleanupPending.value = value.phase === 'committed'; directoryAvailable.value = value.available })
     .catch(() => undefined)
-  void diagnosticsStore.load()
 })
 
 async function performMove(target: string): Promise<void> {
