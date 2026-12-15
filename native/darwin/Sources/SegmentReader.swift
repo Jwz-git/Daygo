@@ -70,9 +70,19 @@ final class SegmentReader: @unchecked Sendable {
         let track = cached.track
 
         let reader = try AVAssetReader(asset: asset)
-        let outputSettings: [String: Any] = [
+        var outputSettings: [String: Any] = [
             kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA),
         ]
+        // Thumbnails and previews ask the decoder for the bounded size, so no
+        // full-resolution BGRA frame or cached CGImage copy is materialised.
+        // downscale below stays as the fallback if a decoder ignores the size.
+        if maxPixelSize > 0 {
+            let natural = track.naturalSize
+            if let target = downscaledSize(width: Int(natural.width), height: Int(natural.height), maxPixelSize: maxPixelSize) {
+                outputSettings[kCVPixelBufferWidthKey as String] = target.width
+                outputSettings[kCVPixelBufferHeightKey as String] = target.height
+            }
+        }
         let trackOutput = AVAssetReaderTrackOutput(track: track, outputSettings: outputSettings)
         trackOutput.alwaysCopiesSampleData = false
 
@@ -194,16 +204,20 @@ final class SegmentReader: @unchecked Sendable {
     }
 }
 
-func downscale(image: CGImage, maxPixelSize: Int) -> CGImage {
-    let width = image.width
-    let height = image.height
+/// The bounded size downscale produces, or nil when no scaling is needed.
+func downscaledSize(width: Int, height: Int, maxPixelSize: Int) -> (width: Int, height: Int)? {
     let maxDim = max(width, height)
-    if maxDim <= maxPixelSize {
-        return image
+    if maxPixelSize <= 0 || width <= 0 || height <= 0 || maxDim <= maxPixelSize {
+        return nil
     }
     let scale = Double(maxPixelSize) / Double(maxDim)
-    let newWidth = max(1, Int((Double(width) * scale).rounded()))
-    let newHeight = max(1, Int((Double(height) * scale).rounded()))
+    return (max(1, Int((Double(width) * scale).rounded())), max(1, Int((Double(height) * scale).rounded())))
+}
+
+func downscale(image: CGImage, maxPixelSize: Int) -> CGImage {
+    guard let (newWidth, newHeight) = downscaledSize(width: image.width, height: image.height, maxPixelSize: maxPixelSize) else {
+        return image
+    }
     let colorSpace = image.colorSpace ?? CGColorSpaceCreateDeviceRGB()
     let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
     guard let context = CGContext(
