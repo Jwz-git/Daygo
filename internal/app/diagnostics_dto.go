@@ -39,6 +39,11 @@ type DiagnosticsDTO struct {
 	// would make corruption recovery a silent loss, which docs/01 §1.5 lists
 	// as a defect rather than a tradeoff.
 	RecoveredFromBackup string `json:"recoveredFromBackup,omitempty"`
+
+	// WindowReleaseHold is the latest reason a hidden page kept its window
+	// (and its WebView memory), or nil after a completed release. Local to
+	// this process; a status word and a time only.
+	WindowReleaseHold *WindowReleaseHoldDTO `json:"windowReleaseHold"`
 }
 
 type StorageHealthDTO struct {

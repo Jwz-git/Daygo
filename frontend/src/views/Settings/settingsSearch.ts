@@ -41,6 +41,7 @@ export const SETTING_FALLBACK_PARENT: Readonly<Record<string, string>> = {
   'query-errors': 'diagnostics',
   'busy-errors': 'diagnostics',
   'maintenance-errors': 'diagnostics',
+  'window-release': 'diagnostics',
 }
 
 export function fallbackChainOf(id: string): string[] {

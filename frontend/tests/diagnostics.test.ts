@@ -13,6 +13,7 @@ test('diagnostic refresh retains measured data on failure and retries without in
     pendingBatches: 0, failedBatches: 0, nativeState: 'unavailable', captureOwnerPid: null,
     skippedCardsToday: 0, dbStatus: 'ok',
     storageHealth: { slowQueries: 2, queryErrors: 3, busyErrors: 1, maintenanceErrors: 0 },
+    windowReleaseHold: null,
   } satisfies DiagnosticsDTO
   let fail = false
   globalThis.window = nativeFixtureWindow({ go: { app: { Backend: { GetDiagnostics: async () => {
@@ -32,6 +33,27 @@ test('diagnostic refresh retains measured data on failure and retries without in
     fail = false
     await store.load()
     assert.equal(store.loadFailed, false)
+  } finally {
+    globalThis.window = previousWindow
+  }
+})
+
+test('window release hold keeps only closed reasons with a safe timestamp', async () => {
+  const previousWindow = globalThis.window
+  let hold: unknown = { reason: 'route', atTs: 1_765_000_000 }
+  globalThis.window = nativeFixtureWindow({ go: { app: { Backend: { GetDiagnostics: async () => ({
+    databasePath: '', databaseBytes: 0, recordingsBytes: 0, lastCaptureAtTs: null,
+    pendingBatches: 0, failedBatches: 0, nativeState: 'ok', captureOwnerPid: null,
+    skippedCardsToday: 0, dbStatus: 'ok', storageHealth: null, windowReleaseHold: hold,
+  }) } } } } as unknown as Window & typeof globalThis)
+  try {
+    const { getDiagnostics } = await import('../src/api/diagnostics')
+    assert.deepEqual((await getDiagnostics()).windowReleaseHold, { reason: 'route', atTs: 1_765_000_000 })
+    for (const invalid of [null, undefined, { reason: 'chat', atTs: 1 }, { reason: 'route', atTs: 1.5 },
+      { reason: 'route' }, 'route']) {
+      hold = invalid
+      assert.equal((await getDiagnostics()).windowReleaseHold, null, JSON.stringify(invalid))
+    }
   } finally {
     globalThis.window = previousWindow
   }

@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 
 import { CAPTURE_HEIGHTS, CAPTURE_INTERVAL_SECONDS } from '@/api/dto'
 import { useDiagnosticsStore } from '@/stores/diagnostics'
+import type { WindowHoldReason } from '@/lib/windowResume'
 import { cancelRecordingDirectoryMove, getRecordingDirectory, getRecordingDirectoryMigration, moveRecordingDirectory, pickRecordingDirectory } from '@/api/recording'
 import DgIcon from '@/components/DgIcon.vue'
 import DgSelect, { type DgSelectOption } from '@/components/DgSelect.vue'
@@ -82,6 +83,28 @@ const lastCaptureLabel = computed(() => {
   if (!value || isUnavailable('lastCaptureAtTs')) return t('settings.storage.diagnostics.unavailable')
   if (value.lastCaptureAtTs == null) return t('settings.storage.diagnostics.lastCaptureNever')
   return new Date(value.lastCaptureAtTs * 1000).toLocaleString(locale.value)
+})
+// Static keys keep every reason visible to the i18n reference check.
+const windowHoldLabels: Record<WindowHoldReason, () => string> = {
+  startup: () => t('settings.storage.diagnostics.windowHold.startup'),
+  action: () => t('settings.storage.diagnostics.windowHold.action'),
+  route: () => t('settings.storage.diagnostics.windowHold.route'),
+  view: () => t('settings.storage.diagnostics.windowHold.view'),
+  retained: () => t('settings.storage.diagnostics.windowHold.retained'),
+  dialog: () => t('settings.storage.diagnostics.windowHold.dialog'),
+  alert: () => t('settings.storage.diagnostics.windowHold.alert'),
+  busy: () => t('settings.storage.diagnostics.windowHold.busy'),
+  editing: () => t('settings.storage.diagnostics.windowHold.editing'),
+}
+const windowReleaseLabel = computed(() => {
+  const value = diagnostics.value
+  if (!value) return t('settings.storage.diagnostics.unavailable')
+  const hold = value.windowReleaseHold
+  if (!hold) return t('settings.storage.diagnostics.windowReleaseNone')
+  return t('settings.storage.diagnostics.windowReleaseHeld', {
+    reason: windowHoldLabels[hold.reason](),
+    time: new Date(hold.atTs * 1000).toLocaleString(locale.value),
+  })
 })
 const databaseSizeLabel = computed(() => {
   const value = diagnostics.value
@@ -333,6 +356,13 @@ function onLimitChange(event: Event): void {
       </SettingRow>
       <SettingRow data-setting-id="maintenance-errors" :title="t('settings.storage.diagnostics.maintenanceErrors')">
         <span class="diag-value">{{ diagnostics?.storageHealth?.maintenanceErrors ?? t('settings.storage.diagnostics.unavailable') }}</span>
+      </SettingRow>
+      <SettingRow
+        data-setting-id="window-release"
+        :title="t('settings.storage.diagnostics.windowRelease')"
+        :hint="t('settings.storage.diagnostics.windowReleaseHint')"
+      >
+        <span class="diag-value" :class="{ 'diag-value--warn': diagnostics?.windowReleaseHold }">{{ windowReleaseLabel }}</span>
       </SettingRow>
     </div>
   </details>

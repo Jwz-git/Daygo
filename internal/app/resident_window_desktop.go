@@ -111,6 +111,14 @@ func (d *desktopWindows) scheduleRelease() {
 	})
 }
 
+func (d *desktopWindows) hold(token int, reason string) {
+	application.InvokeAsync(func() {
+		if d.ctx.Err() == nil && d.release.holding(token) {
+			d.backend.setWindowReleaseHold(reason)
+		}
+	})
+}
+
 func (d *desktopWindows) confirm(token int, snapshot WindowResumeDTO) {
 	application.InvokeAsync(func() {
 		w := d.current.Load()
@@ -124,6 +132,7 @@ func (d *desktopWindows) confirm(token int, snapshot WindowResumeDTO) {
 		d.allowClose.Store(true)
 		d.current.Store(nil)
 		w.Close()
+		d.backend.windowReleaseHold.Store(nil)
 		d.backend.dropWindowCaches()
 	})
 }

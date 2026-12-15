@@ -76,13 +76,47 @@ export function registerWindowPlayer(read: NonNullable<typeof player.value>): ()
   return () => { if (player.value === read) player.value = undefined }
 }
 
-export function windowSnapshot(): WindowResumeDTO | null {
-  if (!actionsIdle.value || !viewReader.value) return null
+// Closed set reported to diagnostics while a hidden window keeps its page.
+// Kept in sync with windowHoldReasons in internal/app/window_resume.go.
+export const WINDOW_HOLD_REASONS = [
+  'startup', 'action', 'route', 'view', 'retained', 'dialog', 'alert', 'busy', 'editing',
+] as const
+export type WindowHoldReason = (typeof WINDOW_HOLD_REASONS)[number]
+
+export function windowSnapshotOrHold(): WindowResumeDTO | WindowHoldReason {
+  if (!actionsIdle.value) return 'action'
+  if (!viewReader.value) return 'route'
   const view = viewReader.value()
-  if (!view) return null
+  if (!view) return 'view'
   const media = player.value?.()
-  if (media && media.cardId !== view.cardId) return null
+  if (media && media.cardId !== view.cardId) return 'view'
   return { ...view, player: media?.state ?? null }
+}
+
+export function windowSnapshot(): WindowResumeDTO | null {
+  const result = windowSnapshotOrHold()
+  return typeof result === 'string' ? null : result
+}
+
+// Rendered guards that keep a hidden page, classified for diagnostics. The
+// union of selectors and the settings rules decide release exactly as before.
+export function pageHoldReason(
+  route: string,
+  ready: boolean,
+  has: (selector: string) => boolean,
+  settingsInputsSaved: () => boolean,
+): WindowHoldReason | null {
+  if (!ready) return 'startup'
+  if (has('[data-retain-window]')) return 'retained'
+  if (has('[role="dialog"]:not(.lightbox__panel)')) return 'dialog'
+  if (has('[role="alert"]')) return 'alert'
+  if (has('[aria-busy="true"]')) return 'busy'
+  if (has('textarea:not([data-journal-field]), select, [contenteditable="true"]')) return 'editing'
+  if (route === 'settings') {
+    if (has('[role="alertdialog"]')) return 'dialog'
+    return has('form, details[open], [role="listbox"]') || !settingsInputsSaved() ? 'editing' : null
+  }
+  return has('input') ? 'editing' : null
 }
 
 export function restoreWindow(snapshot: WindowResumeDTO): void {

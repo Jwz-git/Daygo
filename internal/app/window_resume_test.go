@@ -2,7 +2,9 @@ package app
 
 import (
 	"errors"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/Jwz-git/Daygo/internal/platform"
 	"github.com/Jwz-git/Daygo/internal/platform/fake"
@@ -87,4 +89,47 @@ func TestSettingsWindowResumeOnlyAllowsMacSection(t *testing.T) {
 			t.Fatalf("accepted unsupported snapshot %+v", s)
 		}
 	}
+}
+
+func TestWindowReleaseHoldAcceptsOnlyClosedReasonsForThePendingRequest(t *testing.T) {
+	var r windowRelease
+	token := r.begin()
+	if r.holding(token) {
+		t.Fatal("a hold was accepted before the page was asked")
+	}
+	if !r.request(token) || !r.holding(token) || r.holding(token+1) || r.holding(0) {
+		t.Fatal("hold must match exactly the requested token")
+	}
+	r.cancel()
+	if r.holding(token) {
+		t.Fatal("hold accepted after the window reopened")
+	}
+
+	b := &Backend{clock: fixedClock{now: time.Unix(1_765_000_000, 0)}}
+	var got []string
+	b.holdWindowRelease = func(token int, reason string) {
+		got = append(got, reason)
+		b.setWindowReleaseHold(reason)
+	}
+	for _, reason := range []string{"", "Editing", "route ", "chat", "startup", "action", "route", "view",
+		"retained", "dialog", "alert", "busy", "editing"} {
+		b.ReportWindowReleaseHold(1, reason)
+	}
+	want := []string{"startup", "action", "route", "view", "retained", "dialog", "alert", "busy", "editing"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("forwarded reasons = %v, want %v", got, want)
+	}
+	hold := b.currentWindowReleaseHold()
+	if hold == nil || hold.Reason != "editing" || hold.AtTs != 1_765_000_000 {
+		t.Fatalf("hold = %+v", hold)
+	}
+	hold.Reason = "mutated"
+	if b.currentWindowReleaseHold().Reason != "editing" {
+		t.Fatal("diagnostics returned a shared hold value")
+	}
+	b.windowReleaseHold.Store(nil)
+	if b.currentWindowReleaseHold() != nil {
+		t.Fatal("a completed release must clear the hold")
+	}
+	(&Backend{}).ReportWindowReleaseHold(1, "editing") // Hosts without a window ignore it.
 }

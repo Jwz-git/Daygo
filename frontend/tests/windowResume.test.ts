@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { registerWindowView, registerWindowPlayer, restoreWindow, trackWindowAction,
-  takeRestoredCardID, takeRestoredPlayer, windowSnapshot } from '../src/lib/windowResume'
+import { pageHoldReason, registerWindowView, registerWindowPlayer, restoreWindow, trackWindowAction,
+  takeRestoredCardID, takeRestoredPlayer, windowSnapshot, windowSnapshotOrHold } from '../src/lib/windowResume'
 
 test('only a ready timeline with a matching player supplies a bounded resume snapshot', () => {
   assert.equal(windowSnapshot(), null)
@@ -36,6 +36,7 @@ test('a hidden window retries the same request when busy state clears and cancel
   let receive: ((token: number) => void) | undefined
   let notifyDOM: (() => void) | undefined
   const confirmations: number[] = []
+  const holds: string[] = []
   const visible = ref(false)
   let editorOpen = true
   const originals = Object.getOwnPropertyDescriptors(globalThis)
@@ -46,7 +47,10 @@ test('a hidden window retries the same request when busy state clears and cancel
     Object.assign(globalThis, {
       window: { _wails: { environment: { OS: 'darwin' } },
         runtime: { EventsOnMultiple: (_name: string, cb: (token: number) => void) => { receive = cb; return () => {} } },
-        go: { app: { Backend: { ConfirmWindowRelease: (token: number) => { confirmations.push(token) } } } },
+        go: { app: { Backend: {
+          ConfirmWindowRelease: (token: number) => { confirmations.push(token) },
+          ReportWindowReleaseHold: (token: number, reason: string) => { holds.push(`${token}:${reason}`) },
+        } } },
       },
       document: { body: {} },
       MutationObserver: class {
@@ -55,7 +59,7 @@ test('a hidden window retries the same request when busy state clears and cancel
         disconnect() { disconnects++ }
       },
     })
-    unsubscribe = onWindowRelease(() => visible.value, () => !editorOpen)
+    unsubscribe = onWindowRelease(() => visible.value, () => editorOpen ? 'editing' : null)
     receive!(1)
     await nextTick()
     assert.deepEqual(confirmations, [])
@@ -71,6 +75,8 @@ test('a hidden window retries the same request when busy state clears and cancel
     finishSecondSave()
     await nextTick()
     assert.deepEqual(confirmations, [1])
+    // One status word per change while the request stays pending.
+    assert.deepEqual(holds, ['1:editing', '1:action'])
 
     editorOpen = true
     receive!(2)
@@ -195,4 +201,44 @@ test('direct settings writes block release until completion even after navigatin
     assert.equal(section.writeFailed.value, true)
     assert.ok(windowSnapshot())
   } finally { unregister() }
+})
+
+test('hold reasons name why a snapshot is missing', () => {
+  assert.equal(windowSnapshotOrHold(), 'route')
+  let ready = false
+  const page = registerWindowView(() => ready ? { route: 'timeline', day: '', cardId: 3 } : null)
+  assert.equal(windowSnapshotOrHold(), 'view')
+  ready = true
+  const player = registerWindowPlayer(() => ({ cardId: 4, state: { progress: 0, rate: 20, expanded: false, playing: false, started: false } }))
+  assert.equal(windowSnapshotOrHold(), 'view')
+  player()
+  const done = trackWindowAction()
+  assert.equal(windowSnapshotOrHold(), 'action')
+  done()
+  assert.deepEqual(windowSnapshotOrHold(), { route: 'timeline', day: '', cardId: 3, player: null })
+  page()
+})
+
+test('page hold reasons partition the original release guards exactly', () => {
+  // The guard set before this classifier: any match kept the window.
+  const general = ['textarea:not([data-journal-field]), select, [contenteditable="true"]', '[data-retain-window]',
+    '[role="alert"]', '[aria-busy="true"]', '[role="dialog"]:not(.lightbox__panel)']
+  const expected: Record<string, string> = {
+    [general[0]]: 'editing', [general[1]]: 'retained', [general[2]]: 'alert', [general[3]]: 'busy', [general[4]]: 'dialog',
+  }
+  const present = (selectors: string[]) => (selector: string) => selectors.includes(selector)
+  for (const route of ['timeline', 'settings']) {
+    assert.equal(pageHoldReason(route, false, present([]), () => true), 'startup')
+    assert.equal(pageHoldReason(route, true, present([]), () => true), null)
+    for (const selector of general) {
+      assert.equal(pageHoldReason(route, true, present([selector]), () => true), expected[selector], `${route} ${selector}`)
+    }
+  }
+  assert.equal(pageHoldReason('timeline', true, present(['input']), () => true), 'editing')
+  assert.equal(pageHoldReason('timeline', true, present([]), () => false), null)
+  assert.equal(pageHoldReason('settings', true, present(['input']), () => true), null)
+  assert.equal(pageHoldReason('settings', true, present([]), () => false), 'editing')
+  assert.equal(pageHoldReason('settings', true, present(['form, details[open], [role="listbox"]']), () => true), 'editing')
+  assert.equal(pageHoldReason('settings', true, present(['[role="alertdialog"]']), () => true), 'dialog')
+  assert.equal(pageHoldReason('timeline', true, present(['[role="alertdialog"]']), () => true), null)
 })

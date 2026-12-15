@@ -78,6 +78,7 @@ func (b *Backend) GetSettingsSearchCatalog() []SettingsSearchItemDTO {
 		searchItem("storage", "query-errors", "settings.storage.diagnostics.queryErrors", ""),
 		searchItem("storage", "busy-errors", "settings.storage.diagnostics.busyErrors", ""),
 		searchItem("storage", "maintenance-errors", "settings.storage.diagnostics.maintenanceErrors", ""),
+		searchItem("storage", "window-release", "settings.storage.diagnostics.windowRelease", "settings.storage.diagnostics.windowReleaseHint"),
 		searchItem("agentAccess", "local-tools", "settings.agentAccess.connectTitle", "settings.agentAccess.connectHint",
 			"settings.nav.agentAccess", "settings.agentAccess.tabs.mcp", "settings.agentAccess.tabs.cli"),
 		searchItem("agentAccess", "external-edits", "settings.agentAccess.editsTitle", "settings.agentAccess.editsHint"),

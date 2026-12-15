@@ -1,8 +1,8 @@
 import { shallowRef, triggerRef, watchPostEffect } from 'vue'
-import { ConfirmWindowRelease, TakeWindowResumeState, TakeStatusPanelPlanDay } from '../../bindings/github.com/Jwz-git/Daygo/internal/app/backend'
+import { ConfirmWindowRelease, ReportWindowReleaseHold, TakeWindowResumeState, TakeStatusPanelPlanDay } from '../../bindings/github.com/Jwz-git/Daygo/internal/app/backend'
 import { desktopRuntime, hasDesktopBridge } from './desktopBridge'
 import type { WindowResumeDTO } from '../../bindings/github.com/Jwz-git/Daygo/internal/app/models'
-import { restoreWindow, windowSnapshot } from '@/lib/windowResume'
+import { restoreWindow, windowSnapshotOrHold, type WindowHoldReason } from '@/lib/windowResume'
 import { calendarDayQuery } from '@/lib/calendarDate'
 
 export async function recoverWindow(): Promise<WindowResumeDTO | null> {
@@ -13,7 +13,10 @@ export async function recoverWindow(): Promise<WindowResumeDTO | null> {
   return snapshot
 }
 
-export function onWindowRelease(isVisible: () => boolean, canRelease: (snapshot: WindowResumeDTO) => boolean): () => void {
+export function onWindowRelease(
+  isVisible: () => boolean,
+  holdReason: (snapshot: WindowResumeDTO) => WindowHoldReason | null,
+): () => void {
   let cancelPending = () => {}
   const unsubscribe = desktopRuntime()?.EventsOnMultiple('ui:prepare-window-release', (token) => {
     if (typeof token !== 'number' || !Number.isSafeInteger(token) || token <= 0) return
@@ -27,16 +30,22 @@ export function onWindowRelease(isVisible: () => boolean, canRelease: (snapshot:
       attributeFilter: ['role', 'aria-busy', 'contenteditable', 'class', 'open',
         'data-journal-field', 'data-retain-window', 'data-resume-value'],
     })
+    // Report only changes, so a page that stays busy sends one status word.
+    let reported: WindowHoldReason | null = null
     const stopCheck = watchPostEffect(() => {
       void domChanged.value
       if (isVisible()) {
         cancelPending()
         return
       }
-      const snapshot = windowSnapshot()
-      if (snapshot && canRelease(snapshot)) {
+      const snapshot = windowSnapshotOrHold()
+      const reason = typeof snapshot === 'string' ? snapshot : holdReason(snapshot)
+      if (reason === null && typeof snapshot !== 'string') {
         cancelPending()
         void ConfirmWindowRelease(token, snapshot).catch(() => {})
+      } else if (reason !== null && reason !== reported) {
+        reported = reason
+        void ReportWindowReleaseHold(token, reason).catch(() => {})
       }
     })
     cancelPending = () => {

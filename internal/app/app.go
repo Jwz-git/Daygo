@@ -93,6 +93,7 @@ func Run() error {
 	windows := &desktopWindows{backend: backend, ctx: ctx, quit: &quitPrepared}
 	backend.nativeWindowClosed = windows.scheduleRelease
 	backend.confirmWindowRelease = windows.confirm
+	backend.holdWindowRelease = windows.hold
 	backend.startSystemEventPump()
 
 	dir, err := supportDir()

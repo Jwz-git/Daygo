@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterView } from 'vue-router'
 
 import { onWindowRelease } from '@/api/windowResume'
-import { savedSettingsInput } from '@/lib/windowResume'
+import { pageHoldReason, savedSettingsInput } from '@/lib/windowResume'
 import { fatalError } from '@/lib/fatalError'
 import { setNativeUiLabels } from '@/api/native'
 import { setStatusItemLabels } from '@/api/recording'
@@ -38,14 +38,12 @@ const onboarding = useOnboardingStore()
 void onboarding.initialize()
 const props = defineProps<{ resumed?: boolean }>()
 const showSplash = ref(!props.resumed)
-const stopWindowRelease = onWindowRelease(() => uiVisibility.visible, (snapshot) =>
-  !showSplash.value && onboarding.status === 'done' && !fatalError.value &&
-  !document.querySelector('textarea:not([data-journal-field]), select, [contenteditable="true"], [data-retain-window], [role="alert"], [aria-busy="true"], [role="dialog"]:not(.lightbox__panel)') &&
-  (snapshot.route === 'settings'
-    ? !document.querySelector('form, details[open], [role="listbox"], [role="alertdialog"]') &&
-      Array.from(document.querySelectorAll('input')).every(savedSettingsInput)
-    : !document.querySelector('input')),
-)
+const stopWindowRelease = onWindowRelease(() => uiVisibility.visible, (snapshot) => pageHoldReason(
+  snapshot.route,
+  !showSplash.value && onboarding.status === 'done' && !fatalError.value,
+  (selector) => document.querySelector(selector) !== null,
+  () => Array.from(document.querySelectorAll('input')).every(savedSettingsInput),
+))
 onBeforeUnmount(stopWindowRelease)
 
 // Native surfaces (the menu-bar item, the application picker, the updater's

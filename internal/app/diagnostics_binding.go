@@ -30,8 +30,9 @@ func (b *Backend) GetDiagnostics() (DiagnosticsDTO, error) {
 	defer cancel()
 
 	dto := DiagnosticsDTO{
-		NativeState: NativeStateUnavailable,
-		Unavailable: map[string]string{},
+		NativeState:       NativeStateUnavailable,
+		Unavailable:       map[string]string{},
+		WindowReleaseHold: b.currentWindowReleaseHold(),
 	}
 	if b.system != nil {
 		dto.NativeState = NativeStateOK

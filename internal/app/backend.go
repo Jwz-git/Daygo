@@ -140,6 +140,8 @@ type Backend struct {
 	hostContext            context.Context
 	windowResume           atomic.Pointer[WindowResumeDTO]
 	confirmWindowRelease   func(int, WindowResumeDTO)
+	holdWindowRelease      func(int, string)
+	windowReleaseHold      atomic.Pointer[WindowReleaseHoldDTO]
 	nativeWindowClosed     func()
 	paintWindowBackground  func(red, green, blue uint8)
 	pickRecordingDirectory func() (string, error)

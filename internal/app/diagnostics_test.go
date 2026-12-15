@@ -354,3 +354,18 @@ func TestStorageErrorMappingOfForeignError(t *testing.T) {
 		t.Fatalf("code = %q, want %q", appErr.Code, apperr.Internal)
 	}
 }
+
+func TestDiagnosticsReportsWindowReleaseHoldWithoutStore(t *testing.T) {
+	backend := newBackend(fixedClock{now: time.Unix(1_765_000_123, 0)}, nil, nil, false, false)
+	if dto, err := backend.GetDiagnostics(); err != nil || dto.WindowReleaseHold != nil {
+		t.Fatalf("hold before any report = %+v, %v", dto.WindowReleaseHold, err)
+	}
+	backend.setWindowReleaseHold("route")
+	dto, err := backend.GetDiagnostics()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dto.WindowReleaseHold == nil || *dto.WindowReleaseHold != (WindowReleaseHoldDTO{Reason: "route", AtTs: 1_765_000_123}) {
+		t.Fatalf("hold = %+v", dto.WindowReleaseHold)
+	}
+}

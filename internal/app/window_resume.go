@@ -100,6 +100,11 @@ func (r *windowRelease) request(token int) bool {
 	r.requested = true
 	return true
 }
+
+// holding reports whether token names the request the page is answering.
+func (r *windowRelease) holding(token int) bool {
+	return r.requested && token != 0 && token == r.active
+}
 func (r *windowRelease) accept(token int, s WindowResumeDTO) bool {
 	if !r.requested || token != r.active || !s.valid(runtime.GOOS) {
 		return false
@@ -114,6 +119,47 @@ func (b *Backend) ConfirmWindowRelease(token int, state WindowResumeDTO) {
 		b.confirmWindowRelease(token, state)
 	}
 }
+
+// WindowReleaseHoldDTO is the latest reason a hidden page kept its window.
+// Reason is a closed status word; no route, text or card crosses here.
+type WindowReleaseHoldDTO struct {
+	Reason string `json:"reason"`
+	AtTs   int64  `json:"atTs"`
+}
+
+// Kept in sync with WINDOW_HOLD_REASONS in frontend/src/lib/windowResume.ts.
+var windowHoldReasons = map[string]bool{
+	"startup": true, "action": true, "route": true, "view": true, "retained": true,
+	"dialog": true, "alert": true, "busy": true, "editing": true,
+}
+
+// ReportWindowReleaseHold records why the page could not answer a pending
+// release yet. It is diagnostic only and never changes the release decision.
+func (b *Backend) ReportWindowReleaseHold(token int, reason string) {
+	if windowHoldReasons[reason] && b.holdWindowRelease != nil {
+		b.holdWindowRelease(token, reason)
+	}
+}
+
+// The value survives reopening the window so diagnostics can show it; a
+// completed release clears it.
+func (b *Backend) setWindowReleaseHold(reason string) {
+	b.windowReleaseHold.Store(&WindowReleaseHoldDTO{Reason: reason, AtTs: b.nowUnix()})
+}
+func (b *Backend) nowUnix() int64 {
+	if b.clock == nil {
+		return time.Now().Unix()
+	}
+	return b.clock.Now().Unix()
+}
+func (b *Backend) currentWindowReleaseHold() *WindowReleaseHoldDTO {
+	if hold := b.windowReleaseHold.Load(); hold != nil {
+		copy := *hold
+		return &copy
+	}
+	return nil
+}
+
 func (b *Backend) TakeWindowResumeState() *WindowResumeDTO {
 	return b.windowResume.Swap(nil)
 }
