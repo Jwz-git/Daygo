@@ -26,11 +26,11 @@
 
 | 能力 | 当前实现 | 验证与未验证边界 |
 |---|---|---|
-| Chat Completions | 输出上限发 `max_completion_tokens`，0 时省略；完整请求地址、末尾斜杠与网关前缀经发送前规范化，旧记录不改写；不自动补 `/v1` | 匿名 TLS 夹具；用户确认。第三方兼容端是否接受新参数未核验（拒绝时返回 `invalid_request`，不重发） |
-| Responses | `input_text` / `input_image`、`max_output_tokens`、`text.format`；与 Chat 共用地址规范化 | 匿名 TLS 夹具；用户确认 |
+| Chat Completions | 图片按块编码，输出上限发 `max_completion_tokens`，0 时省略；完整请求地址、末尾斜杠与网关前缀经发送前规范化，旧记录不改写；不自动补 `/v1` | 既有协议有匿名 TLS 夹具与用户确认。分块编码仅有匿名测试，第三方兼容端是否接受新参数未核验（拒绝时返回 `invalid_request`，不重发） |
+| Responses | `input_text` / `input_image`、`max_output_tokens`、`text.format`；与 Chat 共用地址规范化与图片分块编码 | 既有协议有匿名 TLS 夹具与用户确认，分块编码仅有匿名测试 |
 | Anthropic | Messages 与模型列表共用地址规范化；wire Schema 把不支持的数值 / 长度 / 数组约束移入 description，本地仍按原始 Schema 校验；关闭 SDK 环境 / profile 默认凭据；结构化参数被拒按 `unsupported_feature` | 匿名 TLS 夹具；用户确认 |
 | Gemini | Developer API `generateContent`，密钥放请求头；模型列表只保留支持 `generateContent` 的模型；时间线对符合覆盖与大小条件的分段默认发送原始 MP4，否则回退截图；媒体请求体按块编码（匿名 8 MiB 视频单次累计分配 34.1 → 8.0 MiB） | 匿名 HTTP 夹具与原生分段读取测试；**真实 Gemini 账户、真实模型解码与 Wails 闭环未验证** |
-| ChatGPT 订阅 | 官方 OSS 动态注册、PKCE / state / nonce / JWKS 校验、系统凭据 bundle、串行 refresh rotation、撤销与重授权；固定官方地址，不能经 API Key CRUD 创建或改写；SSE 兼容缺 Content-Type 的有效事件流；不发送不支持的输出预算字段；额度耗尽后持久暂停，用户显式恢复 | 11-30 用户确认真实账号授权与使用闭环；**长期调用与额度消耗未验收**，Windows 真机凭据未单独验证 |
+| ChatGPT 订阅 | 官方 OSS 动态注册、PKCE / state / nonce / JWKS 校验、系统凭据 bundle、串行 refresh rotation、撤销与重授权；固定官方地址，不能经 API Key CRUD 创建或改写；图片复用 Responses 分块编码，SSE 兼容缺 Content-Type 的有效事件流；不发送不支持的输出预算字段；额度耗尽后持久暂停，用户显式恢复 | 11-30 用户确认真实账号授权与使用闭环，未覆盖图片分块编码；**长期调用与额度消耗未验收**，Windows 真机凭据未单独验证 |
 | 响应状态与用量 | 截断、拒绝、工具 / 暂停回合、失败 / 未完成状态与空白正文返回 `invalid_output`，不回显正文；token 终止带 `ai.ErrTokenLimit`，同一 Provider 不原样重试，回退链继续；用量未知为 nil、显式 0 保留；失败 attempt 只保留已知用量与请求模型 | 匿名协议矩阵（78 个子用例）；用户确认。缺失完成字段只兼容，不证明生成完整 |
 | 重试与回退链 | `ai.Chain` 按 `providerID + "\x1f" + model` 复合键独立计数，循环降级；时间线重建客户端时复用链游标与失败计数（只含标识与计数，凭据按批次读取）；结构化输出复用编译后的 Schema（32 项有界缓存） | 匿名回环夹具与 race 测试；11-21 后改动的真实 Provider 恢复时长与配额未测 |
 | 配置与路由 | `providers` 表（v4）；多模型 JSON 数组上限 20（v17）；每 Provider 图片上限（v11）；User-Agent 覆盖（v21，trim、≤512、可打印 ASCII，空串用默认）；`providers.routing` 为有序对链，兼容旧的裸 id 数组与 `{primary,secondary}` 形状 | 迁移夹具；用户确认 |
@@ -99,6 +99,11 @@ fake 不证明外部服务或系统钥匙串可用。Secrets / 身份阻塞只�
 - **协议矩阵**：`CGO_ENABLED=0 go test ./internal/ai/...` 覆盖各协议请求形状、地址规范化、
   完成 / 拒绝 / 截断状态、用量语义、token 终止不原样重试、错误脱敏与取消；订阅相关并发刷新用
   `CGO_ENABLED=1 go test -race ./internal/ai/chatgpt ./internal/ai/openai ./internal/app -run 'TestAuthorization|TestRefresh|TestSubscription|TestIDToken|TestChatGPT|TestDisconnect'`。
+- **OpenAI 与订阅图片编码**：`CGO_ENABLED=0 go test ./internal/ai/openai -run '^TestUpload' -bench '^BenchmarkSubscriptionUpload$' -benchtime=12x -count=3 -benchmem`
+  覆盖混排、特殊字符、三种 MIME、分块尾部填充、请求长度、逐字节重读、中途取消和编码错误。
+  macOS arm64 上把 15 个 400 KiB 合成图片载荷读到本地丢弃器，三轮每次请求的 Go 累计分配中位数
+  从 48.7 MiB 降至 84.9 KiB。另用独立进程编码、哈希同尺寸订阅请求，三轮进程峰值中位数
+  从 52.2 降至 13.6 MiB，新旧请求字节数与 SHA-256 相同。以上均未联网，不代表整机或全应用降幅。
 - **真实钥匙串往返（可选，macOS）**：
   `DAYGO_KEYCHAIN_TEST=1 CGO_ENABLED=0 go test ./internal/platform/secrets -run '^TestBundleKeychainRoundTrip$' -count=1`
   在系统钥匙串写入、轮换、读回、删除随机测试条目。只证明 CLI 凭据存储，不证明已签名应用或 Windows。
@@ -107,4 +112,4 @@ fake 不证明外部服务或系统钥匙串可用。Secrets / 身份阻塞只�
 - **用户确认**：11-30 确认 ChatGPT 订阅真实授权与使用、模型候选下拉多选；10-13 确认此前的模型
   测试与试用、combobox、User-Agent、Token 开关与三协议修复的真实 Provider / Wails 闭环。
 - **未验证**：订阅长期调用；11-07 Gemini 原生协议与原始视频、11-21 请求编码与跨批次回退、
-  11-23 流式上传的真实 Provider 闭环；第三方服务对 `max_completion_tokens` 的接受情况。
+  Gemini 流式上传、OpenAI / ChatGPT 图片分块编码的真实 Provider 闭环；第三方服务对 `max_completion_tokens` 的接受情况。

@@ -1,7 +1,6 @@
 package openai
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -44,15 +43,14 @@ func (c *Client) Generate(ctx context.Context, request daygoai.Request) (daygoai
 	if err := request.Validate(); err != nil {
 		return daygoai.Result{}, err
 	}
-	body, err := c.requestBody(request)
+	body, err := newUpload(request, c.model, chatCompletions)
 	if err != nil {
 		return daygoai.Result{}, err
 	}
-	httpRequest, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
+	httpRequest, err := body.post(ctx, c.endpoint)
 	if err != nil {
 		return daygoai.Result{}, daygoai.NewError(daygoai.ErrorInvalidRequest, "cannot create provider request", 0, err)
 	}
-	httpRequest.Header.Set("Content-Type", "application/json")
 	if c.secret != "" {
 		httpRequest.Header.Set("Authorization", "Bearer "+c.secret)
 	}
@@ -88,48 +86,6 @@ func (c *Client) Generate(ctx context.Context, request daygoai.Request) (daygoai
 // regular classification (a bad model name or parameter must not be reported
 // as "no structured output").
 var chatUnsupportedKeywords = []string{"response_format", "json_schema", "json_object"}
-
-func (c *Client) requestBody(request daygoai.Request) ([]byte, error) {
-	content := make([]map[string]any, 0, len(request.Parts))
-	for _, part := range request.Parts {
-		switch part.Kind() {
-		case daygoai.PartText:
-			content = append(content, map[string]any{"type": "text", "text": part.Text()})
-		case daygoai.PartVideo:
-			return nil, daygoai.NewError(daygoai.ErrorUnsupportedFeature, "provider protocol does not support video", 0, nil)
-		case daygoai.PartImage:
-			encoded := part.Base64()
-			content = append(content, map[string]any{
-				"type":      "image_url",
-				"image_url": map[string]any{"url": "data:" + string(part.MediaType()) + ";base64," + encoded},
-			})
-		}
-	}
-	payload := map[string]any{
-		"model":    c.model,
-		"messages": []any{map[string]any{"role": "user", "content": content}},
-	}
-	if request.MaxOutputTokens > 0 {
-		// Includes reasoning tokens. max_tokens is deprecated and rejected by
-		// o-series models, including those exposed under gateway aliases.
-		payload["max_completion_tokens"] = request.MaxOutputTokens
-	}
-	if request.Output != nil {
-		var schema any
-		if err := json.Unmarshal(request.Output.Schema, &schema); err != nil {
-			return nil, daygoai.NewError(daygoai.ErrorInvalidRequest, "output schema is invalid", 0, err)
-		}
-		payload["response_format"] = map[string]any{
-			"type":        "json_schema",
-			"json_schema": map[string]any{"name": request.Output.Name, "strict": request.Output.Strict, "schema": schema},
-		}
-	}
-	body, err := json.Marshal(payload)
-	if err != nil {
-		return nil, daygoai.NewError(daygoai.ErrorInvalidRequest, "cannot encode provider request", 0, err)
-	}
-	return body, nil
-}
 
 type completionResponse struct {
 	Model   string `json:"model"`

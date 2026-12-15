@@ -2,7 +2,6 @@ package openai
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -45,19 +44,15 @@ func (c *SubscriptionClient) Generate(ctx context.Context, req ai.Request) (ai.R
 	if token == "" {
 		return ai.Result{}, ai.NewError(ai.ErrorAuthentication, "ChatGPT authorization is required", 0, nil)
 	}
-	// Reuse image/schema mapping, with plan-specific transport and budget policy.
-	req.MaxOutputTokens = 0
-	mapper := ResponsesClient{model: c.model}
-	body, err := mapper.requestBody(req, true)
+	body, err := newUpload(req, c.model, subscriptionAPI)
 	if err != nil {
 		return ai.Result{}, err
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
+	request, err := body.post(ctx, c.endpoint)
 	if err != nil {
 		return ai.Result{}, ai.NewError(ai.ErrorInvalidRequest, "cannot create subscription request", 0, nil)
 	}
 	request.Header.Set("Authorization", "Bearer "+token)
-	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "text/event-stream")
 	response, err := c.client.Do(request)
 	if err != nil {

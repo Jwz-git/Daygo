@@ -1,7 +1,6 @@
 package openai
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -36,15 +35,14 @@ func (c *ResponsesClient) Generate(ctx context.Context, request daygoai.Request)
 	if err := request.Validate(); err != nil {
 		return daygoai.Result{}, err
 	}
-	body, err := c.requestBody(request, false)
+	body, err := newUpload(request, c.model, responsesAPI)
 	if err != nil {
 		return daygoai.Result{}, err
 	}
-	httpRequest, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
+	httpRequest, err := body.post(ctx, c.endpoint)
 	if err != nil {
 		return daygoai.Result{}, daygoai.NewError(daygoai.ErrorInvalidRequest, "cannot create provider request", 0, err)
 	}
-	httpRequest.Header.Set("Content-Type", "application/json")
 	if c.secret != "" {
 		httpRequest.Header.Set("Authorization", "Bearer "+c.secret)
 	}
@@ -71,54 +69,6 @@ func (c *ResponsesClient) Generate(ctx context.Context, request daygoai.Request)
 		)
 	}
 	return parseResponsesResponse(responseBody, request.Output)
-}
-
-func (c *ResponsesClient) requestBody(request daygoai.Request, subscription bool) ([]byte, error) {
-	content := make([]map[string]any, 0, len(request.Parts))
-	for _, part := range request.Parts {
-		switch part.Kind() {
-		case daygoai.PartText:
-			content = append(content, map[string]any{"type": "input_text", "text": part.Text()})
-		case daygoai.PartVideo:
-			return nil, daygoai.NewError(daygoai.ErrorUnsupportedFeature, "provider protocol does not support video", 0, nil)
-		case daygoai.PartImage:
-			encoded := part.Base64()
-			content = append(content, map[string]any{
-				"type":      "input_image",
-				"image_url": "data:" + string(part.MediaType()) + ";base64," + encoded,
-			})
-		}
-	}
-	payload := map[string]any{
-		"model": c.model,
-		"input": []any{map[string]any{"role": "user", "content": content}},
-	}
-	if subscription {
-		payload["stream"] = true
-		payload["store"] = false
-	}
-	if request.MaxOutputTokens > 0 {
-		payload["max_output_tokens"] = request.MaxOutputTokens
-	}
-	if request.Output != nil {
-		var schema any
-		if err := json.Unmarshal(request.Output.Schema, &schema); err != nil {
-			return nil, daygoai.NewError(daygoai.ErrorInvalidRequest, "output schema is invalid", 0, err)
-		}
-		payload["text"] = map[string]any{
-			"format": map[string]any{
-				"type":   "json_schema",
-				"name":   request.Output.Name,
-				"strict": request.Output.Strict,
-				"schema": schema,
-			},
-		}
-	}
-	body, err := json.Marshal(payload)
-	if err != nil {
-		return nil, daygoai.NewError(daygoai.ErrorInvalidRequest, "cannot encode provider request", 0, err)
-	}
-	return body, nil
 }
 
 type responsesResponse struct {
