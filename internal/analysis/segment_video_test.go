@@ -2,7 +2,9 @@ package analysis
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -13,19 +15,18 @@ import (
 )
 
 type segmentReaderFixture struct {
-	read func(string, int) ([]byte, error)
-	jpeg []byte
+	read     func(string, int) ([]byte, error)
+	jpegSize int
 }
 
 func (f segmentReaderFixture) ReadAnalysisSegment(_ context.Context, path string, count, _ int) ([]byte, error) {
 	return f.read(path, count)
 }
 
-func (f segmentReaderFixture) FrameBytes(context.Context, string, int) ([]byte, error) {
-	if f.jpeg != nil {
-		return f.jpeg, nil
-	}
-	return []byte("fixture-jpeg"), nil
+func (f segmentReaderFixture) FrameBytes(_ context.Context, _ string, index int) ([]byte, error) {
+	data := make([]byte, max(1, f.jpegSize))
+	data[0] = byte(index)
+	return data, nil
 }
 
 type segmentProviderFixture func(ai.Request) (ai.Result, error)
@@ -46,13 +47,13 @@ func TestImageTranscriptionPreservesSamplesWhenSplittingRequests(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
 		cap          int
-		jpeg         []byte
+		jpegSize     int
 		wantRequests []int
 	}{
 		{name: "default", wantRequests: []int{15}},
 		{name: "five per request", cap: 5, wantRequests: []int{5, 5, 5}},
 		{name: "one per request", cap: 1, wantRequests: []int{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}},
-		{name: "decoded data exceeds byte budget", jpeg: make([]byte, 2<<20), wantRequests: []int{10, 5}},
+		{name: "decoded data exceeds byte budget", jpegSize: 2 << 20, wantRequests: []int{10, 5}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var requests []int
@@ -68,7 +69,7 @@ func TestImageTranscriptionPreservesSamplesWhenSplittingRequests(t *testing.T) {
 			})
 			chain := ai.NewChain([]ai.ChainEntry{{ID: "images", Provider: fixture}}, 0)
 			service := &Service{cfg: Config{
-				Media: segmentReaderFixture{jpeg: tc.jpeg}, Workers: 1,
+				Media: segmentReaderFixture{jpegSize: tc.jpegSize}, Workers: 1,
 				Providers: imageCappedChainSource{cap: tc.cap},
 				Language:  func(context.Context) string { return "en" },
 			}}
@@ -186,9 +187,7 @@ func TestTranscribeCompleteSegmentWithDefaultImageCap(t *testing.T) {
 				}
 				return []byte("original-fixture-mp4"), nil
 			}}
-			if tc.jpegSize > 0 {
-				source.jpeg = make([]byte, tc.jpegSize)
-			}
+			source.jpegSize = tc.jpegSize
 			service := &Service{cfg: Config{
 				Media: source, SegmentVideo: source, Workers: 1, Providers: fakeChainSource{},
 				Language: func(context.Context) string { return "en" },
@@ -233,5 +232,42 @@ func TestTranscribeCompleteSegmentWithDefaultImageCap(t *testing.T) {
 				t.Fatalf("observations must cover first through last frame: %+v", observations)
 			}
 		})
+	}
+}
+
+func TestTranscriptionFramesStayDistinctAcrossFallback(t *testing.T) {
+	frames := []storage.AnalysisFrame{
+		{SegmentPath: "segments/fixture.mp4", FrameIndex: 0, CapturedAt: base},
+		{SegmentPath: "segments/fixture.mp4", FrameIndex: 2, CapturedAt: base.Add(time.Minute)},
+	}
+	calls := 0
+	check := segmentProviderFixture(func(req ai.Request) (ai.Result, error) {
+		calls++
+		if len(req.Parts) != 3 {
+			t.Fatalf("got %d parts, want prompt and two images", len(req.Parts))
+		}
+		for i, frame := range frames {
+			part := req.Parts[i+1]
+			want := []byte{byte(frame.FrameIndex)}
+			data := part.Bytes()
+			if !slices.Equal(data, want) {
+				t.Fatalf("attempt %d frame %d has wrong pixels", calls, i)
+			}
+			data[0] ^= 0xff
+			encoded, err := io.ReadAll(part.OpenBase64())
+			if err != nil || string(encoded) != base64.StdEncoding.EncodeToString(want) {
+				t.Fatalf("attempt %d frame %d changed when reading: %v", calls, i, err)
+			}
+		}
+		if calls == 1 {
+			return ai.Result{}, ai.NewError(ai.ErrorUnavailable, "unavailable", 503, nil)
+		}
+		return ai.Result{Text: `{"observations":[{"from_frame":0,"to_frame":1,"observation":"fixture","apps":[]}]}`}, nil
+	})
+	chain := ai.NewChain([]ai.ChainEntry{{ID: "first", Provider: check}, {ID: "second", Provider: check}}, 0)
+	s := &Service{cfg: Config{Media: segmentReaderFixture{jpegSize: 1}, Language: func(context.Context) string { return "en" }}}
+	_, used, err := s.transcribeGroupWithVideo(t.Context(), chain, frames, nil)
+	if err != nil || calls != 2 || used != 2 {
+		t.Fatalf("used=%d calls=%d err=%v", used, calls, err)
 	}
 }

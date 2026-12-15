@@ -60,12 +60,16 @@ type ChainSource interface {
 // FrameSource reads one frame's pixels by (segment path, frame index). The app
 // wires it to platform.Media.DecodeFrame, so segment formats (HEVC, H.264 or
 // legacy single-frame JPEG) stay behind the Media port.
+// A successful read transfers ownership to the caller. Never overwrite or
+// recycle its backing array, even on the next read or after cancellation.
 type FrameSource interface {
 	FrameBytes(ctx context.Context, segmentPath string, frameIndex int) ([]byte, error)
 }
 
 // SegmentVideoSource reads an original MP4 only after checking that the
 // number of video samples matches the frames authorized for the request.
+// The caller owns the returned bytes through retries and provider fallback.
+// The source must not reuse or mutate the returned storage.
 type SegmentVideoSource interface {
 	ReadAnalysisSegment(ctx context.Context, segmentPath string, frameCount, maxBytes int) ([]byte, error)
 }

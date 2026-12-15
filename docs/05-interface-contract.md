@@ -1512,6 +1512,8 @@ type ReplaceResult struct {
 
 1. `internal/ai` 暴露统一 `Generate(ctx, Request)`：`Request.Parts` 是有序文本 / 内存图片，
    可附带 JSON Schema；媒体由流水线经 `platform.Media` 准备，provider 不读路径或自行解码。
+   帧与原始分段读取成功后，底层字节归调用方所有，读取器不得覆盖或循环使用。转录将其移交给
+   `ai.Part`，在重试、模型回退及并发读取期间只读。
    目前图片仅接受 JPEG / PNG / WebP，最多 15 张、单张 5 MiB、原始总量 20 MiB。
    Chat Completions、Responses 和 ChatGPT 订阅将图片按块编码为 data URL，Anthropic 将图片按块
    编码进 `source.data`，由 SDK 序列化 `output_config`（保留数字字段的原有编码），再经中间件替换请求体；均保留请求体的

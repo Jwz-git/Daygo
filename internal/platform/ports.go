@@ -48,6 +48,8 @@ type ApplicationLister interface {
 // Media decodes and probes frames in segments. The segment format is decided
 // (docs/decisions/recording-frame-segments-hevc.md); EncodeVideo stays
 // unimplemented until video composition is decided (docs/09 §9.8 #8).
+// Decoded frames belong to the caller. Implementations must not reuse or
+// mutate their backing arrays on subsequent or concurrent reads.
 type Media interface {
 	DecodeFrame(ctx context.Context, req DecodeRequest) ([]byte, error)
 	DecodeFrames(ctx context.Context, reqs []DecodeRequest) ([][]byte, error)
@@ -57,6 +59,8 @@ type Media interface {
 
 // AnalysisSegmentReader reads a sealed original MP4 with exactly the
 // requested number of video samples, subject to the request byte budget.
+// The returned bytes belong to the caller and must not be reused or mutated
+// by the implementation.
 type AnalysisSegmentReader interface {
 	ReadAnalysisSegment(ctx context.Context, segmentPath string, frameCount, maxBytes int) ([]byte, error)
 }

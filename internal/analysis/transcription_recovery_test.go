@@ -57,7 +57,7 @@ func TestTranscriptionSplitsAfterExplicitRequestLimit(t *testing.T) {
 			chain := ai.NewChain(entries, 0)
 			frames := framesAt(base, 91, 10*time.Second, nil)
 			s := &Service{cfg: Config{
-				Media: segmentReaderFixture{jpeg: make([]byte, 768<<10)}, Workers: 1, Providers: fakeChainSource{},
+				Media: segmentReaderFixture{jpegSize: 768 << 10}, Workers: 1, Providers: fakeChainSource{},
 				Language: func(context.Context) string { return "en" },
 			}}
 			observations, err := s.transcribe(t.Context(), chain, storage.Batch{}, frames)
