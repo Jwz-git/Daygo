@@ -112,7 +112,13 @@ func TestNativeSegmentAppendDecodeAndLegacyFallback(t *testing.T) {
 		f.Close()
 		t.Fatal(err)
 	}
-	f.Close()
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	original, err := os.ReadFile(legacyAbs)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// Probe legacy JPEG
 	legacyInfo, err := media.ProbeSegment(ctx, legacyRel)
@@ -131,8 +137,21 @@ func TestNativeSegmentAppendDecodeAndLegacyFallback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeFrame(legacy): %v", err)
 	}
-	if len(legacyData) < 4 || legacyData[0] != 0xFF || legacyData[1] != 0xD8 {
-		t.Fatalf("legacy JPEG decode did not return valid JPEG")
+	if !bytes.Equal(legacyData, original) {
+		t.Fatal("unbounded legacy JPEG did not preserve the original bytes")
+	}
+	legacyThumb, err := media.DecodeFrame(ctx, platform.DecodeRequest{
+		SegmentPath: legacyRel, MaxPixelSize: 16,
+	})
+	if err != nil {
+		t.Fatalf("DecodeFrame(legacy thumbnail): %v", err)
+	}
+	preview, err := jpeg.Decode(bytes.NewReader(legacyThumb))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := preview.Bounds().Size(); got != image.Pt(16, 16) {
+		t.Fatalf("legacy thumbnail size %v, want 16x16", got)
 	}
 
 	// Out of bounds frame index

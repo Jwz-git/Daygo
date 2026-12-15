@@ -104,7 +104,11 @@ G-host / G-native 失败限制原生接入与大规模 UI；核心状态机、fi
 只保留仍有效的关键证据；单次运行的命令输出见对应提交说明。
 
 - **原生内存门禁（macOS）**：`native/darwin/build.sh` 后运行
-  `DAYGO_NATIVE_MEMORY=1 go test -a ./internal/platform/darwin -run '^TestNative' -count=1 -v`。
+  `DAYGO_NATIVE_MEMORY=1 go test -a ./internal/platform/darwin -run '^TestNative|^TestScaledDecode' -count=1 -v`。
+  合成 1080p 分段逐帧改变色块，用不同帧的像素检查缩放前后的帧索引。
+  `TestNativeScaledDecodeMemory` 在写入进程外用 `/usr/bin/time -l` 测量峰值，每档独立启动 3 次、每次解码 120 帧，
+  要求 256 和 720 px 两档峰值中位数均低于同次原尺寸解码。一次本机测量的原尺寸、256、720 px
+  中位数分别为 15.59、13.78、14.36 MiB，仅比较同一构建的不同尺寸，无法推算版本间的整机节省量。
   解码夹具要求 300→600 次解码 footprint 增量 ≤5 MiB；writer 夹具要求 8→16 段后残留 writer ≤1、
   增量 ≤8 MiB。2026-10-20 修复前 writer 由 8 增至 16、footprint 298→600 MiB，修复后三进程增量 ≤0.6 MiB、
   writer 为 0。只证明匿名合成帧下的原生保留被消除，不是整个应用的内存预算。

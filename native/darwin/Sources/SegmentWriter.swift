@@ -30,6 +30,16 @@ final class SegmentWriter: @unchecked Sendable {
 
     private var active: ActiveSegment?
 
+    // Synthetic smoke tests append serially. Vary their pixels without
+    // repurposing reserved ABI fields or changing captured frames.
+    func syntheticImage(width: Int, height: Int) -> CGImage? {
+        let index = lock.withLock {
+            guard let active, active.width == width, active.height == height else { return 0 }
+            return active.frameCount
+        }
+        return createSyntheticImage(width: width, height: height, frameIndex: index)
+    }
+
     func isActiveSegment(fullPath: String) -> Bool {
         lock.lock()
         defer { lock.unlock() }
@@ -314,7 +324,7 @@ func createPlaceholderImage(width: Int, height: Int) -> CGImage? {
     return context.makeImage()
 }
 
-func createSyntheticImage(width: Int, height: Int, frameIndex: Int = 0) -> CGImage? {
+private func createSyntheticImage(width: Int, height: Int, frameIndex: Int) -> CGImage? {
     let colorSpace = CGColorSpaceCreateDeviceRGB()
     let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
     guard let context = CGContext(

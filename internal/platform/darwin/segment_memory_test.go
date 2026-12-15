@@ -23,6 +23,11 @@ import (
 func synthetic1080pSegment(t *testing.T) (platform.Media, string) {
 	t.Helper()
 	dir := t.TempDir()
+	return NewMedia(dir), writeSynthetic1080pSegment(t, dir)
+}
+
+func writeSynthetic1080pSegment(t *testing.T, dir string) string {
+	t.Helper()
 	if err := segmentCloseActive(); err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +42,7 @@ func synthetic1080pSegment(t *testing.T) (platform.Media, string) {
 	if err := segmentCloseActive(); err != nil {
 		t.Fatal(err)
 	}
-	return NewMedia(dir), rel
+	return rel
 }
 
 func TestNative1080pDecodeOwnershipAndConcurrentSegments(t *testing.T) {

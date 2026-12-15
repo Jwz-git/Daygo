@@ -388,7 +388,7 @@ func dg_frame_append(
     if requestPointer.pointee.synthetic_width > 0 && requestPointer.pointee.synthetic_height > 0 {
         let width = Int(requestPointer.pointee.synthetic_width)
         let height = Int(requestPointer.pointee.synthetic_height)
-        guard let img = createSyntheticImage(width: width, height: height, frameIndex: 0) else {
+        guard let img = SegmentWriter.shared.syntheticImage(width: width, height: height) else {
             return writeFailure(.invalidArgument, to: errorPointer)
         }
         let now = Date()

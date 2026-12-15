@@ -348,7 +348,7 @@ func segmentCloseActive() error {
 	return nil
 }
 
-func testFrameAppendSynthetic(recordingsDir string, width, height, frameIndex int) (platform.CaptureResult, error) {
+func testFrameAppendSynthetic(recordingsDir string, width, height, expectedIndex int) (platform.CaptureResult, error) {
 	dirBytes := []byte(recordingsDir)
 	dirData := C.CBytes(dirBytes)
 	if dirData == nil {
@@ -360,7 +360,6 @@ func testFrameAppendSynthetic(recordingsDir string, width, height, frameIndex in
 		struct_size:      C.uint32_t(C.sizeof_dg_frame_append_request_v1),
 		synthetic_width:  C.uint32_t(width),
 		synthetic_height: C.uint32_t(height),
-		reserved0:        C.uint32_t(frameIndex),
 		recordings_dir: C.dg_capture_string_view_v1{
 			data: (*C.uint8_t)(dirData),
 			len:  C.uint64_t(len(dirBytes)),
@@ -379,6 +378,9 @@ func testFrameAppendSynthetic(recordingsDir string, width, height, frameIndex in
 		return platform.CaptureResult{}, mapCaptureError(status, nativeError)
 	}
 
+	if int(result.frame_index) != expectedIndex {
+		return platform.CaptureResult{}, fmt.Errorf("synthetic frame: got index %d, want %d", result.frame_index, expectedIndex)
+	}
 	segmentRelPath := C.GoString(&result.segment_rel_path[0])
 	return platform.CaptureResult{
 		Outcome:     platform.CaptureWritten,
