@@ -4,12 +4,33 @@ package app
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"runtime"
 
+	"github.com/Jwz-git/Daygo/build"
 	"github.com/Jwz-git/Daygo/internal/platform"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
+
+// A nil Wails icon lets AppKit use CFBundleIconFile. Overriding it with the
+// embedded PNG keeps a second decoded image resident after the window closes.
+func desktopApplicationIcon(goos, executable string) []byte {
+	if goos != "darwin" {
+		return build.AppIcon
+	}
+	bin := filepath.Dir(executable)
+	contents := filepath.Dir(bin)
+	if filepath.Base(bin) != "MacOS" || filepath.Base(contents) != "Contents" || filepath.Ext(filepath.Dir(contents)) != ".app" {
+		return build.AppIcon
+	}
+	icon, err := os.Stat(filepath.Join(contents, "Resources", "iconfile.icns"))
+	if err != nil || !icon.Mode().IsRegular() || icon.Size() == 0 {
+		return build.AppIcon
+	}
+	return nil
+}
 
 func desktopWindowOptions(goos string) application.WebviewWindowOptions {
 	opts := application.WebviewWindowOptions{

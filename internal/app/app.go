@@ -16,7 +16,6 @@ import (
 	"sync/atomic"
 	"syscall"
 
-	"github.com/Jwz-git/Daygo/build"
 	"github.com/Jwz-git/Daygo/frontend"
 	"github.com/Jwz-git/Daygo/internal/agentbridge"
 	"github.com/Jwz-git/Daygo/internal/perf"
@@ -188,9 +187,10 @@ func Run() error {
 		}
 		windows.show()
 	}
+	executable, _ := os.Executable() // An unknown path uses the embedded icon.
 	host = application.New(application.Options{
 		Name:                        "Daygo",
-		Icon:                        build.AppIcon,
+		Icon:                        desktopApplicationIcon(goruntime.GOOS, executable),
 		Mac:                         application.MacOptions{ActivationPolicy: application.ActivationPolicyRegular},
 		Windows:                     application.WindowsOptions{DisableQuitOnLastWindowClosed: true},
 		Linux:                       application.LinuxOptions{DisableQuitOnLastWindowClosed: true, ApplicationID: "io.github.jwz-git.Daygo"},
