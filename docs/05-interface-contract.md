@@ -1514,7 +1514,7 @@ type ReplaceResult struct {
    可附带 JSON Schema；媒体由流水线经 `platform.Media` 准备，provider 不读路径或自行解码。
    目前图片仅接受 JPEG / PNG / WebP，最多 15 张、单张 5 MiB、原始总量 20 MiB。
    Chat Completions、Responses 和 ChatGPT 订阅将图片按块编码为 data URL，Anthropic 将图片按块
-   编码进 `source.data` 并经 SDK 中间件替换请求体（与原 SDK 编码逐字节一致）；均保留请求体的
+   编码进 `source.data`，由 SDK 序列化 `output_config`（保留数字字段的原有编码），再经中间件替换请求体；均保留请求体的
    `Content-Length`、独立重读与取消语义，不变更回退和重定向策略。
    Chat Completions 的正数 `MaxOutputTokens` 映射到 `max_completion_tokens`（包含推理
    tokens），0 时不发送该字段；不发送已弃用且不兼容 o 系列的 `max_tokens`。

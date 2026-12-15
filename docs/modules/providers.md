@@ -28,7 +28,7 @@
 |---|---|---|
 | Chat Completions | 图片按块编码，输出上限发 `max_completion_tokens`，0 时省略；完整请求地址、末尾斜杠与网关前缀经发送前规范化，旧记录不改写；不自动补 `/v1` | 既有协议有匿名 TLS 夹具与用户确认。分块编码仅有匿名测试，第三方兼容端是否接受新参数未核验（拒绝时返回 `invalid_request`，不重发） |
 | Responses | `input_text` / `input_image`、`max_output_tokens`、`text.format`；与 Chat 共用地址规范化与图片分块编码 | 既有协议有匿名 TLS 夹具与用户确认，分块编码仅有匿名测试 |
-| Anthropic | Messages 与模型列表共用地址规范化；图片按块编码进 `source.data`，经 SDK 中间件替换请求体，SDK 仍负责超时、响应与错误解析；wire Schema 把不支持的数值 / 长度 / 数组约束移入 description，本地仍按原始 Schema 校验；关闭 SDK 环境 / profile 默认凭据；结构化参数被拒按 `unsupported_feature` | 既有协议有匿名 TLS 夹具与用户确认；分块编码仅有匿名测试（与原 SDK 编码逐字节比对） |
+| Anthropic | Messages 与模型列表共用地址规范化；图片按块编码进 `source.data`，经 SDK 中间件替换请求体，SDK 负责结构化输出参数编码、超时、响应与错误解析；wire Schema 把不支持的数值 / 长度 / 数组约束移入 description，本地仍按原始 Schema 校验；关闭 SDK 环境 / profile 默认凭据；结构化参数被拒按 `unsupported_feature` | 既有协议有匿名 TLS 夹具与用户确认；分块编码仅有匿名测试（与原 SDK 编码逐字节比对） |
 | Gemini | Developer API `generateContent`，密钥放请求头；模型列表只保留支持 `generateContent` 的模型；时间线对符合覆盖与大小条件的分段默认发送原始 MP4，否则回退截图；媒体请求体按块编码（匿名 8 MiB 视频单次累计分配 34.1 → 8.0 MiB） | 匿名 HTTP 夹具与原生分段读取测试；**真实 Gemini 账户、真实模型解码与 Wails 闭环未验证** |
 | ChatGPT 订阅 | 官方 OSS 动态注册、PKCE / state / nonce / JWKS 校验、系统凭据 bundle、串行 refresh rotation、撤销与重授权；固定官方地址，不能经 API Key CRUD 创建或改写；图片复用 Responses 分块编码，SSE 兼容缺 Content-Type 的有效事件流；不发送不支持的输出预算字段；额度耗尽后持久暂停，用户显式恢复 | 11-30 用户确认真实账号授权与使用闭环，未覆盖图片分块编码；**长期调用与额度消耗未验收**，Windows 真机凭据未单独验证 |
 | 响应状态与用量 | 截断、拒绝、工具 / 暂停回合、失败 / 未完成状态与空白正文返回 `invalid_output`，不回显正文；token 终止带 `ai.ErrTokenLimit`，同一 Provider 不原样重试，回退链继续；用量未知为 nil、显式 0 保留；失败 attempt 只保留已知用量与请求模型 | 匿名协议矩阵（78 个子用例）；用户确认。缺失完成字段只兼容，不证明生成完整 |
@@ -105,10 +105,10 @@ fake 不证明外部服务或系统钥匙串可用。Secrets / 身份阻塞只�
   从 48.7 MiB 降至 84.9 KiB。另用独立进程编码、哈希同尺寸订阅请求，三轮进程峰值中位数
   从 52.2 降至 13.6 MiB，新旧请求字节数与 SHA-256 相同。以上均未联网，不代表整机或全应用降幅。
 - **Anthropic 图片编码**：`CGO_ENABLED=0 go test ./internal/ai/anthropic -run 'Upload|Stream' -bench '^BenchmarkUpload$' -benchtime=12x -count=3 -benchmem`
-  覆盖与原 SDK `MessageNewParams` 编码逐字节一致（混排、转义、三种 MIME、分块边界、结构化 Schema）、
-  请求长度、`GetBody` 重读、中途取消与错误分类。macOS arm64 上 15 个 400 KiB 合成图片，每次请求
-  Go 累计分配从约 78 MiB 降至约 91 KiB；独立进程三轮峰值从约 71.8 降至约 15.6 MiB，新旧请求
-  SHA-256 相同。未联网，不代表整机或全应用降幅。
+  对照 SDK `MessageNewParams` 字节，覆盖混排、转义、三种 MIME、分块边界、保留的 `minItems: 1`
+  和数值枚举，另测请求长度、`GetBody` 重读、中途取消与错误分类。macOS arm64 本地丢弃器对同一个
+  400 KiB 合成载荷重复引用 15 次，简单对象 Schema 下每请求累计分配中位数约 76.4 MiB → 92.2 KiB
+  （三轮，旧版用父提交的整包编码）。不含 15 个独立原始缓冲，不代表应用常驻内存降幅。
 - **真实钥匙串往返（可选，macOS）**：
   `DAYGO_KEYCHAIN_TEST=1 CGO_ENABLED=0 go test ./internal/platform/secrets -run '^TestBundleKeychainRoundTrip$' -count=1`
   在系统钥匙串写入、轮换、读回、删除随机测试条目。只证明 CLI 凭据存储，不证明已签名应用或 Windows。

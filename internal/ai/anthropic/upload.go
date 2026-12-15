@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 
+	anthropicsdk "github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
 
 	daygoai "github.com/Jwz-git/Daygo/internal/ai"
@@ -65,7 +66,11 @@ func newUpload(req daygoai.Request, model string, maxTokens int64) (*upload, err
 		if err != nil {
 			return nil, err
 		}
-		rest["output_config"] = map[string]any{"format": map[string]any{"type": "json_schema", "schema": schema}}
+		// Keep the SDK's encoding of json.Number values left in the wire
+		// schema (e.g. cards.minItems), even when no images are present.
+		rest["output_config"] = anthropicsdk.OutputConfigParam{
+			Format: anthropicsdk.JSONOutputFormatParam{Schema: schema},
+		}
 	}
 	fields, err := json.Marshal(rest)
 	if err != nil {

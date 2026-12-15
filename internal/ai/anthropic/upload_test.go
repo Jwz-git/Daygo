@@ -68,14 +68,23 @@ func TestUploadMatchesLegacySDKBody(t *testing.T) {
 	schema := &daygoai.OutputSchema{Name: "fixture", Strict: true, Schema: []byte(`{
 		"type":"object","properties":{"items":{"type":"array","minItems":2,"maxItems":5,
 		"items":{"type":"string","maxLength":9}}},"required":["items"],"additionalProperties":false}`)}
+	// cardsOutput keeps minItems=1 on the wire. Larger limits in the mixed
+	// fixture move to description before the SDK sees them.
+	cards := &daygoai.OutputSchema{Name: "daygo_cards", Strict: true, Schema: []byte(`{
+		"type":"object","properties":{"cards":{"type":"array","minItems":1,"items":{"type":"object"}}},
+		"required":["cards"],"additionalProperties":false}`)}
+	numbers := &daygoai.OutputSchema{Name: "numbers", Strict: true, Schema: []byte(`{
+		"type":"object","properties":{"n":{"type":"number","enum":[0,-1,2.5,1e-9]}}}`)}
 	cases := map[string]struct {
 		req       daygoai.Request
 		maxTokens int64
 	}{
-		"text only":           {daygoai.Request{Parts: []daygoai.Part{daygoai.TextPart("plain")}}, 4096},
-		"escapes":             {daygoai.Request{Parts: []daygoai.Part{daygoai.TextPart("<a & \"b\">\n \\")}}, 1},
-		"mixed and schema":    {daygoai.Request{Parts: []daygoai.Part{daygoai.TextPart("before"), image(daygoai.MediaJPEG, 1), daygoai.TextPart("between"), image(daygoai.MediaPNG, 2), image(daygoai.MediaWebP, 4097)}, Output: schema}, 8192},
-		"images back to back": {daygoai.Request{Parts: []daygoai.Part{image(daygoai.MediaJPEG, 3072), image(daygoai.MediaJPEG, 3073)}}, 100},
+		"cards":                   {daygoai.Request{Purpose: daygoai.PurposeCards, Parts: []daygoai.Part{daygoai.TextPart("cards")}, Output: cards}, 8192},
+		"numeric enum with image": {daygoai.Request{Parts: []daygoai.Part{image(daygoai.MediaJPEG, 2)}, Output: numbers}, 3072},
+		"text only":               {daygoai.Request{Parts: []daygoai.Part{daygoai.TextPart("plain")}}, 4096},
+		"escapes":                 {daygoai.Request{Parts: []daygoai.Part{daygoai.TextPart("<a & \"b\">\n \\")}}, 1},
+		"mixed and schema":        {daygoai.Request{Parts: []daygoai.Part{daygoai.TextPart("before"), image(daygoai.MediaJPEG, 1), daygoai.TextPart("between"), image(daygoai.MediaPNG, 2), image(daygoai.MediaWebP, 4097)}, Output: schema}, 8192},
+		"images back to back":     {daygoai.Request{Parts: []daygoai.Part{image(daygoai.MediaJPEG, 3072), image(daygoai.MediaJPEG, 3073)}}, 100},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -98,7 +107,7 @@ func TestUploadMatchesLegacySDKBody(t *testing.T) {
 				t.Fatalf("replay differs: %v", err)
 			}
 			if want := legacyBody(t, tc.req, "fixture-model", tc.maxTokens); !bytes.Equal(first, want) {
-				t.Fatalf("body mismatch\n got %s\nwant %s", first, want)
+				t.Fatalf("body mismatch: got %d bytes, want %d", len(first), len(want))
 			}
 		})
 	}
@@ -127,10 +136,10 @@ func TestGenerateStreamsKnownLengthReplayableBody(t *testing.T) {
 			t.Fatalf("replay differs: %v", err)
 		}
 		if r.Header.Get("Content-Type") != "application/json" || r.Header.Get("X-Api-Key") != "fixture-secret" {
-			t.Fatalf("headers = %v", r.Header)
+			t.Fatal("unexpected content type or authentication header")
 		}
 		if !bytes.Equal(first, legacyBody(t, req, "fixture-model", 4096)) {
-			t.Fatalf("unexpected body %s", first)
+			t.Fatal("streamed body differs from SDK encoding")
 		}
 		return context.Canceled
 	})}, "https://api.anthropic.com", "fixture-model", "fixture-secret")
@@ -197,9 +206,11 @@ func BenchmarkUpload(b *testing.B) {
 	for range 15 {
 		req.Parts = append(req.Parts, frame)
 	}
+	uploads := 0
 	client, err := NewClient(&http.Client{Transport: uploadTransport(func(r *http.Request) error {
+		uploads++
 		n, err := io.Copy(io.Discard, r.Body)
-		if err != nil || n != r.ContentLength {
+		if err != nil || n != r.ContentLength || n < int64(15*frame.Base64Len()) {
 			b.Fatal("incomplete upload")
 		}
 		return context.Canceled
@@ -209,8 +220,9 @@ func BenchmarkUpload(b *testing.B) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := client.Generate(b.Context(), req); err == nil {
-			b.Fatal("transport error was not returned")
+		before := uploads
+		if _, err := client.Generate(b.Context(), req); err == nil || uploads != before+1 {
+			b.Fatal("expected one full upload and a transport error")
 		}
 	}
 }
