@@ -47,19 +47,6 @@ func (c *Client) Generate(ctx context.Context, request daygoai.Request) (daygoai
 	if err := request.Validate(); err != nil {
 		return daygoai.Result{}, err
 	}
-	blocks := make([]anthropicsdk.ContentBlockParamUnion, 0, len(request.Parts))
-	for _, part := range request.Parts {
-		switch part.Kind() {
-		case daygoai.PartText:
-			blocks = append(blocks, anthropicsdk.NewTextBlock(part.Text()))
-		case daygoai.PartVideo:
-			return daygoai.Result{}, daygoai.NewError(daygoai.ErrorUnsupportedFeature, "provider protocol does not support video", 0, nil)
-		case daygoai.PartImage:
-			blocks = append(blocks, anthropicsdk.NewImageBlockBase64(
-				string(part.MediaType()), part.Base64(),
-			))
-		}
-	}
 	maxTokens := int64(request.MaxOutputTokens)
 	if maxTokens == 0 {
 		maxTokens = 4096
@@ -69,21 +56,15 @@ func (c *Client) Generate(ctx context.Context, request daygoai.Request) (daygoai
 			maxTokens = 8192
 		}
 	}
-	params := anthropicsdk.MessageNewParams{
-		MaxTokens: maxTokens,
-		Messages:  []anthropicsdk.MessageParam{anthropicsdk.NewUserMessage(blocks...)},
-		Model:     anthropicsdk.Model(c.model),
+	body, err := newUpload(request, c.model, maxTokens)
+	if err != nil {
+		return daygoai.Result{}, err
 	}
-	if request.Output != nil {
-		schema, err := outputSchema(request.Output.Schema)
-		if err != nil {
-			return daygoai.Result{}, err
-		}
-		params.OutputConfig = anthropicsdk.OutputConfigParam{
-			Format: anthropicsdk.JSONOutputFormatParam{Schema: schema},
-		}
-	}
-	message, err := c.client.Messages.New(ctx, params)
+	// The SDK still derives its non-streaming timeout from these fields and
+	// parses the response; the middleware replaces the marshalled placeholder
+	// with the streamed body so image base64 is never held in memory whole.
+	params := anthropicsdk.MessageNewParams{MaxTokens: maxTokens, Model: anthropicsdk.Model(c.model)}
+	message, err := c.client.Messages.New(ctx, params, option.WithMiddleware(body.middleware()))
 	if err != nil {
 		return daygoai.Result{}, mapError(ctx, err, request.Output != nil)
 	}
