@@ -1,6 +1,6 @@
 # plan — 计划与提醒
 
-> 公共执行规则和门禁见 [09](../09-roadmap.md)，字段级契约唯一出处是 [05](../05-interface-contract.md)。
+> 公共执行规则和门禁见 [09](../09-roadmap.md)，接口语义的唯一出处是 [05](../05-interface-contract.md)。
 
 ## 用户结果与范围
 
@@ -16,7 +16,7 @@
 
 ## 当前状态与证据
 
-实现进度：**部分实现**。“用户确认”指 10-13 的用户确认验收（无逐项记录，见
+实现进度：**部分实现**。“用户确认”指截至 2026-12-16 的用户确认验收（无逐项记录，见
 [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)）。
 
 | 能力 | 当前实现 | 验证与未验证边界 |
@@ -28,7 +28,7 @@
 | 提醒 | `internal/app/plan_reminder.go`：读写实例上的对账循环（2 分钟 + 写入后立即唤醒）；开始通知 `plan-start-*`；进行中分心 ≥ `planDistractionMinMinutes`（10）且 ≥ 已过时长 `planDistractionShare`（25%）弹一次；当日分心超目标上限当天弹一次；提醒状态只在进程内，重启后已发的分心提醒可能再出现一次；分心来自已分析卡片，滞后一个分析批次 | 开始 / 取消 / 幂等 / 阈值 / 当日上限夹具；用户确认 |
 | 通知能力 | `GetCapabilities.features.notifications` 区分实现与授权，仅数据库已打开且平台 / 构建有原生投递时广告；不可用时禁用提醒编辑并显示九语言说明，新计划默认不提醒，既有偏好保留；投递端口与 daily 共用（macOS `UNUserNotificationCenter`，Windows C++/WinRT toast，见 [通知决策](../decisions/notifications-journal-reminder.md)、[Windows 决策](../decisions/notifications-windows-toast.md)） | 两平台真实授权与送达 10-13 用户确认 |
 | 前端 | `api/plan.ts`、`stores/plan.ts`（当日 + 周视图各日，订阅 `plan:updated` / `timeline:updated` / `goal:updated`，周请求按周与日版本隔离，迟到响应不覆盖较新事件；隐藏窗口时合并同日失效，恢复只补读受影响日期）、`PlanPanel.vue` / `PlanBlockForm.vue` / `PlanBlockPopover.vue`、`planLayout.ts`（`planLanes` 分道、`planPhase` 阶段，夹具 `frontend/tests/plan.test.ts`）、九语言 `timeline.plan` / `native.plan` | 前端夹具；用户确认。11-21 隐藏期合并只有匿名 Wails 夹具 |
-| macOS 状态栏 | 12-02 起状态栏面板最多显示三条今日计划并可勾选；写入在同一 SQL 更新中核对计划所属逻辑日与原状态；已完成项按实际完成时间倒序，折叠入口定位时间线计划区 | 见 [recording](recording.md#当前状态与证据) 状态栏行，**未经用户确认** |
+| macOS 状态栏 | 12-02 起状态栏面板最多显示三条今日计划并可勾选；写入在同一 SQL 更新中核对计划所属逻辑日与原状态；已完成项按实际完成时间倒序，折叠入口定位时间线计划区 | 见 [recording](recording.md#当前状态与证据) 状态栏行，经 12-16 用户确认 |
 
 **已知局限**：派生分钟与分心提醒依赖已分析卡片，上游空闲采样与模型识别误差不由聚合夹具消除（AUD-01 / 08）。
 
@@ -69,5 +69,4 @@
 - **能力门禁**：`go test ./internal/platform/darwin -run TestNotificationsUnavailableWithoutAppBundle -count=1`
   只证明无 bundle 时不广告通知，不证明授权或投递。
 - **前端**：`npm --prefix frontend run test:unit` 含 `plan.test.ts`、store 事件 / 迟到响应 / 隐藏合并夹具与 `PlanBlockForm` SSR 夹具（SSR 不证明真实视觉）。
-- **用户确认**：10-13 确认计划增删改、完成 / 跳过、派生分钟与日 / 周时间线、真实 Wails 写入、CLI / MCP / socket / chat 往返及两平台通知授权与送达。
-- **未验证**：12-02 状态栏计划勾选的真实宿主表现；拖放在 WKWebView 中的行为；实际通知投递耗时。
+- **未测量**：实际通知投递耗时。

@@ -48,14 +48,16 @@
 
 `docs/decisions/<module>-<topic>.md` 记录候选方案、实验证据、已定边界与回退路径；无验证证据不标「已决定」。
 
+决策记录不单独标注验收状态：已实现能力的用户确认范围（最近一次截至 2026-12-16）与签名材料的证据边界统一见
+[09 §9.1.1](09-roadmap.md#911-本轮验收记录与证据边界)。文中旧日期的失败 / 跳过 / 未运行结果是历史记录，不倒填为通过。
+
 ### 宿主、捕获与存储
 
 | 决策 | 状态 | 摘要 |
 |---|---|---|
 | [Wails v3 GA 宿主迁移](decisions/wails-v3-migration.md) | 已落盘 | Wails v3.1.0 + Go 1.26.10 宿主迁移边界、验证与回退 |
 | [常驻宿主退出模型](decisions/lifecycle-quit-model.md) | 已决定并实现 | 关窗留后台、真退出、更新 / 关机意图、Dock 偏好与状态栏恢复 |
-| [屏幕截屏：单次调用契约与原生 ABI](decisions/recording-screen-capture.md) | 契约已冻结 | 跨平台原始规格、Go `Capture` 契约、C ABI v1 与真机门禁 |
-| [屏幕截屏 v2：macOS 实现与上层调用](decisions/recording-screen-capture-v2.md) | 有限实现 | Swift / cgo 路径、调用不变量、错误处理与 recorder 接入边界 |
+| [屏幕截屏：单次调用契约、原生 ABI 与 macOS 实现](decisions/recording-screen-capture.md) | 已决定并实现 | 单次调用契约、分段 / 单图交付、调用不变量与错误分类、C ABI、macOS Swift / cgo 实现与门禁 |
 | [屏幕录制授权：弹框 + 跳设置 + 提示重启](decisions/recording-screen-recording-permission.md) | 有限实现 | preflight / request / 跳设置 ABI、前端闸门与重启生效 |
 | [跨平台应用身份解析与 ABI](decisions/recording-application-picker.md) | 有限实现 | `.app` / `.exe` 选择器、独立 Go 端口、ABI 2.1 图标与平台 ID 回查 |
 | [屏幕截屏（Windows）：DXGI/WGC 实现与限制](decisions/recording-screen-capture-windows.md) | 已实现并确认验收 | DXGI/WGC、应用身份、系统事件 / 通知区、安装升级与证据边界 |
@@ -111,7 +113,7 @@
 
 ### 1.1 Daygo 是什么
 
-Daygo 是一个面向 macOS 与 Windows（并规划支持 Linux）的常驻后台 Agent：按间隔离散截取当前系统主显示器，分批交给用户配置的 LLM 分析，自动整理成时间线、每日站会摘要与每周复盘。
+Daygo 是一个面向 macOS、Windows 与 Linux（GNOME 46 试点）的常驻后台 Agent：按间隔离散截取当前系统主显示器，分批交给用户配置的 LLM 分析，自动整理成时间线、每日站会摘要与每周复盘。
 
 三条产品前提决定整体架构：
 
@@ -119,42 +121,13 @@ Daygo 是一个面向 macOS 与 Windows（并规划支持 Linux）的常驻后�
 2. **零手工记录**：无需手动启停计时器或打标签，时间线由后台捕获与分批分析生成。
 3. **常驻而非普通窗口应用**：关闭主窗口后捕获必须继续，对宿主框架与生命周期提出核心约束（见 [风险 C-1](10-risks.md#c-1宿主无法承载后台-agent)）。
 
-### 1.2 技术栈与分层
+### 1.2 分层与现状
 
-```text
-Vue 3 + TypeScript
-        ↓ 生成的 Wails v3 绑定
-internal/app                仅此层知道 Wails
-        ↓
-Go services                 analysis / ai / insight / chat / recorder
-        ↓
-Go foundation               storage / settings / domain / timeutil
-        ↓ 端口接口
-internal/platform           Capture / Media / System / Secrets / Updater / Notifications
-        ↓
-平台适配层                   唯一接触系统能力的地方（darwin / windows / linux / fake）
-```
+技术分层与依赖规则见 [02 §2.1–2.2](02-architecture.md#21-模块图)：Go 拥有全部可移植业务逻辑与唯一的
+SQLite 写连接，平台适配层只实现 [06](06-native-integration.md) 冻结的端口契约。各能力的实现与验证现状
+以 [09 §9.1](09-roadmap.md#91-模块总表) 为准；未实现能力的接口形状提前定义在 [05](05-interface-contract.md)。
 
-Go 拥有全部可移植业务逻辑与唯一的 SQLite 写连接；平台适配层严格实现 [06](06-native-integration.md) 冻结的端口契约。
-
-### 1.3 能力范围
-
-项目按渐进式开发：不以版本号分期划定交付范围，各能力只按实现与验证状态描述。
-
-| 能力 | 状态 | 说明 |
-|---|:--:|---|
-| 自动时间线（日 / 周视图、帧回放、编辑与重处理） | 部分实现 | 主界面 |
-| 每日回顾（工作流、站会摘要、日记、目标与提醒） | 部分实现 | |
-| 每周回顾（周图表、专注分析与分类占比） | 部分实现 | |
-| 设置（外观、九语言、AI Provider、存储、隐私与更新） | 部分实现 | |
-| 计划时间块与开始 / 分心提醒 | 部分实现 | 随 `plan` 接入时间线检查器 |
-| 自然语言问答（Chat） | 部分实现 | 多会话问答与沙箱内受控编辑，见 [modules/chat](modules/chat.md) |
-| 导出 Markdown | 未实现 | 尚未排期 |
-| CLI / MCP / `agent.sock` 写入通道 | 部分实现 | 基础实现已落盘，见 [05 §5.9](05-interface-contract.md#59-b6对外接口) |
-
-未实现能力的接口形状提前定义在 [05](05-interface-contract.md)，确保后续补做时不破坏现有数据模型。
-
-### 1.4 关键设计决策
+### 1.3 关键设计决策
 
 | 决策项 | 选择 | 原因 |
 |---|---|---|
@@ -168,7 +141,7 @@ Go 拥有全部可移植业务逻辑与唯一的 SQLite 写连接；平台适配
 | 帧像素传输 | HTTP 资源而非 JSON | 原生获得流式传输、缓存与懒加载 |
 | 多语言策略 | `zh-CN` 为默认与类型源，`en` 回退，共 9 种语言 | `vue-tsc` 与单测在编译/测试期拦截缺键与漏译 |
 
-### 1.5 身份标识
+### 1.4 身份标识
 
 下列值随首个公开版本发布后**不可随意更改**——改动会让用户重新授权屏幕录制并与已有数据失联：
 

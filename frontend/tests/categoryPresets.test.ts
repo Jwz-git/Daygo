@@ -7,7 +7,6 @@ import {
   PROFESSION_PRESETS,
   PROFESSION_PRESET_IDS,
   presetRows,
-  professionPreset,
 } from '../src/lib/categoryPresets'
 import { loadLocale } from '../src/locales'
 
@@ -48,7 +47,6 @@ test('presets are Dayflow\'s seven roles, each ending with Distraction and Perso
   assert.deepEqual(PROFESSION_PRESETS.map((preset) => preset.id), [...PROFESSION_PRESET_IDS])
   assert.deepEqual(Object.keys(DAYFLOW_NAMES), [...PROFESSION_PRESET_IDS])
   for (const preset of PROFESSION_PRESETS) {
-    assert.equal(professionPreset(preset.id), preset)
     const keys = preset.categories.map((category) => category.key)
     assert.equal(new Set(keys).size, keys.length, `${preset.id} repeats a key`)
     assert.deepEqual(keys.slice(-2), ['distraction', 'personal'], `${preset.id} tail`)

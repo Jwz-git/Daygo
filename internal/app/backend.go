@@ -729,7 +729,7 @@ func (b *Backend) GetCapabilities() (CapabilitiesDTO, error) {
 // features lists the feature flags this build can honestly advertise. A feature
 // appears only when its bindings exist and return real results; the frontend
 // decides what to render from this list rather than probing calls and
-// interpreting failures (docs/05 §5.2.1).
+// interpreting failures (docs/05 §5.5.1).
 func (b *Backend) features() []string {
 	features := []string{"settings"}
 	if b.storage != nil {

@@ -71,10 +71,6 @@ export function hasTimelineDayBinding(): boolean {
   )
 }
 
-export function hasTimelineSearchBinding(): boolean {
-  return typeof backend()?.SearchCards === 'function'
-}
-
 export function getTimelineActionAvailability(): TimelineActionAvailability {
   const current = backend()
   return {

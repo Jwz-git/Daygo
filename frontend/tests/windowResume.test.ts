@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { pageHoldReason, registerWindowView, registerWindowPlayer, restoreWindow, trackWindowAction,
-  takeRestoredCardID, takeRestoredPlayer, windowSnapshot, windowSnapshotOrHold } from '../src/lib/windowResume'
+  takeRestoredCardID, takeRestoredPlayer, windowSnapshotOrHold } from '../src/lib/windowResume'
+
+// A hold reason means the page has no restorable snapshot yet.
+function windowSnapshot() {
+  const result = windowSnapshotOrHold()
+  return typeof result === 'string' ? null : result
+}
 
 test('only a ready timeline with a matching player supplies a bounded resume snapshot', () => {
   assert.equal(windowSnapshot(), null)

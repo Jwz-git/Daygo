@@ -1,7 +1,7 @@
 # 02 架构设计
 
-> 本文定义模块边界、依赖方向和目录结构。**接口的字段级细节以
-> [05 接口契约](05-interface-contract.md) 为准**；两者冲突时以 05 为规范并同步修正本文。
+> 本文定义模块边界、依赖方向和目录结构。**接口语义以 [05 接口契约](05-interface-contract.md)
+> 为准**，方法签名与 DTO 字段形状以 `internal/app` 代码与生成绑定为准；两者冲突时以 05 为规范并同步修正本文。
 
 开发执行按 [功能模块](09-roadmap.md#91-模块总表) 组织；本页的模块图描述技术依赖。
 功能模块各自交付必要的 service、storage、app 与 UI 切片，不为匹配执行册移动现有目录。
@@ -30,7 +30,7 @@ flowchart TD
             AIM["ai — provider 注册表、路由、重试"]
             INSIGHT["insight — 时间线、每日、每周"]
             CHAT["chat — 应用内对话式 agent：问答与沙箱内受控编辑（已部分实现）"]
-            AGENT["agent — CLI 只读查询 / agentbridge 写入通道 / MCP 工具面（基础实现）"]
+            AGENT["agent — CLI 读写 / agentbridge 写入通道 / 本机共享 HTTP 与 stdio MCP 工具面"]
         end
         subgraph FOUND["foundation"]
             direction TB
@@ -126,6 +126,8 @@ Daygo/
 │   ├── settings/                    ★ app_settings 之上的类型化访问与规范化
 │   ├── ai/                          ★ provider 抽象、重试 / 回退、结构化输出、连接探针
 │   │   ├── openai/ anthropic/       ★ 三协议客户端（Chat Completions / Responses / Messages）
+│   │   ├── gemini/                  ★ Gemini 客户端与 MP4 分段流式上传
+│   │   ├── chatgpt/                 ★ ChatGPT 订阅 OAuth 生命周期（不经 Wails 暴露令牌）
 │   │   ├── factory/                 ★ 按协议构造客户端
 │   │   ├── prompts/                 ☐（提示词骨架当前在 consumers 侧）
 │   │   └── jsonrepair/              ☐ 畸形 JSON 恢复（当前在 structured.go 内）
@@ -134,12 +136,15 @@ Daygo/
 │   │   ├── fake/                    ★ Capture / System 的确定性实现，全平台可跑
 │   │   ├── platformtest/            ★ fake 与真实适配层共用的契约套件
 │   │   ├── secrets/                 ★ fake、macOS Keychain、Windows Credential Manager、Linux Secret Service
-│   │   ├── mediafile/               ★ Media 实现：从录制目录读单帧 JPEG
+│   │   ├── mediafile/               ★ 可移植 Media 实现：读单帧 JPEG；已收尾 MP4 分段的完整性校验与原始字节读取
+│   │   ├── pixels/                  ★ 与平台无关的像素变换（缩放）
 │   │   ├── factory/                 ★ 按平台组装适配器
 │   │   ├── updateconfig/            ★ 发布参数：appcast FeedURL 与 Ed25519 公钥（私钥在钥匙串 / CI）
 │   │   ├── darwin/                  ★ cgo → ScreenCaptureKit（+ System / 状态栏 ABI）
-│   │   └── windows/                 ★ cgo → DXGI / WGC、应用身份、系统事件与通知区（有限真机 smoke）
+│   │   ├── windows/                 ★ cgo → DXGI / WGC、应用身份、系统事件与通知区（有限真机 smoke）
+│   │   └── linux/                   ★ GNOME 46 扩展截图试点、FFmpeg 分段与 JPEG 回退、XDG 应用列表（System 未实现）
 │   ├── timeutil/                    ★ 凌晨 4 点逻辑日、时钟串派生、周边界（周一 4 点对齐）
+│   ├── perf/                        ★ 显式开启（`DAYGO_PERF_OUTPUT`）的有界、无内容捕获性能诊断
 │   ├── domain/                      ★ 共享类型（cards），无行为
 │   ├── analysis/                    ★ 两阶段分析流水线：分批、提示词、schema、空闲判定、重处理
 │   ├── insight/                     ★ 卡片派生的只读视图：weekly / weekly_detail / standup
@@ -151,13 +156,14 @@ Daygo/
 │   ├── agentread/                   ★ 外部只读接口：只读组装与绑定同形的 timeline/card/daily/weekly JSON（CLI 与 mcp 共用）
 │   ├── agentcli/                    ★ 主二进制 CLI 子命令（读库只读；写经 socket）
 │   ├── agentbridge/                 ★ 0600 socket、服务端写门禁与来源审计
-│   ├── mcp/                         ★ stdio 五读六写工具面（见 05 §5.9.3）
+│   ├── mcp/                         ★ 本机共享 Streamable HTTP 与 stdio，六读十一写工具面（见 05 §5.9.3）
 │   └── telemetry/                   ☐
 │
-├── native/                          ★ 原生实现，两平台共用一份 C ABI
+├── native/                          ★ 原生实现；macOS / Windows 共用一份 C ABI
 │   ├── include/daygo_capture.h      ABI v1 的唯一事实来源
 │   ├── darwin/Sources/ + build.sh   Swift + ScreenCaptureKit（+ 状态栏 / 应用枚举）
-│   └── windows/Sources/ + build.ps1 C++ + DXGI / WGC，另有 smoke.cpp
+│   ├── windows/Sources/ + build.ps1 C++ + DXGI / WGC，另有 smoke.cpp
+│   └── linux/gnome-extension/       GNOME 46 配套截图扩展（不走 C ABI，经有界 PNG 桥返回主屏像素）
 │
 ├── scripts/                         ★ 构建与门禁脚本；含 Windows NSIS 模板与验收入口（清单见 scripts/README.md）
 ├── frontend/                        ★ Vue 3 + TypeScript（内部结构见 05 §5.5.5）
@@ -177,7 +183,8 @@ Daygo/
 参考数据库至少要覆盖三个变体：典型安装、含边界数据的安装（跨午夜卡片、DST 当天、
 空闲整天、脱敏帧）、空数据库。
 
-`native/` 下两个平台实现同一个 `dg_capture_once`，共用 `native/include/daygo_capture.h`。
+`native/` 下 macOS / Windows 两个平台实现同一个 `dg_capture_once`，共用 `native/include/daygo_capture.h`；
+Linux 不链接该 ABI，由 GNOME 扩展提供截图、Go 侧 `internal/platform/linux` 负责编码与落盘。
 **ABI 只有一份**：任何一侧新增字段都要同时满足头文件里的 `static_assert` 布局断言。
 
 ## 2.5 前端约定

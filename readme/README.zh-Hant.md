@@ -6,6 +6,7 @@
   <a href="https://github.com/Jwz-git/Daygo/releases/latest"><img src="https://img.shields.io/github/v/release/Jwz-git/Daygo?style=flat-square&color=F3854B&label=%E7%89%88%E6%9C%AC" alt="最新正式版本" /></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-333333?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+" />
   <img src="https://img.shields.io/badge/Windows-11%2024H2%2B-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows 11 24H2+" />
+  <img src="https://img.shields.io/badge/Ubuntu-24.04-E95420?style=flat-square&logo=ubuntu&logoColor=white" alt="Ubuntu 24.04" />
   <a href="../LICENSE"><img src="https://img.shields.io/badge/license-MIT-6E7DF7?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Go%20%C2%B7%20Wails%203%20%C2%B7%20Vue%203-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go · Wails 3 · Vue 3" />
 </p>
@@ -22,7 +23,7 @@
 
 <p align="center"><strong>零手動打卡，自動記錄螢幕工作，回顧看得清每一天。</strong></p>
 
-Daygo 是面向 **macOS** 與 **Windows** 的本地優先工作記錄與覆盤工具。它在背景按間隔離散擷取主顯示器，交由你自選的 AI 整理成**自動時間軸、每日站會覆盤、每週回顧與計畫提醒**——無需手動啟停計時器，也不依賴第三方雲端帳號。
+Daygo 是面向 **macOS**、**Windows** 與 **Linux** 的本地優先工作記錄與覆盤工具。它在背景按間隔離散擷取主顯示器，交由你自選的 AI 整理成**自動時間軸、每日站會覆盤、每週回顧與計畫提醒**——無需手動啟停計時器，也不依賴第三方雲端帳號。
 
 <p align="center"><b>離散截圖 · 本機儲存 · 自選 AI（含本機模型） · 九種介面語言</b></p>
 
@@ -69,8 +70,8 @@ Daygo 是面向 **macOS** 與 **Windows** 的本地優先工作記錄與覆盤�
 
 | 能力 | 說明 |
 |---|---|
-| 背景常駐 | 關閉主視窗後繼續錄製（macOS 同步隱藏 Dock 執行標記），隨時從 macOS 狀態列或 Windows 通知區域喚回 |
-| 暫停與系統事件 | 支援暫停 15 / 30 / 60 分鐘或一直暫停，定時暫停到期自動恢復；睡眠、鎖定螢幕、螢幕保護自動暫停；手動關閉錄製後不會被系統事件重啟 |
+| 背景常駐 | 關閉主視窗後繼續錄製（macOS 同步隱藏 Dock 執行標記），隨時從 macOS 狀態列、Windows 通知區域或 Linux 系統匣喚回 |
+| 暫停與系統事件 | 支援暫停 15 / 30 / 60 分鐘或一直暫停，定時暫停到期自動恢復；睡眠、鎖定螢幕、螢幕保護自動暫停（macOS / Windows）；手動關閉錄製後不會被系統事件重啟 |
 | 截圖與儲存 | 間隔 1 / 5 / 10 / 20 / 30 / 60 秒（預設 10 秒）；高度 720 / 1080 px（預設 1080）；支援磁碟佔用上限與整段清理，Windows 支援遷移錄製目錄 |
 | 多協議 AI 與回退 | API Key 支援 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Google Gemini（符合條件的完整已收尾 MP4 分段優先直傳，否則回退截圖）；另支援 ChatGPT 訂閱授權；單服務多模型與有序回退鏈 |
 | 計畫與系統通知 | 支援今日計畫時間區塊與完成標記；macOS / Windows 支援每日日記提醒、計畫開始與分心系統通知 |
@@ -110,7 +111,7 @@ Daygo 是面向 **macOS** 與 **Windows** 的本地優先工作記錄與覆盤�
 - **全部資料留在本機**：截圖分段、時間軸、日記、計畫、設定與 SQLite 資料庫皆儲存在你的裝置上。Daygo 沒有自有後端、帳號系統或雲端同步。
 - **去向由你決定**：螢幕資料離開裝置的唯一路徑是你明確設定的 AI 服務。搭配相容的本機模型時分析可完全於本機完成；第三方服務依其隱私權政策處理資料。
 - **應用屏蔽 + 前景脫敏雙保護**：被屏蔽應用會從截圖中排除；當被屏蔽應用位於前景時，Daygo 僅儲存脫敏預留影格。兩層保護始終同時生效。
-- **系統憑證儲存，唯寫不讀**：API Key 與 ChatGPT 訂閱授權憑證僅存於系統憑證庫（macOS 鑰匙圈 / Windows Credential Manager），介面與綁定層無法讀取明文，也不寫入資料庫、`localStorage` 或錯誤訊息。
+- **系統憑證儲存，唯寫不讀**：API Key 與 ChatGPT 訂閱授權憑證僅存於系統憑證庫（macOS 鑰匙圈 / Windows Credential Manager / Linux Secret Service），介面與綁定層無法讀取明文，也不寫入資料庫、`localStorage` 或錯誤訊息。
 
 記錄採用**離散截圖**而非連續螢幕錄製串流。使用分析與當機回報預設關閉（回報消費者尚未實作）。移除安裝不會刪除你的使用者資料與憑證。完整邊界見 [隱私與安全](../docs/07-privacy-security.md)。
 

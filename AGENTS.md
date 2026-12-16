@@ -20,19 +20,14 @@ Daygo 是一个本地优先的常驻桌面后台 Agent：按间隔离散截取�
 - **新项目边界**：不承接任何既有产品的数据、身份或对外契约。
 - **渐进式开发**：能力按切片持续接入，不以版本号分期划定交付范围；文档只按实现与验证状态描述各能力。
 - **技术基线**：日常开发分支 `test` 使用 Go 1.26.10（以 [`go.mod`](go.mod) 为准）、Wails `v3.1.0` 与 Vue 3 + TypeScript；`main` 为稳定分支。
-- **平台定位**：macOS 为当前主线开发平台；Windows（x64）与 Linux 为已排期的一等发布目标。
-  - Windows 已实现 DXGI/WGC 截图、分段编码降级、应用身份、系统事件、通知区、Credential Manager、`LockFileEx`、录制目录迁移、原生通知与 NSIS 打包链路。
-  - Linux 已验证 arm64 宿主构建（GTK4 / WebKitGTK 6.0）与 `secret-tool` 密钥适配；已接入 GNOME 46 配套扩展离散截图试点、XDG 应用列表、Wails 托盘恢复入口与 Ubuntu 24.04 `.deb` 打包，均未经真实桌面验收；System 仍为 `nil`，其它桌面 / X11 捕获未实现（[Linux 决策](docs/decisions/recording-screen-capture-linux.md)）。
-  - 各平台真机能力均须遵守 G-host / G-native 验收门禁，缺可复核记录时不得宣称「已支持」。
+- **平台定位**：macOS 为主线开发平台；Windows（amd64 / arm64）与 Linux（GNOME 46 试点，Ubuntu 24.04 `.deb`）为一等发布目标。各平台已实现与未实现的能力见 [`docs/06-native-integration.md`](docs/06-native-integration.md) 与 [`docs/modules/recording.md`](docs/modules/recording.md)；Linux System 仍为 `nil`。真机能力须遵守 G-host / G-native 门禁，缺可复核记录时不得宣称「已支持」。
 - **文档与事实权威**：
-  - 实现与验证现状以 [`docs/09-roadmap.md §9.1`](docs/09-roadmap.md#91-模块总表) 为准，细节见 `docs/modules/<module>.md`；跨界接口以 [`docs/05-interface-contract.md`](docs/05-interface-contract.md) 为准。
+  - 实现与验证现状以 [`docs/09-roadmap.md §9.1`](docs/09-roadmap.md#91-模块总表) 为准，细节见 `docs/modules/<module>.md`；跨界接口以 [`docs/05-interface-contract.md`](docs/05-interface-contract.md) 为准（方法签名与 DTO 字段形状以 `internal/app` 代码与生成的 `frontend/bindings` 为准，05 只记录名字看不出的语义）。
   - `docs/01`–`10` 是设计规格，不代表全部目标已实现；文档与代码冲突时，**以当前代码和可复现实验为准，并在同一 commit 内同步修正文档**。
-- **历史验收与证据边界**：
-  - 2026-10-13 用户确认此前仍待验收的已实现能力（范围为 `test` 的 `bf49b34` 工作树及此前能力，含 09-26 后增量、真实 Wails / Provider / 外部客户端闭环、两平台通知、Windows 目录迁移、安装升级、长期观察及原待验收的 G-native 发布身份）全部验收完成，未附逐项运行记录；统一证据见 [`docs/09-roadmap.md §9.1.1`](docs/09-roadmap.md#911-本轮验收记录与证据边界)。
-  - **历史验收不自动覆盖后续增量**；10-13 之后的新改动须独立验证。未实现功能与待定设计保持原状态；自动化失败 / 跳过 / 未运行记录不改写为通过；Developer ID / 公证 / Authenticode 材料与产物签名未在文档同步中独立核验。
+- **验收与证据边界**：用户确认验收（最近一次截至 2026-12-16 / `c8d8c9c`）的范围、日期与限制只在 [`docs/09-roadmap.md §9.1.1`](docs/09-roadmap.md#911-本轮验收记录与证据边界) 维护，均无逐项运行记录。**历史验收不自动覆盖后续增量**，之后的改动须独立验证；未实现功能与待定设计保持原状态；自动化失败 / 跳过 / 未运行记录不改写为通过；Developer ID / 公证 / Authenticode 材料与产物签名未独立核验。
 - **待定设计（[`docs/09-roadmap.md §9.8`](docs/09-roadmap.md#98-待定设计清单)）**：
-  - 屏幕捕获 API、钥匙串访问、HEVC 分段、自动更新链路等已在 `docs/decisions/` 落定；仍标「待定设计」的项（如平台适配最终形态、系统事件订阅等）在决策落盘前**不要按单一候选大规模实现**，也不要删除其它候选路径。
-  - 业务代码只面向 `internal/platform` 端口接口编写；实现放入既有适配包（如 `darwin`、`windows`、`secrets`、`fake`），不把规划目录写成现状，不把可移植逻辑写进平台适配层。
+  - 屏幕捕获 API、钥匙串访问、HEVC 分段、自动更新链路等已在 `docs/decisions/` 落定；仍标「待定设计」的项（如平台适配最终形态、系统事件订阅选型汇总等，部分已有 macOS / Windows 实现但决策记录未落盘）在决策落盘前**不要按单一候选大规模实现**，也不要删除其它候选路径。
+  - 业务代码只面向 `internal/platform` 端口接口编写；实现放入既有适配包（如 `darwin`、`windows`、`linux`、`secrets`、`fake`），不把规划目录写成现状，不把可移植逻辑写进平台适配层。
 
 ---
 
@@ -40,20 +35,7 @@ Daygo 是一个本地优先的常驻桌面后台 Agent：按间隔离散截取�
 
 模块是协作与验收单位，可并行推进；依赖精确到具体能力（[`docs/09-roadmap.md §9.3`](docs/09-roadmap.md#93-能力接入表)），共享能力独立验收即可接入。
 
-| 模块 | 用户结果与职责 | 状态边界 |
-|---|---|---|
-| `recording` | 常驻录制、授权、暂停、系统事件、隐私屏蔽与分段恢复 | 部分实现 |
-| `providers` | AI 配置（API Key / ChatGPT 订阅）、密钥、多模型回退链与试测 | 部分实现 |
-| `timeline` | 自动时间线、分类、帧条回放、编辑、重处理与卡片合并 | 部分实现 |
-| `daily` | 每日摘要、工作流、日记、目标与提醒通知 | 部分实现 |
-| `weekly` | 周时长、专注分析、分类占比与 Token 图表（不等待 daily） | 部分实现 |
-| `data` | 数据库基础、实例锁、备份恢复、磁盘上限与诊断 | 部分实现 |
-| `preferences` | 外观、九语言 i18n、通用设置容器与前端基础接入 | 部分实现 |
-| `delivery` | 签名身份、首次引导、安装器与 Sparkle / WinSparkle 更新 | 部分实现 |
-| `plan` | 今日计划时间块、完成标记与开始 / 分心系统通知 | 部分实现 |
-| `agent` | CLI 查询、`agent.sock` 受控写入、共享 HTTP 与 stdio MCP | 部分实现 |
-| `chat` | 应用内自然语言问答与沙箱内受控编辑 | 部分实现 |
-| `play` | 由当日 / 当周卡片生成的拼岛休闲小游戏 | 仅策划案，未开始 |
+模块共 12 个：`recording`、`providers`、`timeline`、`daily`、`weekly`、`data`、`preferences`、`delivery`、`plan`、`agent`、`chat`（均部分实现）与 `play`（仅策划案）。职责与现状见 [`docs/09-roadmap.md §9.1`](docs/09-roadmap.md#91-模块总表)，执行册在 `docs/modules/<module>.md`。
 
 所有权分工：数据库连接 / 迁移 / 锁归 `data`，业务 repository 随功能交付并统一放在 `internal/storage`；通用设置访问归 `preferences`，具体设置字段与语义归各自功能；时间语义由 `timeline` 维护。
 
@@ -62,9 +44,10 @@ Daygo 是一个本地优先的常驻桌面后台 Agent：按间隔离散截取�
 分别记录实现状态与验证状态；fake 契约通过不等于真实功能完成，生产绑定绝不返回测试数据。
 
 - **G-core（持续硬门禁）**：Go Core 始终保持 `CGO_ENABLED=0` 可构建且能在 Linux 通过测试；SQLite 驱动问题须重新决策，不得自动引入违反该门禁的 cgo 后备。
-- **G-host（硬门禁）**：真实 macOS 上关窗后 ≥10 分钟进程存活、离散捕获继续、状态栏可重开、激活策略可切换；已于 2026-09-22 经用户实测验收（无逐项记录），大规模 UI 扩张已解锁。
-- **G-native**：原生选型、签名公证、授权 / 密钥身份、通知与更新可行性提前验证；原待验收项于 10-13 用户确认已验收（证书与签名材料未独立核验）。
-- **G-data / G-loop / 长期观察**：隐私双保护、唯一写入 / 捕获者、连接层只读、分段恢复、7 天闭环及 14 天 / DST / 跨周观察已于 09-22 / 10-13 经用户确认验收（无逐项记录）；新改动仍需独立回归。
+- **G-host（硬门禁）**：真实 macOS 上关窗后 ≥10 分钟进程存活、离散捕获继续、状态栏可重开、激活策略可切换。
+- **G-native**：原生选型、签名公证、授权 / 密钥身份、通知与更新可行性提前验证。
+- **G-data / G-loop / 长期观察**：隐私双保护、唯一写入 / 捕获者、连接层只读、分段恢复、7 天闭环及 14 天 / DST / 跨周观察。
+- 以上门禁均已经用户确认验收（日期与限制见 §9.1.1）；涉及这些门禁的新改动仍需独立回归。
 
 ---
 
@@ -79,7 +62,7 @@ internal/app                唯一依赖 Wails 的层
         ↓
 Go services                 analysis / ai / insight / chat / recorder / agent* / mcp
         ↓
-Go foundation               storage / settings / domain / timeutil / favicon
+Go foundation               storage / settings / domain / timeutil / favicon / perf
         ↓ 端口接口
 internal/platform           Capture / Media / System / Secrets / Updater / Notifications
         ↓
@@ -134,8 +117,8 @@ npm --prefix frontend run build
 native/darwin/build.sh        # → build/native/darwin/universal/libdaygo_capture.a
 
 # Windows（PowerShell，需 MinGW-w64 + VS2022 C++ + Windows SDK 26100）
-powershell -NoProfile -ExecutionPolicy Bypass -File native\windows\build.ps1
-                              # → build/native/windows/amd64/libdaygo_capture.a + daygo_windows_native.dll
+powershell -NoProfile -ExecutionPolicy Bypass -File native\windows\build.ps1 [-Arch amd64|arm64]
+                              # → build/native/windows/<arch>/libdaygo_capture.a + daygo_windows_native.dll（默认 amd64）
 ```
 
 - 仅带 `daygo_desktop` 标签的 cgo 宿主需要原生库（由 `scripts/build-desktop.sh` 与 Windows 构建入口自动调用）；手动跑原生 smoke 时先重建原生库并加 `go run -a`，避免链接旧 archive。
@@ -185,7 +168,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File native\windows\build.ps1
 - **数据库所有权与锁**：恰好一个进程持写入锁、恰好一个进程持捕获所有者锁；取不到锁的实例以**连接层只读**（`SQLITE_OPEN_READONLY` + `PRAGMA query_only`）启动，绑定层写方法返回 `not_capture_owner`。PRAGMA 固定 `journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5000`。`PRAGMA user_version` 从 1 起走版本化迁移链，**每个版本须有“旧库 → 新库”匿名夹具测试**。所有读写经 `internal/storage` 统一可观测封装（不暴露在 repository 签名上）。
 - **凌晨 4 点逻辑日**：一天从本地凌晨 4:00 开始，禁止用 `time.Truncate(24*time.Hour)` 或午夜计算替代，必须覆盖 DST、半小时与 45 分钟时区。逻辑日 `day`（4 点边界）与日历日 `standupDay`（午夜边界）不可混用；**前端不得自行推算逻辑日**。
 - **时间线卡片改写（[`docs/03-data-model.md §3.5`](docs/03-data-model.md#35-时钟串派生)）**：`ReplaceCardsInRange` 在单事务内解析 `start`/`end` → `start_ts`/`end_ts`：从前一天 / 当天 / 后一天候选中选最接近窗口中点者；解析后 `end <= start` 或跨度超过 4 小时计入 `SkippedCards`（不得盲目加一天）；用 4 点边界算 `day`；吸收范围内旧卡（含 `System` 回退卡，失败态归 `analysis_batches`）。**`ReplaceResult.SkippedCards` 不得静默丢弃**，必须消费并记入诊断指标。
-- **帧与分段**：像素写入分段文件，按 `(segment_path, frame_index)` 寻址（macOS 为 HEVC 分段；Windows 按探测顺序 HEVC → H.264 → 单帧 JPEG，降级不放宽隐私保护，保留 legacy JPEG 读取）。读取像素必经 `platform.Media`。睡眠、锁屏、屏保、更新重启、退出与关机都必须收尾或安全移交当前分段。**清理以完整分段为单位，从不删除活跃分段**，也不删单帧。`screenshots.file_size` 为分段总大小均摊到每帧，逐行求和还原总占用。
+- **帧与分段**：像素写入分段文件，按 `(segment_path, frame_index)` 寻址（macOS 为 HEVC 分段；Windows 按探测顺序 HEVC → H.264 → 单帧 JPEG；Linux 按 VAAPI HEVC → VAAPI H.264 → libx264 探测，不可用时回退单帧 JPEG；降级不放宽隐私保护，保留 legacy JPEG 读取）。读取像素必经 `platform.Media`。睡眠、锁屏、屏保、更新重启、退出与关机都必须收尾或安全移交当前分段。**清理以完整分段为单位，从不删除活跃分段**，也不删单帧。`screenshots.file_size` 为分段总大小均摊到每帧，逐行求和还原总占用。
 - **并发与状态**：转录可并行，但时间线卡片的「读 → 生成 → 改写」必须按重叠范围串行化。批次只有一个成功终态 `succeeded`。recorder 的 `idle` / `starting` / `capturing` / `paused` 不可混用（`paused` 可自动恢复，`idle` 为用户关闭，**系统事件不得将 `idle` 变为 `capturing`**）。唤醒恢复延迟 5s，解锁延迟 0.5s。
 - **离散捕获约束**：捕获必须是**离散截图**而非连续屏幕录制流，避免系统屏幕录制指示器常亮。
 

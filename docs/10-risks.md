@@ -99,7 +99,7 @@
 - 若适配层是独立可执行文件，必须发布在主 bundle **内部**，用相同身份、相同团队 ID 和
   相同 hardened runtime 设置签名，并作为宿主的一部分公证。
 - **绝不**作为独立 `.app`、`LaunchAgent` 或 `LaunchDaemon` 发布——每种都会产生不同的身份。
-- Bundle identifier `io.github.jwz-git.Daygo` 一旦发布不得更改（[README §1.5](README.md#15-身份标识)）。
+- Bundle identifier `io.github.jwz-git.Daygo` 一旦发布不得更改（[README §1.4](README.md#14-身份标识)）。
 - delivery 在原生形态决定前协调身份探针；recording / providers 真实接入前，实机确认同签名
   升级不触发新提示。Intel 与 Apple Silicon 都要测，未覆盖的设备必须标为未验证。
 
@@ -213,7 +213,7 @@ Python / 目标平台跳过单列，不能记为通过（AUD-03，[08 §8.8](08-
 从一开始就用虚拟滚动 + `loading="lazy"`。帧条用批量 `DecodeFrames`。`internal/media` 用
 有界 LRU（`internal/media` 仍为目标包）。09-26 已实现 256 像素帧条缩略图、最多三个图片预加载、
 隐藏媒体释放及 Go / 前端图标载荷预算；长期观察经用户确认验收，尚无可引用的 WebContent / GPU
-降幅或 60 fps 测量值。复核见 [内存对照流程](08-testing-strategy.md#长期内存对照流程2026-09-26)。
+降幅或 60 fps 测量值。复核见 [内存对照流程](08-testing-strategy.md#长期内存对照流程)。
 
 ### M-3：打包、签名与安装内容漂移
 

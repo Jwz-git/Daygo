@@ -93,11 +93,6 @@ export function windowSnapshotOrHold(): WindowResumeDTO | WindowHoldReason {
   return { ...view, player: media?.state ?? null }
 }
 
-export function windowSnapshot(): WindowResumeDTO | null {
-  const result = windowSnapshotOrHold()
-  return typeof result === 'string' ? null : result
-}
-
 // Rendered guards that keep a hidden page, classified for diagnostics. The
 // union of selectors and the settings rules decide release exactly as before.
 export function pageHoldReason(

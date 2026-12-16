@@ -1,10 +1,5 @@
 # recording 屏幕截屏（Linux）：候选、约束与决策进度
 
-> **最新验收确认（2026-10-13，`test` / `bf49b34` 工作树）**：本文涉及的已实现能力及后续增量，
-> 此前仍待验收的项目均由用户确认已验收，未附逐项运行记录；未实现项与待定设计保留。
-> 下文旧日期的失败 / 跳过 / 未运行结果是历史记录，不倒填为通过；后续新改动需独立验收。
-> 正式身份与签名材料的证据边界、统一范围见 [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)。
-
 > **状态：GNOME 46 Wayland 配套扩展路径已作为首条试点接入（§7），常驻托盘入口见 §8；
 > X11、Portal、其它 GNOME 版本与其它桌面仍在决策中。** Linux 从「仅可移植 / CI 目标」升级为
 > 一等发布目标（[09 §9.8 #24](../09-roadmap.md#98-待定设计清单)），本文收拢 Linux 屏幕捕获与
@@ -12,9 +7,8 @@
 > 也不得删除其它候选路径**（AGENTS.md 待定设计纪律）。
 >
 > 端口契约以 [`internal/platform/ports.go`](../../internal/platform/ports.go) 与
-> [05 §5.7](../05-interface-contract.md#57-b4platform-端口契约) 为准；跨平台单次调用规格见
-> [屏幕截屏：单次调用契约与原生 ABI](recording-screen-capture.md)。macOS / Windows 实现见
-> [v2](recording-screen-capture-v2.md) 与 [Windows](recording-screen-capture-windows.md)。
+> [05 §5.7](../05-interface-contract.md#57-b4platform-端口契约) 为准；跨平台单次调用规格与 macOS 实现见
+> [屏幕截屏决策](recording-screen-capture.md)，Windows 实现见 [Windows](recording-screen-capture-windows.md)。
 
 > **2026-09-26 验收边界**：用户确认仅覆盖已实现能力；Linux Capture / System 与本页候选
 > 方案仍未实现 / 未决定，不因本轮确认改标为已支持。统一范围见

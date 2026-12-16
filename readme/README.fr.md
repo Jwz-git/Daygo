@@ -6,6 +6,7 @@
   <a href="https://github.com/Jwz-git/Daygo/releases/latest"><img src="https://img.shields.io/github/v/release/Jwz-git/Daygo?style=flat-square&color=F3854B&label=version" alt="Dernière version stable" /></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-333333?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+" />
   <img src="https://img.shields.io/badge/Windows-11%2024H2%2B-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows 11 24H2+" />
+  <img src="https://img.shields.io/badge/Ubuntu-24.04-E95420?style=flat-square&logo=ubuntu&logoColor=white" alt="Ubuntu 24.04" />
   <a href="../LICENSE"><img src="https://img.shields.io/badge/license-MIT-6E7DF7?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Go%20%C2%B7%20Wails%203%20%C2%B7%20Vue%203-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go · Wails 3 · Vue 3" />
 </p>
@@ -22,7 +23,7 @@
 
 <p align="center"><strong>Zéro chronomètre manuel. Enregistrez votre travail à l’écran et relisez chaque journée clairement.</strong></p>
 
-Daygo est un outil local-first de journalisation et de bilan de travail pour **macOS** et **Windows**. Il capture en arrière-plan des captures d’écran discrètes de votre écran principal et utilise l’IA que vous configurez pour organiser votre activité en **chronologie automatique, synthèses quotidiennes de standup, bilans hebdomadaires et rappels de planning** — sans minuteur ni compte cloud.
+Daygo est un outil local-first de journalisation et de bilan de travail pour **macOS**, **Windows** et **Linux**. Il capture en arrière-plan des captures d’écran discrètes de votre écran principal et utilise l’IA que vous configurez pour organiser votre activité en **chronologie automatique, synthèses quotidiennes de standup, bilans hebdomadaires et rappels de planning** — sans minuteur ni compte cloud.
 
 <p align="center"><b>Captures discrètes · Stockage local · IA au choix (dont modèles locaux) · 9 langues</b></p>
 
@@ -69,8 +70,8 @@ Prenez du recul grâce au flux hebdomadaire, à la carte thermique focus/distrac
 
 | Capacité | Détails |
 |---|---|
-| Enregistrement résident | Fermer la fenêtre principale maintient l’enregistrement actif (en masquant l’indicateur Dock sur macOS) ; rouvrez l’app depuis la barre des menus macOS ou la zone de notification Windows |
-| Pause et événements système | Pause de 15 / 30 / 60 minutes ou illimitée (reprise auto à l’échéance) ; pause automatique en veille, verrouillage ou économiseur d’écran ; un arrêt manuel n’est jamais relancé par le système |
+| Enregistrement résident | Fermer la fenêtre principale maintient l’enregistrement actif (en masquant l’indicateur Dock sur macOS) ; rouvrez l’app depuis la barre des menus macOS, la zone de notification Windows ou la barre d’état système Linux |
+| Pause et événements système | Pause de 15 / 30 / 60 minutes ou illimitée (reprise auto à l’échéance) ; pause automatique en veille, verrouillage ou économiseur d’écran (macOS / Windows) ; un arrêt manuel n’est jamais relancé par le système |
 | Capture et stockage | Intervalle 1 / 5 / 10 / 20 / 30 / 60 s (10 s par défaut) ; hauteur 720 / 1080 px (1080 par défaut) ; quota disque avec nettoyage par segment complet ; déplacement du dossier d’enregistrement pris en charge sous Windows |
 | IA multi-protocoles et repli | Clé API compatible OpenAI Chat Completions, OpenAI Responses, Anthropic Messages et Google Gemini (envoi direct prioritaire des segments MP4 finalisés éligibles, sinon repli sur captures d’écran) ; prise en charge de l’abonnement ChatGPT via OAuth, multi-modèles par fournisseur et chaîne de repli ordonnée |
 | Planning et notifications | Blocs de planning du jour avec suivi d’achèvement ; notifications natives macOS / Windows pour le rappel de journal, le début d’un bloc et les alertes de distraction |
@@ -110,7 +111,7 @@ Le flux de publication crée les paquets ci-dessous. Les versions déjà publié
 - **Stockage 100 % local** : segments de captures, chronologie, journal, planning, réglages et base SQLite restent sur votre appareil. Daygo n’a ni backend propre, ni compte, ni synchronisation cloud.
 - **Vous choisissez la destination** : les données d’écran ne quittent votre machine que vers le fournisseur IA que vous configurez explicitement. Avec un modèle local compatible, l’analyse reste entièrement sur l’appareil ; les services tiers suivent leur propre politique de confidentialité.
 - **Double protection par application** : les applications bloquées sont exclues des captures, et lorsqu’une application bloquée est au premier plan, Daygo n’enregistre qu’une image fictive masquée. Les deux garde-fous restent actifs ensemble.
-- **Identifiants système en écriture seule** : les clés API et jetons OAuth ChatGPT résident uniquement dans le coffre système (Trousseau macOS / Gestionnaire d’identifiants Windows). L’interface ne peut jamais relire les secrets, qui n’entrent ni dans SQLite, ni dans `localStorage`, ni dans les messages d’erreur.
+- **Identifiants système en écriture seule** : les clés API et jetons OAuth ChatGPT résident uniquement dans le coffre système (Trousseau macOS / Gestionnaire d’identifiants Windows / Linux Secret Service). L’interface ne peut jamais relire les secrets, qui n’entrent ni dans SQLite, ni dans `localStorage`, ni dans les messages d’erreur.
 
 L’enregistrement repose sur des **captures discrètes** plutôt qu’un flux vidéo continu. Les statistiques d’usage et rapports de plantage sont désactivés par défaut (aucun consommateur d’envoi n’est implémenté). La désinstallation conserve vos données et identifiants. Détails complets dans [Confidentialité et sécurité](../docs/07-privacy-security.md).
 

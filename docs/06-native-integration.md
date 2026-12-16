@@ -28,7 +28,7 @@ Go 能做完这个产品的绝大部分：分批、调度、解析、存储、�
 | 2 | 触发授权申请 | 引导流程 | `System.RequestScreenRecordingPermission` | macOS 已实现；Windows no-op |
 | 3 | 跳转到系统设置的指定面板 | 授权被拒后的引导 | `System.OpenSystemSettings` | macOS / Windows 已实现 |
 | 4 | 枚举显示器 | 选择捕获目标 | `System.Displays` | Windows 已实现；macOS 此端口返回 ErrCapabilityUnavailable，Capture 内部独立选主屏 |
-| 5 | 截取当前主显示器的一帧 | 捕获 | `Capture.Capture` | macOS / Windows 已实现并经用户确认验收；Linux GNOME 46 扩展试点已接入，未经真实桌面验收 |
+| 5 | 截取当前主显示器的一帧 | 捕获 | `Capture.Capture` | macOS / Windows 已实现并经用户确认验收；Linux GNOME 46 扩展试点已接入；三平台截至 12-16 经用户确认验收 |
 | 6 | 从捕获中排除指定应用 | 隐私屏蔽 | `CaptureRequest.BlockedApplicationIDs` | macOS / Windows 双保护已实现；Windows 非空名单要求 build 26100+；Linux 无画面级排除，非空名单失败关闭（仅前台命中写脱敏帧） |
 | 7 | 持久化捕获像素 | 帧段写入 | `Capture.Capture` / `SegmentCloser` | macOS 直接追加 HEVC；Windows HEVC → H.264 → 单帧 JPEG；Linux FFmpeg HEVC / H.264 分段，缺依赖或奇数尺寸回退 JPEG；旧原子 JPEG ABI 保留 |
 | 8 | 从分段解出单帧为 JPEG | 缩略图、帧条 | `Media.DecodeFrame(s)` | macOS / Windows 原生解码已实现；legacy JPEG 兼容 |
@@ -47,7 +47,7 @@ Go 能做完这个产品的绝大部分：分批、调度、解析、存储、�
 | 21 | 系统钥匙串读写删 | provider 密钥 | `Secrets` | macOS Keychain / Windows Credential Manager / Linux Secret Service 已实现并经用户确认验收 |
 | 22 | 自动更新 | 版本分发 | `Updater` | macOS Sparkle / Windows WinSparkle 已实现；真实安装升级及后续增量于 10-13 用户确认已验收；正式身份与材料边界见 09 §9.1.1 |
 
-端口的完整 Go 签名见 [05 §5.7](05-interface-contract.md#57-b4platform-端口契约)。
+端口签名以 [`internal/platform/ports.go`](../internal/platform/ports.go) 为准，语义见 [05 §5.7](05-interface-contract.md#57-b4platform-端口契约)。
 菜单 / 恢复入口增量另有 `StatusItemAvailability`、`ApplicationMenuCopySink`、
 `StatusMessagePresenter` 与 `StatusPanelHost` 可选能力；它们由宿主使用，不扩大捕获服务的职责。
 macOS 状态栏面板使用独立 C ABI，会话标识由原生层生成，主线程回调立即返回。面板关闭后作废该会话的在途快照。
@@ -134,9 +134,9 @@ Capture fake 需要能构造：正常 JPEG、授权拒绝、blocked、适配层�
 
 ## 6.7 平台实现状态
 
-macOS 是当前主线，Windows 与 Linux 是已排期的一等发布目标。macOS / Windows 已实现能力与
-真实安装升级及后续通知 / 更新增量于 10-13 用户确认已验收；正式证书材料本轮未独立核验。Linux 已接入 GNOME 46 扩展截图
-试点、desktop entry 应用列表与托盘恢复入口，System 尚未实现，均未经真实桌面验收（见表后说明）
+macOS 是当前主线，Windows 与 Linux 是已排期的一等发布目标。三平台已实现能力
+（含 Linux GNOME 46 扩展截图试点、desktop entry 应用列表与托盘恢复入口）截至 12-16 经用户确认验收，
+无逐项记录；正式证书材料未独立核验，Linux System 尚未实现（见表后说明）
 （[09 §9.1](09-roadmap.md#91-模块总表)、[§9.8](09-roadmap.md#98-待定设计清单)）。
 把状态写在这里，是因为“仓库里有 Windows 代码”和“Windows 已验收可发布”是两件事，不写下来就会被混淆。
 
@@ -187,7 +187,7 @@ Windows 的开发构建允许缺少 SDK 26100 时跳过可选 WGC helper，非�
 发行打包则要求 `build/bin/daygo_windows_native.dll` 必须存在，否则 `package-windows.ps1` 直接失败。
 NSIS 使用仓库内模板同时封装 EXE 与该 DLL，不能退回 Wails 默认的“只装 EXE”模板。
 
-实现细节与限制：[macOS 截图 v2](decisions/recording-screen-capture-v2.md)、
+实现细节与限制：[屏幕截屏（含 macOS 实现）](decisions/recording-screen-capture.md)、
 [macOS 应用选择与身份 ABI](decisions/recording-application-picker.md)、
 [Windows 截图](decisions/recording-screen-capture-windows.md)；
 真机验收矩阵：[08 §8.6.2 MC](08-testing-strategy.md#862-mc真实-macos-捕获矩阵)、

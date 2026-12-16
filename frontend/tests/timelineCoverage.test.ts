@@ -5,7 +5,6 @@ import type { TimelineCardDTO, TimelineDayDTO } from '../src/api/dto'
 import {
   boxesOverlap,
   cardBox,
-  cardIntersectsRanges,
   cardIsCompact,
   cardShowsText,
   CARD_COMPACT_MINUTES,
@@ -332,8 +331,8 @@ test('an adjacent card below a regenerating card does not become regenerating', 
   const card2 = { startTs: DAY_START + 615 * 60, endTs: DAY_START + 630 * 60 }
   const batch = [{ startTs: DAY_START + 600 * 60, endTs: DAY_START + 615 * 60 }]
 
-  assert.equal(cardIntersectsRanges(card1, batch), true)
-  assert.equal(cardIntersectsRanges(card2, batch), false)
+  assert.equal(isRegenerating(card1, batch), true)
+  assert.equal(isRegenerating(card2, batch), false)
 
   // Week column with consecutive cards
   const format = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit' })
@@ -358,7 +357,7 @@ test('cards a running batch owns show as regenerating even before its window', (
   const other = { id: 3, batchId: 9, startTs: DAY_START + 631 * 60, endTs: DAY_START + 646 * 60 }
 
   // The merged card only touches the window; the batch owns it all the same.
-  assert.equal(cardIntersectsRanges(owned, [batch]), false)
+  assert.equal(isRegenerating(owned, [{ ...batch, batchIds: [] }]), false)
   assert.equal(isRegenerating(owned, [batch]), true)
   assert.equal(isRegenerating(windowCard, [batch]), true)
   assert.equal(isRegenerating(other, [batch]), false)

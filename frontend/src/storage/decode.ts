@@ -23,10 +23,6 @@ export function asString(value: unknown): string | null {
   return typeof value === 'string' ? value : null
 }
 
-export function asBoolean(value: unknown): boolean | null {
-  return typeof value === 'boolean' ? value : null
-}
-
 /** Narrow to one of a closed set of literals — the shape every enum-ish DTO field takes. */
 export function asMember<T extends string>(
   value: unknown,

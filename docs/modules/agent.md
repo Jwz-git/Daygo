@@ -1,6 +1,6 @@
 # agent — 对外程序化接口（CLI / agent.sock / MCP）
 
-> 公共执行规则和门禁见 [09](../09-roadmap.md)，字段级契约唯一出处是
+> 公共执行规则和门禁见 [09](../09-roadmap.md)，接口语义的唯一出处是
 > [05 §5.9](../05-interface-contract.md#59-b6对外接口)。
 
 ## 用户结果与范围
@@ -22,7 +22,7 @@
 
 ## 当前状态与证据
 
-实现进度：**部分实现**。“用户确认”指 09-26 / 10-13 / 11-30 的用户确认验收（无逐项记录，见
+实现进度：**部分实现**。“用户确认”指截至 2026-12-16 的用户确认验收（无逐项记录，见
 [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)）。
 
 | 能力 | 当前实现 | 验证与未验证边界 |
@@ -87,6 +87,4 @@ CLI 与 MCP 不打开第二个写连接，写一律经 `agent.sock` → 绑定�
 - **协议与宿主**：`go test -race ./internal/app ./internal/agentcli ./internal/agentbridge ./internal/mcp`
   覆盖默认 `edits_disabled` → 开启后 `invalid_argument` → 写入落库、发事件、审计带 `source` → 关闭后再拒绝；
   CLI 经真实 socket 转发与退出码映射；`card_merge` 默认拒绝 / 开启合并 / 重放拒绝与脱敏审计；超限行拒绝后继续读下一条与处理器 deadline。
-- **用户确认**：09-26 确认 CLI / socket / MCP 已实现面、真实客户端闭环与长期观察（未附客户端版本与逐日记录）；
-  10-13 确认计划读写的真实客户端往返；11-30 确认合并卡片在真实客户端与 Wails 中的完整流程。
-- **未验证**：共享 HTTP 在正式 Wails 窗口、Claude Desktop 长期会话和 Windows / Linux 客户端的行为，Windows 管道 MCP 与 AF_UNIX socket 的逐项真机记录；11-21 并发 / 行上限改动下的真实外部客户端。
+- **未测量**：Windows 管道 MCP 与 AF_UNIX socket 没有逐项真机记录。

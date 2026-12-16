@@ -14,7 +14,7 @@
 
 ## 当前状态与证据
 
-实现进度：**部分实现**。“用户确认”指 10-13 及之前的用户确认验收（无逐项记录，见
+实现进度：**部分实现**。“用户确认”指截至 2026-12-16 的用户确认验收（无逐项记录，见
 [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)）。
 
 | 能力 | 当前实现 | 验证与未验证边界 |
@@ -23,7 +23,7 @@
 | 日记 | v5 `journal_entries`，`GetJournalDay` / `SaveJournalDay` 与 `journal:updated`；写后等事件重拉；v19 移除从未生成的日记 AI summary | 用户确认 |
 | 日报 | v13 `daily_standup_entries`；`GetDailyRecap` / `SaveDailyRecap`；`GenerateDailyRecap(standupDay)` 按日历日读取活动卡片（排除 System / Idle）经 provider 链生成结构化站会三段，写入后发 `recap:updated`；错误映射：无 provider → `provider_not_configured`，模型 / Schema 失败 → `provider_failed`，只读 → `not_capture_owner` | 用户确认。生成成功不证明摘要事实准确（AUD-08） |
 | 后台补生成 | 写入实例启动时及每小时扫描：已结束且缺失的日补生成且绝不覆盖；今天在缺失或 `generated_at` 早于 4 小时时（重）生成；用索引查询直接跳过空白日，手动与后台共用同一活动过滤；无 provider 静默等待，连续失败中止本轮 | 用户确认；11-21 跳过空白日只有匿名 SQLite 夹具 |
-| 目标 | 时间线检查器的当日目标默认收起为进度条（专注按目标分类逐段填充，分心额度随已用收缩），未设目标时按默认计划预填（非 Distraction 用户分类为专注 4.5 小时、Distraction 为分心 2 小时）；12-02 起 macOS 状态栏按同一分类规则汇总并按 4 点逻辑日裁剪 | 用户确认；状态栏部分随 12-02 面板验证，**未经用户确认** |
+| 目标 | 时间线检查器的当日目标默认收起为进度条（专注按目标分类逐段填充，分心额度随已用收缩），未设目标时按默认计划预填（非 Distraction 用户分类为专注 4.5 小时、Distraction 为分心 2 小时）；12-02 起 macOS 状态栏按同一分类规则汇总并按 4 点逻辑日裁剪 | 用户确认；状态栏部分随 12-02 面板验证，经 12-16 用户确认 |
 | 日记提醒 | Go 拥有全部设置与重复调度（`internal/app/journal_reminder.go`），按本地墙钟排下一次（DST 安全），过点顺延、幂等、关闭即取消，启动时取消一次前进程遗留提醒；文案经 `NativeUiLabelsDTO` 下发；保存开关 / 时刻或切换语言立即唤醒对账；UI 按 `notifications` 能力禁用不可用的开关并说明，不改写已有偏好 | 用户确认 |
 | 原生通知 | macOS `UNUserNotificationCenter`；Windows C++/WinRT toast 编入 `daygo_windows_native.dll`，按应用目录绝对路径加载，初始化当前用户 AUMID / COM 身份，支持立即显示、未来排程、同 ID 替换与取消，错误只含状态 / HRESULT；卸载只清理执行用户的通知注册；无 cgo 或无应用 bundle 时返回 `ErrCapabilityUnavailable` | 两平台真实授权、投递、重启 / 升级与休眠行为于 10-13 用户确认；Windows CI 在提权 runner 上跳过注册 / 权限 / 系统排程 |
 | Token 用量图 | 只读 `GetTokenUsage`，日报末尾（日记面板之后）显示折线 / 柱状 / 扇形；每日按 4 点逻辑日分小时，统计全部已记录调用（含重试与测试），输入含缓存，未报告用量单独提示；悬停显示整桶明细；仅在 `llm.showTokenUsage` 开启时渲染（默认关）；时区经 `timeutil.ZoneName`，前端拒绝 `Local` / 畸形时区时回退本机时区 | 用户确认 |
@@ -79,4 +79,3 @@ repository 位于 internal/storage。notifications 设置、日记 / 目标表�
   注册、权限与系统排程被跳过，不能据此证明普通桌面送达。
 - **能力门禁**：`go test ./internal/platform/darwin -run TestNotificationsUnavailableWithoutAppBundle -count=1`
   只证明无 bundle 时不广告通知，不证明授权或投递。
-- **用户确认**：10-13 确认日报与 Token 图、显示开关、提醒能力门禁及两平台日记通知的授权、投递、取消与重启 / 升级行为。

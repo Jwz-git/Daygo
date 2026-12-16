@@ -1,18 +1,13 @@
 # recording 屏幕截屏（Windows）：DXGI/WGC 实现、差异与限制
 
-> **最新验收确认（2026-10-13，`test` / `bf49b34` 工作树）**：本文涉及的已实现能力及后续增量，
-> 此前仍待验收的项目均由用户确认已验收，未附逐项运行记录；未实现项与待定设计保留。
-> 下文旧日期的失败 / 跳过 / 未运行结果是历史记录，不倒填为通过；后续新改动需独立验收。
-> 正式身份与签名材料的证据边界、统一范围见 [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)。
-
-> **状态：已落盘并完成有限真机 smoke 的原生切片；已排期，发布范围与完整 WC 矩阵经决策推进。** 提交 `c2950cf` 为 Windows 实现了与 macOS
-> 同一套 C ABI v1 的 `dg_capture_once`。Windows 发布范围按
-> [09 §9.8 第 18 项](../09-roadmap.md#98-待定设计清单) 排期推进，进入发布的门槛见 §6。
+> **状态：已实现，Windows 为一等发布目标。** Windows 用与 macOS 同一套 C ABI 实现 `dg_capture_once`
+> 与分段接口（分段编码见 [Windows 分段编码决策](recording-windows-segment-codec.md)）。已实现能力经
+> 用户确认验收（最近截至 2026-12-16，无 WC 逐项运行记录）；Authenticode 材料未独立核验，发布授权仍须
+> 用户明确给出（[09 §9.8 第 18 项](../09-roadmap.md#98-待定设计清单)）。§6 保留历次真机证据。
 >
 > 本文只记录**代码已经做了什么、与 macOS 有哪些不能忽略的差异、以及还缺什么**。
 > ABI 字段布局以 [`native/include/daygo_capture.h`](../../native/include/daygo_capture.h) 为准；
-> macOS 侧实现见 [屏幕截屏 v2](recording-screen-capture-v2.md)，跨平台原始规格见
-> [单次调用契约与原生 ABI](recording-screen-capture.md)。
+> 跨平台单次调用契约与 macOS 实现见 [屏幕截屏决策](recording-screen-capture.md)。
 
 ## 1. 调用链
 
@@ -63,7 +58,7 @@ Go 侧没有任何 Windows 专用分支：`windows.NewCapture()` 与 `darwin.New
 6. 原子发布：同目录创建 `.<文件名>.daygo-<pid>-<tick>.partial`（`CREATE_NEW`），
    编码后 `FlushFileBuffers`，再用 `MoveFileExW(..., MOVEFILE_WRITE_THROUGH)` 发布。
    **没有 `MOVEFILE_REPLACE_EXISTING`**，因此目标已存在时失败并映射为 `io`，与
-   [单次调用契约 §3.1](recording-screen-capture.md#31-调用不变量) 第 5 条一致。
+   [单次调用契约 §3.1](recording-screen-capture.md#31-调用不变量) 第 4 条一致。
 7. 全部 C++ 异常在 ABI 边界内截获，返回 `DG_CAPTURE_E_INTERNAL`。
 8. `DAYGO_CAPTURE_DEBUG=1` 输出阶段日志，不含路径、窗口标题、应用标识或图像内容。
 9. `windows && !cgo` 构建返回 `unsupported`，保证 `CGO_ENABLED=0` 的核心门禁不受影响
@@ -82,7 +77,7 @@ Go 侧没有任何 Windows 专用分支：`windows.NewCapture()` 与 `darwin.New
 | 光标 | 尊重 `showsCursor` | **忽略** `DG_CAPTURE_SHOWS_CURSOR` | Desktop Duplication 不含指针，实现也未合成；置位不报错但无效果 |
 
 Windows 隐私能力的硬门禁是 build 26100。更旧系统继续按
-[单次调用契约 §7](recording-screen-capture.md#7-windows-约束) 失败关闭；不会降级为只检查前台、
+[单次调用契约 §2.3](recording-screen-capture.md#23-隐私失败关闭) 失败关闭；不会降级为只检查前台、
 不会忽略屏蔽名单，也不会用 GDI 生成可能泄漏的图片。这里的“不会用 GDI”指**隐私路径**：
 GDI 兼容层只在屏蔽名单为空时被使用，且不会被用来伪造窗口排除。名单非空时，
 build 26100 以下仍是 `privacy_unsupported` 且不产出图片。

@@ -6,6 +6,7 @@
   <a href="https://github.com/Jwz-git/Daygo/releases/latest"><img src="https://img.shields.io/github/v/release/Jwz-git/Daygo?style=flat-square&color=F3854B&label=versi%C3%B3n" alt="Última versión estable" /></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-333333?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+" />
   <img src="https://img.shields.io/badge/Windows-11%2024H2%2B-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows 11 24H2+" />
+  <img src="https://img.shields.io/badge/Ubuntu-24.04-E95420?style=flat-square&logo=ubuntu&logoColor=white" alt="Ubuntu 24.04" />
   <a href="../LICENSE"><img src="https://img.shields.io/badge/license-MIT-6E7DF7?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Go%20%C2%B7%20Wails%203%20%C2%B7%20Vue%203-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go · Wails 3 · Vue 3" />
 </p>
@@ -22,7 +23,7 @@
 
 <p align="center"><strong>Sin cronómetros manuales. Registra tu trabajo en pantalla y revisa cada día con claridad.</strong></p>
 
-Daygo es una herramienta local-first de registro y revisión laboral para **macOS** y **Windows**. Toma capturas discretas de tu pantalla principal en segundo plano y usa la IA que tú configures para organizar tu actividad en **línea de tiempo automática, resúmenes diarios de standup, revisiones semanales y recordatorios de plan** — sin temporizadores ni cuentas en la nube.
+Daygo es una herramienta local-first de registro y revisión laboral para **macOS**, **Windows** y **Linux**. Toma capturas discretas de tu pantalla principal en segundo plano y usa la IA que tú configures para organizar tu actividad en **línea de tiempo automática, resúmenes diarios de standup, revisiones semanales y recordatorios de plan** — sin temporizadores ni cuentas en la nube.
 
 <p align="center"><b>Capturas discretas · Almacenamiento local · Tu propia IA (incluidos modelos locales) · 9 idiomas</b></p>
 
@@ -69,8 +70,8 @@ Analiza tu semana con el flujo semanal, mapa de calor de enfoque y distracción,
 
 | Capacidad | Detalles |
 |---|---|
-| Grabación residente | Al cerrar la ventana principal la grabación continúa (ocultando el indicador del Dock en macOS); vuelve a abrirla desde la barra de menús de macOS o el área de notificación de Windows |
-| Pausa y eventos del sistema | Pausa de 15 / 30 / 60 minutos o indefinida (las pausas programadas se reanudan solas); pausa automática al suspender, bloquear o activar el salvapantallas; detener manualmente nunca se reactiva por eventos del sistema |
+| Grabación residente | Al cerrar la ventana principal la grabación continúa (ocultando el indicador del Dock en macOS); vuelve a abrirla desde la barra de menús de macOS, el área de notificación de Windows o la bandeja de Linux |
+| Pausa y eventos del sistema | Pausa de 15 / 30 / 60 minutos o indefinida (las pausas programadas se reanudan solas); pausa automática al suspender, bloquear o activar el salvapantallas (macOS / Windows); detener manualmente nunca se reactiva por eventos del sistema |
 | Captura y almacenamiento | Intervalo de 1 / 5 / 10 / 20 / 30 / 60 s (10 s por defecto); altura de 720 / 1080 px (1080 por defecto); límite de disco con limpieza por segmentos completos; Windows permite mover la carpeta de grabaciones |
 | IA multiprotocolo y respaldo | API Key compatible con OpenAI Chat Completions, OpenAI Responses, Anthropic Messages y Google Gemini (prioriza envío directo de segmentos MP4 finalizados elegibles y recurre a capturas si no aplica); también admite suscripción de ChatGPT vía OAuth, varios modelos por proveedor y cadena de respaldo ordenada |
 | Planes y notificaciones | Bloques de plan de hoy con estado completado; notificaciones nativas en macOS y Windows para recordatorio de diario, inicio de plan y alertas de distracción |
@@ -110,7 +111,7 @@ El flujo de publicación genera los paquetes indicados a continuación. Las vers
 - **Almacenamiento local**: segmentos de capturas, línea de tiempo, diario, planes, ajustes y base de datos SQLite permanecen en tu dispositivo. No existe backend propio, cuenta ni sincronización en la nube.
 - **Tú eliges el destino**: los datos de pantalla solo salen de tu equipo hacia el proveedor de IA que configures expresamente. Con un modelo local compatible el análisis ocurre por completo en local; los servicios externos se rigen por sus propias políticas de privacidad.
 - **Doble protección por aplicación**: las apps bloqueadas se excluyen de las capturas y, cuando una app bloqueada está en primer plano, Daygo guarda únicamente un fotograma marcador anonimizado. Ambas capas actúan siempre a la vez.
-- **Credenciales del sistema de solo escritura**: las API Keys y credenciales OAuth de ChatGPT se guardan exclusivamente en el almacén del sistema (Llavero de macOS / Administrador de credenciales de Windows). La interfaz nunca puede leer los secretos ni entran en SQLite, `localStorage` o mensajes de error.
+- **Credenciales del sistema de solo escritura**: las API Keys y credenciales OAuth de ChatGPT se guardan exclusivamente en el almacén del sistema (Llavero de macOS / Administrador de credenciales de Windows / Linux Secret Service). La interfaz nunca puede leer los secretos ni entran en SQLite, `localStorage` o mensajes de error.
 
 La grabación usa **capturas discretas** en lugar de un flujo continuo de grabación de pantalla. La analítica y los informes de fallos están desactivados por defecto (los consumidores de envío no están implementados). Desinstalar conserva tus datos y credenciales. Más detalles en [Privacidad y seguridad](../docs/07-privacy-security.md).
 

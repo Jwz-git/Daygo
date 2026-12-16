@@ -6,6 +6,7 @@
   <a href="https://github.com/Jwz-git/Daygo/releases/latest"><img src="https://img.shields.io/github/v/release/Jwz-git/Daygo?style=flat-square&color=F3854B&label=release" alt="Latest release" /></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-333333?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+" />
   <img src="https://img.shields.io/badge/Windows-11%2024H2%2B-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows 11 24H2+" />
+  <img src="https://img.shields.io/badge/Ubuntu-24.04-E95420?style=flat-square&logo=ubuntu&logoColor=white" alt="Ubuntu 24.04" />
   <a href="../LICENSE"><img src="https://img.shields.io/badge/license-MIT-6E7DF7?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Go%20%C2%B7%20Wails%203%20%C2%B7%20Vue%203-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go · Wails 3 · Vue 3" />
 </p>
@@ -22,7 +23,7 @@
 
 <p align="center"><strong>Zero manual time-tracking. Capture your workday and see every day clearly.</strong></p>
 
-Daygo is a local-first work log and review tool for **macOS** and **Windows**. It captures discrete screenshots of your primary display in the background and uses the AI provider you configure to organize your activity into an **automatic timeline, daily standup recaps, weekly reviews, and plan reminders** — with no timers to toggle and no cloud account required.
+Daygo is a local-first work log and review tool for **macOS**, **Windows**, and **Linux**. It captures discrete screenshots of your primary display in the background and uses the AI provider you configure to organize your activity into an **automatic timeline, daily standup recaps, weekly reviews, and plan reminders** — with no timers to toggle and no cloud account required.
 
 <p align="center"><b>Discrete screenshots · Local storage · Bring your own AI (or local model) · 9 UI languages</b></p>
 
@@ -69,8 +70,8 @@ Step back with a weekly workflow overview, focus vs. distraction heatmap, catego
 
 | Capability | Details |
 |---|---|
-| Background recording | Closing the main window keeps recording active (hiding the macOS Dock running indicator); reopen anytime from the macOS menu bar or Windows notification area |
-| Pause & system events | Pause for 15 / 30 / 60 minutes or indefinitely (timed pauses auto-resume); automatically pauses on sleep, screen lock, or screensaver; manually stopping recording is never overridden by system events |
+| Background recording | Closing the main window keeps recording active (hiding the macOS Dock running indicator); reopen anytime from the macOS menu bar, Windows notification area, or Linux tray |
+| Pause & system events | Pause for 15 / 30 / 60 minutes or indefinitely (timed pauses auto-resume); automatically pauses on sleep, screen lock, or screensaver (macOS / Windows); manually stopping recording is never overridden by system events |
 | Capture & storage | Intervals: 1 / 5 / 10 / 20 / 30 / 60 s (default 10 s); height: 720 / 1080 px (default 1080); configurable disk cap with full-segment cleanup; Windows supports relocating the recordings folder |
 | Multi-protocol AI & fallback | API Key supports OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, and Google Gemini (prefers direct upload of eligible finalized MP4 segments for timeline analysis, falling back to screenshots); also supports ChatGPT subscription OAuth; multi-model providers and ordered fallback chains |
 | Plans & notifications | Today's plan blocks with completion tracking; native macOS / Windows notifications for daily journal reminders, plan start, and distraction alerts |
@@ -110,7 +111,7 @@ The release workflow builds the packages listed below. Existing releases may use
 - **Local-first storage**: Screenshot segments, timelines, journals, plans, settings, and the SQLite database stay on your device. Daygo has no first-party backend, account system, or cloud sync.
 - **You control where data goes**: Screen data leaves your machine only for an AI provider you explicitly configure. With a compatible local model, analysis stays entirely on-device; third-party providers are governed by their own privacy policies.
 - **Two-layer app privacy**: Blocked apps are excluded from captures, and whenever a blocked app is in the foreground, Daygo saves only a redacted placeholder frame. Both layers remain active together.
-- **Write-only system credentials**: API keys and ChatGPT OAuth credentials live exclusively in system credential storage (macOS Keychain / Windows Credential Manager). The UI and binding layer never read credential secrets back, and secrets never enter SQLite, `localStorage`, or error messages.
+- **Write-only system credentials**: API keys and ChatGPT OAuth credentials live exclusively in system credential storage (macOS Keychain / Windows Credential Manager / Linux Secret Service). The UI and binding layer never read credential secrets back, and secrets never enter SQLite, `localStorage`, or error messages.
 
 Capture uses **discrete screenshots** rather than a continuous screen-recording stream. Analytics and crash reporting are off by default (reporting consumers are not implemented). Uninstalling preserves your data and credentials. See [Privacy and security](../docs/07-privacy-security.md) for full boundaries.
 

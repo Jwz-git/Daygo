@@ -6,6 +6,7 @@
   <a href="https://github.com/Jwz-git/Daygo/releases/latest"><img src="https://img.shields.io/github/v/release/Jwz-git/Daygo?style=flat-square&color=F3854B&label=%E3%83%AA%E3%83%AA%E3%83%BC%E3%82%B9" alt="最新正式リリース" /></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-333333?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+" />
   <img src="https://img.shields.io/badge/Windows-11%2024H2%2B-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows 11 24H2+" />
+  <img src="https://img.shields.io/badge/Ubuntu-24.04-E95420?style=flat-square&logo=ubuntu&logoColor=white" alt="Ubuntu 24.04" />
   <a href="../LICENSE"><img src="https://img.shields.io/badge/license-MIT-6E7DF7?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Go%20%C2%B7%20Wails%203%20%C2%B7%20Vue%203-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go · Wails 3 · Vue 3" />
 </p>
@@ -22,7 +23,7 @@
 
 <p align="center"><strong>手動タイマー不要。画面上の作業を自動記録し、毎日をはっきり振り返る。</strong></p>
 
-Daygo は **macOS** と **Windows** 向けのローカルファーストな作業記録・振り返りツールです。バックグラウンドでメインディスプレイを一定間隔で離散キャプチャし、あなたが設定した AI を使って**自動タイムライン・日次スタンドアップ要約・週次レビュー・計画リマインダー**へと整理します。タイマーの開始やクラウドアカウントは不要です。
+Daygo は **macOS**・**Windows**・**Linux** 向けのローカルファーストな作業記録・振り返りツールです。バックグラウンドでメインディスプレイを一定間隔で離散キャプチャし、あなたが設定した AI を使って**自動タイムライン・日次スタンドアップ要約・週次レビュー・計画リマインダー**へと整理します。タイマーの開始やクラウドアカウントは不要です。
 
 <p align="center"><b>離散スクリーンショット · ローカル保存 · 自由な AI 選択（ローカルモデル対応） · 9言語 UI</b></p>
 
@@ -69,8 +70,8 @@ Daygo は **macOS** と **Windows** 向けのローカルファーストな作�
 
 | 機能 | 内容 |
 |---|---|
-| バックグラウンド記録 | メインウィンドウを閉じても記録を継続（macOS では Dock 実行インジケーターも非表示）。macOS メニューバーまたは Windows 通知領域からいつでも再表示可能 |
-| 一時停止とシステムイベント | 15 / 30 / 60 分または無期限で一時停止（時間指定は自動で再開）。スリープ・ロック・スクリーンセーバー時に自動一時停止し、手動停止した記録はシステムイベントで自動再開しません |
+| バックグラウンド記録 | メインウィンドウを閉じても記録を継続（macOS では Dock 実行インジケーターも非表示）。macOS メニューバー・Windows 通知領域・Linux トレイからいつでも再表示可能 |
+| 一時停止とシステムイベント | 15 / 30 / 60 分または無期限で一時停止（時間指定は自動で再開）。スリープ・ロック・スクリーンセーバー時に自動一時停止し（macOS / Windows）、手動停止した記録はシステムイベントで自動再開しません |
 | キャプチャと保存 | 間隔 1 / 5 / 10 / 20 / 30 / 60 秒（デフォルト 10 秒）、高さ 720 / 1080 px（デフォルト 1080）。ディスク容量上限とセグメント単位の削除に対応し、Windows では録画フォルダーの移行も可能 |
 | マルチプロトコル AI とフォールバック | API Key は OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Google Gemini（条件を満たす確定済み MP4 セグメントは直接送信を優先し、非該当時はスクリーンショットへフォールバック）に対応。ChatGPT サブスクリプション OAuth、単一プロバイダー複数モデル、順序付きフォールバックチェーンもサポート |
 | 計画とシステム通知 | 今日の計画ブロックと完了チェック。macOS / Windows で毎日のジャーナル通知、計画開始通知、気が散り警告を送信 |
@@ -110,7 +111,7 @@ Daygo は **macOS** と **Windows** 向けのローカルファーストな作�
 - **完全ローカル保存**：スクリーンショットのセグメント、タイムライン、ジャーナル、計画、設定、SQLite データベースはすべて端末内に保存されます。独自バックエンド・アカウント・クラウド同期はありません。
 - **送信先はあなたが選択**：画面データが端末外に出る唯一の経路は、あなたが明示的に設定した AI サービスです。対応ローカルモデルを使えば端末内のみで完結でき、外部サービス利用時は各社のプライバシーポリシーが適用されます。
 - **アプリブロック＋前面マスキングの二重保護**：ブロック対象アプリはキャプチャから除外され、ブロック対象アプリが前面にある間は匿名化されたプレースホルダーフレームのみ保存します。
-- **書き込み専用のシステム資格情報管理**：API Key と ChatGPT OAuth 資格情報はシステム資格情報ストア（macOS キーチェーン / Windows 資格情報マネージャー）のみに保存され、UI・バインディング層からは読み戻せず、データベース・`localStorage`・エラーメッセージにも含まれません。
+- **書き込み専用のシステム資格情報管理**：API Key と ChatGPT OAuth 資格情報はシステム資格情報ストア（macOS キーチェーン / Windows 資格情報マネージャー / Linux Secret Service）のみに保存され、UI・バインディング層からは読み戻せず、データベース・`localStorage`・エラーメッセージにも含まれません。
 
 記録は連続的な画面録画ストリームではなく**離散スクリーンショット**を使用します。利用状況分析とクラッシュ報告はデフォルトでオフです（送信コンシューマーは未実装）。アンインストールしてもユーザーデータと資格情報は保持されます。詳細は [プライバシーとセキュリティ](../docs/07-privacy-security.md) を参照してください。
 

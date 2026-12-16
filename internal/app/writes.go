@@ -175,8 +175,8 @@ func (b *Backend) saveDayGoal(ctx context.Context, goal DayGoalDTO) error {
 // set from the current one (add one row, change one row, drop one row) and are
 // responsible for the semantic checks — name collisions, built-in protection —
 // on top of the same CategoryRepo.Save transaction that rewrites cards on a
-// rename. It is shared rather than binding-exposed: the SaveCategories
-// binding waits for a category-management UI slice (docs/05 §5.2.1).
+// rename. It is shared by the SaveCategories binding and the chat category
+// tools (docs/05 §5.5.1).
 func (b *Backend) saveCategories(ctx context.Context, cats []domain.Category) error {
 	store := b.store()
 	if err := store.Categories().Save(ctx, cats); err != nil {

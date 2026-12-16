@@ -13,7 +13,7 @@ import (
 )
 
 // CardRepo implements the cards capability over timeline_cards
-// (docs/05 §5.6.2 TimelineRepository). It is the pipeline's atomic commit
+// (docs/05 §5.6.2). It is the pipeline's atomic commit
 // point: both explicit and generated rewrites hold one transaction.
 type CardRepo struct {
 	store *Store

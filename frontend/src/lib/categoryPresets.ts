@@ -124,12 +124,6 @@ export const PROFESSION_PRESETS: readonly ProfessionPreset[] = [
   },
 ]
 
-export function professionPreset(id: ProfessionPresetId): ProfessionPreset {
-  const preset = PROFESSION_PRESETS.find((candidate) => candidate.id === id)
-  if (preset === undefined) throw new Error(`unknown profession preset: ${id}`)
-  return preset
-}
-
 export function presetCategoryKey(preset: ProfessionPreset, category: PresetCategory, field: 'name' | 'details'): string {
   return category.shared === true
     ? `presets.common.${category.key}.${field}`

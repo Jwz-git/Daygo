@@ -6,6 +6,7 @@
   <a href="https://github.com/Jwz-git/Daygo/releases/latest"><img src="https://img.shields.io/github/v/release/Jwz-git/Daygo?style=flat-square&color=F3854B&label=%EB%A6%B4%EB%A6%AC%EC%8A%A4" alt="최신 정식 릴리스" /></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-333333?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+" />
   <img src="https://img.shields.io/badge/Windows-11%2024H2%2B-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows 11 24H2+" />
+  <img src="https://img.shields.io/badge/Ubuntu-24.04-E95420?style=flat-square&logo=ubuntu&logoColor=white" alt="Ubuntu 24.04" />
   <a href="../LICENSE"><img src="https://img.shields.io/badge/license-MIT-6E7DF7?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Go%20%C2%B7%20Wails%203%20%C2%B7%20Vue%203-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go · Wails 3 · Vue 3" />
 </p>
@@ -22,7 +23,7 @@
 
 <p align="center"><strong>수동 타이머 없이 화면 작업을 자동 기록하고, 하루를 또렷하게 회고하세요.</strong></p>
 
-Daygo는 **macOS**와 **Windows**용 로컬 우선 업무 기록·회고 도구입니다. 백그라운드에서 기본 디스플레이를 일정 간격으로 이산 캡처하고, 사용자가 설정한 AI로 **자동 타임라인, 일간 스탠드업 요약, 주간 회고, 일정 알림**을 정리합니다. 타이머를 누르거나 클라우드 계정을 만들 필요가 없습니다.
+Daygo는 **macOS**, **Windows**, **Linux**용 로컬 우선 업무 기록·회고 도구입니다. 백그라운드에서 기본 디스플레이를 일정 간격으로 이산 캡처하고, 사용자가 설정한 AI로 **자동 타임라인, 일간 스탠드업 요약, 주간 회고, 일정 알림**을 정리합니다. 타이머를 누르거나 클라우드 계정을 만들 필요가 없습니다.
 
 <p align="center"><b>이산 스크린샷 · 로컬 저장 · 원하는 AI 선택(로컬 모델 포함) · 9개 UI 언어</b></p>
 
@@ -69,8 +70,8 @@ Daygo는 **macOS**와 **Windows**용 로컬 우선 업무 기록·회고 도구�
 
 | 기능 | 설명 |
 |---|---|
-| 백그라운드 기록 | 메인 창을 닫아도 녹화가 계속되며(macOS는 Dock 실행 표시도 숨김), macOS 메뉴 막대나 Windows 알림 영역에서 언제든 다시 열 수 있습니다 |
-| 일시 중지 및 시스템 이벤트 | 15 / 30 / 60분 또는 무기한 일시 중지(시간 지정 시 자동 재개). 절전·화면 잠금·화면 보호기 시 자동 중지되며, 사용자가 직접 끈 녹화는 시스템 이벤트로 다시 켜지지 않습니다 |
+| 백그라운드 기록 | 메인 창을 닫아도 녹화가 계속되며(macOS는 Dock 실행 표시도 숨김), macOS 메뉴 막대, Windows 알림 영역 또는 Linux 트레이에서 언제든 다시 열 수 있습니다 |
+| 일시 중지 및 시스템 이벤트 | 15 / 30 / 60분 또는 무기한 일시 중지(시간 지정 시 자동 재개). 절전·화면 잠금·화면 보호기 시 자동 중지되며(macOS / Windows), 사용자가 직접 끈 녹화는 시스템 이벤트로 다시 켜지지 않습니다 |
 | 캡처 및 저장소 | 간격 1 / 5 / 10 / 20 / 30 / 60초(기본 10초), 높이 720 / 1080 px(기본 1080). 디스크 용량 상한 및 세그먼트 단위 정리 지원, Windows는 녹화 폴더 이전 지원 |
 | 멀티 프로토콜 AI 및 폴백 | API Key는 OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Google Gemini(조건에 맞는 완료된 MP4 세그먼트 우선 직접 전송, 미충족 시 스크린샷 폴백) 지원. ChatGPT 구독 OAuth, 단일 서비스 다중 모델 및 순차 폴백 체인 지원 |
 | 계획 및 시스템 알림 | 오늘 계획 블록과 완료 표시. macOS / Windows에서 일일 일기 알림, 계획 시작 및 주의 분산 시스템 알림 지원 |
@@ -110,7 +111,7 @@ Daygo는 **macOS**와 **Windows**용 로컬 우선 업무 기록·회고 도구�
 - **로컬 우선 저장**: 스크린샷 세그먼트, 타임라인, 일기, 계획, 설정, SQLite 데이터베이스가 모두 사용자 기기에 보관됩니다. 자체 백엔드, 계정, 클라우드 동기화가 없습니다.
 - **데이터 전송 경로 직접 선택**: 화면 데이터가 기기를 떠나는 유일한 경로는 사용자가 명시적으로 설정한 AI 서비스입니다. 호환 로컬 모델을 쓰면 기기 안에서만 분석할 수 있으며, 외부 서비스는 해당 제공업체의 개인정보 처리방침을 따릅니다.
 - **앱 차단 + 포그라운드 마스킹 이중 보호**: 차단 앱은 캡처에서 제외되며, 차단 앱이 포그라운드에 있을 때는 마스킹된 플레이스홀더 프레임만 저장합니다.
-- **쓰기 전용 시스템 자격 증명 저장소**: API Key와 ChatGPT OAuth 자격 증명은 시스템 자격 증명 저장소(macOS 키체인 / Windows 자격 증명 관리자)에만 저장되며, UI와 바인딩 계층에서 원문을 읽을 수 없고 데이터베이스·`localStorage`·오류 메시지에도 남지 않습니다.
+- **쓰기 전용 시스템 자격 증명 저장소**: API Key와 ChatGPT OAuth 자격 증명은 시스템 자격 증명 저장소(macOS 키체인 / Windows 자격 증명 관리자 / Linux Secret Service)에만 저장되며, UI와 바인딩 계층에서 원문을 읽을 수 없고 데이터베이스·`localStorage`·오류 메시지에도 남지 않습니다.
 
 연속 화면 녹화 스트림이 아닌 **이산 스크린샷** 방식을 사용합니다. 사용 분석과 크래시 보고는 기본 꺼짐 상태입니다(전송 컨슈머 미구현). 앱을 제거해도 사용자 데이터와 자격 증명은 유지됩니다. 자세한 경계는 [개인정보 및 보안](../docs/07-privacy-security.md)을 참고하세요.
 

@@ -219,27 +219,14 @@ export function uncoveredBy<T extends PositionedRange>(
 }
 
 /**
- * True when a card's actual time span intersects a processing range by at least 1 second.
- * Using temporal intersection instead of rendered pixel boxes keeps the minimum
- * heights (a card's floor, a block's PROCESSING_MIN_HEIGHT) from bleeding into
- * and colouring adjacent cards above or below.
- */
-export function cardIntersectsRanges(
-  card: { startTs: number; endTs: number },
-  ranges: readonly { startTs: number; endTs: number }[],
-): boolean {
-  return ranges.some(
-    (range) => Math.min(card.endTs, range.endTs) > Math.max(card.startTs, range.startTs),
-  )
-}
-
-/**
  * True when a running batch will replace this card. A batch rewrites the cards
  * it produced, and its rewrite spans further back than its window: an ongoing
  * pass starts at the card it continues, so a card it owns can sit entirely
  * before the window and would otherwise show no sign of being regenerated while
  * its neighbour below does. Intersection still counts — a neighbouring batch
- * that reaches into this card replaces it too.
+ * that reaches into this card replaces it too. Intersection is temporal (at
+ * least 1 second), not by rendered boxes, so minimum card and block heights
+ * never tint adjacent cards.
  */
 export function isRegenerating(
   card: { batchId?: number | null; startTs: number; endTs: number },

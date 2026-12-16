@@ -1,7 +1,8 @@
 # 05 接口契约
 
 > **状态：规范草案。** 本文把 [02 §2.1](02-architecture.md#21-模块图) 的模块边界收敛为可实现、
-> 可测试的契约：方法签名、字段级 DTO、错误码、事件语义、版本与兼容性规则。
+> 可测试的契约：方法目录、DTO 语义、错误码、事件语义、版本与兼容性规则。方法签名与 DTO 的字段名、
+> 类型、可空性以 `internal/app` 代码和生成的 `frontend/bindings` 为准，本文不逐项抄写。
 >
 > 本文把正式绑定、临时联调绑定和端口形状分开描述。**实现与验证的当前状态以
 > [09 §9.1](09-roadmap.md#91-模块总表) 的模块总表为唯一权威**，本文不维护状态快照，
@@ -13,10 +14,10 @@
 | 文档 | 回答的问题 | 与本文的关系 |
 |------|-----------|-------------|
 | [02](02-architecture.md) | 有哪些模块、依赖方向、目录结构 | 本文的接口必须落在这些边界上 |
-| [03](03-data-model.md) | 数据长什么样 | DTO 字段注释用 `→ 列名` 指向来源 |
+| [03](03-data-model.md) | 数据长什么样 | DTO 与列的对应以 03 为准 |
 | [04](04-data-flow.md) | 行为规则与常量 | 本文只定义*形状*，行为以 04 为准 |
 | [08](08-testing-strategy.md) | 如何证明行为正确 | 本文每条契约都指向 §5.10 的测试门禁 |
-| **本文** | **签名、字段、错误、事件、版本** | 实现与评审时的接口唯一出处 |
+| **本文** | **方法目录、DTO 语义、错误、事件、版本** | 接口语义的唯一出处；签名与字段形状以代码与生成绑定为准 |
 
 规则同 [AGENTS.md](../AGENTS.md)：若实现发现契约与代码事实冲突，**以可复现实验和当前代码
 为准，并在同一个 commit 内修正本文**。不要让文档和绑定层各自漂移。
@@ -56,64 +57,6 @@ flowchart TD
 | B4 | Go ↔ `platform` | Go 接口 + channel | 已定 | §5.7 |
 | B5 | 适配层 ↔ 系统能力 | — | **待定设计** | §5.8 |
 | B6 | 外部 ↔ Daygo | CLI JSON / NDJSON socket / MCP 工具面 | 已定，部分实现 | §5.9 |
-
-### 5.2.1 按功能能力的可用性
-
-绑定随具体能力接入。负责模块与依赖见 [09](09-roadmap.md#93-能力接入表)，不等待该模块
-所有功能同时完成。模块标识不是新的 CapabilitiesDTO.Features 值，现有字段与版本语义保持。
-
-| 负责模块 | 绑定能力 | 真实接入条件 |
-|---|---|---|
-| preferences | GetCapabilities、GetSettings / UpdateSettings、设置搜索、公共前端 wrapper | 功能与锁状态真实提供。设置读写需 settings-store / settings-access。搜索匹配界面文案 |
-| recording | 录制开关 / 暂停 / 状态、权限与系统入口 | System / Capture、G-host / G-native / G-data |
-| providers | Provider 配置、路由、密钥与连接测试 | db-core、settings-access、Secrets、真实协议客户端 |
-| timeline | GetDayContext、时间线 / 分类 / 搜索、媒体、重试和重处理 | 各自需要的 time / cards / capture / media-read / provider-client |
-| daily | 每日摘要、日记、目标 | time / cards、持久化；生成需文本客户端，提醒需 notifications |
-| weekly | 每周聚合 | time 周边界 / cards，不依赖 daily 完成 |
-| data | GetDiagnostics | 可观测封装及各功能真实诊断来源 |
-| delivery | 更新状态和检查 | Updater、安全重启与身份 / 分发验证 |
-
-当前挂在 `Backend` 上、属于正式契约的绑定方法仍按 §5.2.1 计数；另有明确标注为临时用途的
-`CaptureTest` 与 `OpenCaptureTestFolder` 联调绑定，用于隔离验证真实 Capture ABI。它们不读写
-数据库、不读取正式配置，且不应被正式产品页面依赖。前端 `__DAYGO_TEST_TOOLS__` 只移除测试页，
-绑定仍注册在 Wails 上，因此 Go 侧另设构建门：带 `production` 且不带 `daygo_test_tools` 标签的
-正式构建中，`CaptureTest`、`OpenCaptureTestFolder` 与 `ClearHistoryData` 在执行任何操作前返回
-`permission_denied`，`PollSystemEvents` 返回空列表；开发 / 测试构建及 `VITE_DAYGO_TEST_TOOLS=1`
-的 QA 构建（构建脚本同时加 `daygo_test_tools`）保持可用。录制联调面板与设置页共用
-`PickApplication`（正式绑定）打开原生应用选择器。
-Windows 联调面板另通过正式 recording bindings 驱动共享 recorder，以验证文件与数据库提交闭环。
-
-| 模块 | 已实现的绑定 | 真实程度 |
-|---|---|---|
-| agent | `GetAgentConnection` | 读写实例启动时监听 `agent.sock`（0600），写入经与 chat 同源的共享执行器（同校验、同事件），每次请求服务端校验 `agentEditsEnabled`，成功写入追加 `agent-writes.log`；绑定只报告可执行路径、socket 状态与共享 MCP 监听地址 |
-| preferences | `GetCapabilities`、`GetSettings / UpdateSettings`、`GetSettingsSearchCatalog`、`SearchSettings`、`SetWindowBackground`、`GetUIVisibility` | 真实读写 `app_settings`。`canWrite` / `isCaptureOwner` 来自真实实例锁。设置搜索基于静态条目与当前语言文案。`SetWindowBackground` 把 `#rrggbb` 颜色刷到原生窗口背景，供前端跟随主题过渡 |
-| timeline | `GetDayContext`、`GetTimelineDay`、`SearchCards`、`GetCardMedia`、卡片写操作、`SaveCategories`、`RetryBatches`、`StopRetries`、`DeleteBatches`、`DeleteDayFailures`、`ReprocessDay`、`ReprocessCard`、`SaveCardReview`、`ClearCardReview`、`GetCardVerdict`、`GetReviewTotals`、`SaveCardRating`、`ClearCardRating`、`GetCardRating` | 真实 4 点边界与周边界计算；卡片查询 / 写操作走 `timeline_cards`，写后发合并的 `timeline:updated`；失败批次可手动重试、停止自动重试或软删除，可按所选逻辑日批量软删除，整日按批次重处理，单张卡片重写其自己的时间窗；审阅判定持久化在 `card_reviews` 并可按卡片读回 / 按日聚合，摘要拇指评分持久化在 `card_ratings` 并可按卡片读回（两者都不改写卡片，因此都不发事件）；`GetCardMedia` 返回卡片时间窗内的帧引用（上限 600，经固定尺寸预览或原帧资源回放，§5.5.4）。`SearchCards` 在只读实例中也按相同规则查库和分页。`ClearHistoryData` 是开发测试入口，详见下文 |
-| daily | `GetDailyRecap`、`GenerateDailyRecap`、`SaveDailyRecap`、`GetJournalDay`、`SaveJournalDay`、`GetDayGoal`、`SaveDayGoal` | 真实读写 `journal_entries` / `day_goals` / `daily_standup_entries`；`GenerateDailyRecap` 走分析 Provider 生成并覆盖重写；日报站会即当日 AI 摘要，日记不再单独存 AI summary |
-| daily / weekly | `GetTokenUsage` | 全部已记录模型尝试的只读用量；逻辑日按小时、周按逻辑日，统一缓存口径并提示未报告数量 |
-| weekly | `GetWeeklyDashboard` | 真实只读聚合（`CategoryMinutesInRange` + `CardSpansInRange` + insight 排除 System / isIdle，含按日明细与洞察）；周边界周一 4 点对齐（decisions/weekly-boundary-monday） |
-| data | `GetDiagnostics` | 真实数据库统计；无数据源的字段经 `unavailable` 说明原因 |
-| recording | `GetRecordingState`、`SetRecording`、`PauseRecording`、`ResumeRecording`、`GetRecordingDirectory`、`SetStatusItemLabels`、`SetNativeUiLabels`、`GetPermissionState`、`RequestScreenRecordingPermission`、`OpenSystemSettings`、`SetPermissionRestartArmed`、`RelaunchForPermission`、`PickApplication`、`GetBlockedApplications`、`DescribeApplications`、`ListInstalledApplications`、`GetPrivacyCompatibility` | recorder 使用当前平台 Capture、正式 settings 与 CaptureStore；Windows 无 macOS TCC 提示时只对录制状态报告 `granted`；Linux 无 System 时录制权限由 Capture 的可选 `CapturePermissionReporter` 报告；`SetPermissionRestartArmed` / `RelaunchForPermission` 承载授权后的完全退出 + 自动重启（见权限组说明）；隐私名单读取 `privacy.blockedApplicationIds`，名称与图标由 `ApplicationInspector` 解析，未解析到的条目只回 ID；`ListInstalledApplications` 供隐私页应用网格枚举（只含 ID 与名称，不含图标，图标经 `DescribeApplications` 按批解析；优先使用 `ApplicationInspector` 的可选 `ApplicationLister`（Linux），否则回退 System；两者都没有时返回 `native_unavailable`，前端保留 picker 兜底）；Windows 设置页同时显示真实系统 build 与 26100 隐私能力门禁 |
-| recording（联调） | `CaptureTest`、`OpenCaptureTestFolder`、`PollSystemEvents` | 直接调用平台 `Capture` 或排空系统事件广播缓冲；均不接 recorder / storage / config。`PollSystemEvents` 是共享广播缓冲的排空口（recorder 与测试页都要观察全部原生事件，直接消费会互相抢），**会消费缓冲**，正式产品页面不得调用。正式构建中前两者返回 `permission_denied`，`PollSystemEvents` 返回空列表（见上文构建门） |
-| providers | `ListProviders / AddProvider / UpdateProvider / DeleteProvider`、`GetProviderRouting / SetProviderRouting`、`DeleteProviderSecret`、`ListProviderModels`、`TryProvider` | 真实读写 `providers` 表与路由链；密钥随新增 / 更新经 Secrets 端口进钥匙串；模型列表单次请求无缓存；`TryProvider` 单次发送用户图文并返回文本，只保存 attempt 元数据 |
-| chat | `ListChatConversations`、`CreateChatConversation`、`DeleteChatConversation`、`RenameChatConversation`、`SetChatConversationProvider`、`SetChatConversationModel`、`GetChatMessages`、`SendChatMessage`、`CancelChatTurn` | 真实多会话读写 v4/v6 表；`SendChatMessage` 异步发起工具循环回合（信封解析、`chat.editMode` 门禁、8 次调用 / 64 KiB / 120 s 预算），回合内每条消息落库后发 `chat:updated`；写工具经与绑定同源的共享路径；HTTP attempt 计入 `llm_calls`（purpose=`chat`） |
-
-没有数据库时（第二实例或打开失败），设置值与诊断返回 `database_error`，设置搜索可独立调用。
-上表只说明绑定与本地实现已存在。2026-10-13 用户确认此前仍待验收的已实现能力及后续增量、
-长期观察与真实安装升级均已验收；未附逐项运行记录，未实现功能与待定设计保持原状态。
-原待验收正式身份按用户确认已验收，证书 / 公证 / CI 材料本轮未独立核验或补录。
-确认代码范围与历史证据边界见 [09 §9.1.1](09-roadmap.md#911-本轮验收记录与证据边界)。
-fake 的覆盖以 §5.7.4 为准。
-
-> **绑定对象上的导出方法就是前端 API。** Wails 绑定会导出绑定对象的**每一个**导出方法，
-> 因此“顺手导出一个装配用的 helper”等于无声地改了契约。这已经发生过一次：
-> `SetEventEmitter` 与 `Store` 曾因为导出而进入生成的 `Backend.d.ts`，后者还把
-> `storage.Store` 拉进了生成的 `models.ts`——把一个前端永远不该持有的数据库句柄
-> 变成了它的类型。两者已改为非导出，并由 `internal/app/bindings_test.go` 用反射断言
-> `*Backend` 的导出方法集合恰好等于上表，改动契约必须同时改文档、改这张表和改那份清单。
-
-**未实现的方法不要先放一个返回假数据的桩。** 前端据 CapabilitiesDTO.Features
-决定渲染什么，而不是靠调用失败试探；测试 fake 不进入正式绑定。
-签名、DTO、事件及错误码的公共规范仍由本文唯一维护。
 
 ## 5.3 通用约定
 
@@ -261,54 +204,77 @@ export function toApiError(e: unknown): ApiError {
 
 ### 5.5.1 绑定方法目录
 
-签名以 `internal/app` 的目标绑定方法给出（当前绑定对象名为 `Backend`）。
-“负责模块”协调实现，“接入条件”列出需要的能力；它们不改变方法签名或承诺已实现。
-正式契约方法见 §5.2.1；临时 `CaptureTest` / `OpenCaptureTestFolder` 联调方法另列于录制表中。
+参数与返回类型以 `internal/app` 的 `Backend` 方法和生成的 `frontend/bindings` 为准，表中只列方法名；
+完整方法集由 `internal/app/bindings_test.go` 的 `contractBindings` 锁定，新增导出方法须同时登记到这里，
+Chat 方法见 §5.12。绑定随具体能力接入，不等待所属模块全部完成；能力依赖见
+[09 §9.3](09-roadmap.md#93-能力接入表)，实现与验收状态见 [09 §9.1](09-roadmap.md#91-模块总表)。
+“负责模块”只表示协调归属，不是新的 `CapabilitiesDTO.features` 值。
+
+> **绑定对象上的导出方法就是前端 API。** Wails 绑定会导出绑定对象的**每一个**导出方法，
+> 因此“顺手导出一个装配用的 helper”等于无声地改了契约。这已经发生过一次：
+> `SetEventEmitter` 与 `Store` 曾因为导出而进入生成的 `Backend.d.ts`，后者还把
+> `storage.Store` 拉进了生成的 `models.ts`——把一个前端永远不该持有的数据库句柄
+> 变成了它的类型。两者已改为非导出，并由 `internal/app/bindings_test.go` 用反射断言
+> `*Backend` 的导出方法集合恰好等于本目录（含 §5.12），改动契约必须同时改文档和那份清单。
+
+**未实现的方法不要先放一个返回假数据的桩。** 前端据 `CapabilitiesDTO.features` 决定渲染什么，
+而不是靠调用失败试探；测试 fake 不进入正式绑定，fake 的覆盖以 §5.7.4 为准。
+
+**测试与联调绑定。** `CaptureTest`、`OpenCaptureTestFolder` 与 `PollSystemEvents` 只用于隔离验证
+真实平台能力：直接调用平台 `Capture` 或排空系统事件广播缓冲，不接 recorder / storage / 正式配置，
+正式产品页面不得依赖。`PollSystemEvents` **会消费**共享广播缓冲（recorder 与测试页都要观察全部
+原生事件，直接消费 `System.Events()` 会互相抢）。前端 `__DAYGO_TEST_TOOLS__` 只移除测试页，
+绑定仍注册在 Wails 上，因此 Go 侧另设构建门：带 `production` 且不带 `daygo_test_tools` 标签的
+正式构建中，`CaptureTest`、`OpenCaptureTestFolder` 与 `ClearHistoryData` 在执行任何操作前返回
+`permission_denied`，`PollSystemEvents` 返回空列表；开发 / 测试构建及 `VITE_DAYGO_TEST_TOOLS=1`
+的 QA 构建（构建脚本同时加 `daygo_test_tools`）保持可用。录制联调面板与设置页共用正式绑定
+`PickApplication` 打开原生应用选择器；Windows 联调面板另通过正式 recording 绑定驱动共享 recorder，
+以验证文件与数据库提交闭环。
 
 #### 会话与能力
 
-| 方法 | 负责模块 | 接入条件 | 类型 | 事件 | 主要错误码 |
-|------|----------|----------|------|------|-----------|
-| `GetDayContext(day string) (DayContextDTO, error)` | timeline | time 日期子能力 | 读 | — | `invalid_argument` |
-| `GetCapabilities() (CapabilitiesDTO, error)` | preferences | 实际功能 / 锁状态 | 读 | — | — |
-| `GetUIVisibility() UIVisibilityDTO` | preferences | UI 宿主 | 读 | `ui:visibility-changed` | — |
-| `ConfirmWindowRelease(token, state)` / `TakeWindowResumeState()` | preferences | UI 宿主 | 确认回收 / 一次性读取内存快照 | `ui:prepare-window-release` | — |
-| `ReportWindowReleaseHold(token, reason, sequence)` | preferences | UI 宿主 | 诊断：记录页面暂不能回收的封闭原因，不影响回收决定 | `ui:prepare-window-release` | — |
-| `TakeStatusPanelPlanDay() string` | plan | macOS 状态栏 | 一次性读取内存中的逻辑日，无待办跳转时返回空串 | `ui:show-status-panel-plans` | — |
-| `GetDiagnostics() (DiagnosticsDTO, error)` | data | diagnostics / db-core | 读 | — | `database_error` |
+| 方法 | 负责模块 | 类型 | 事件 | 主要错误码 |
+|------|----------|------|------|-----------|
+| `GetDayContext` | timeline | 读 | — | `invalid_argument` |
+| `GetCapabilities` | preferences | 读 | — | — |
+| `GetUIVisibility` | preferences | 读 | `ui:visibility-changed` | — |
+| `SetWindowBackground` | preferences | 写·幂等（只重绘原生窗口底色，不持久化；外观变化时前端下发 `#rrggbb`） | — | `invalid_argument` |
+| `ConfirmWindowRelease` / `TakeWindowResumeState` | preferences | 确认回收 / 一次性读取内存快照 | `ui:prepare-window-release` | — |
+| `ReportWindowReleaseHold` | preferences | 诊断：记录页面暂不能回收的封闭原因，不影响回收决定 | `ui:prepare-window-release` | — |
+| `TakeStatusPanelPlanDay` | plan | 一次性读取内存中的逻辑日，无待办跳转时返回空串 | `ui:show-status-panel-plans` | — |
+| `GetDiagnostics` | data | 读 | — | `database_error` |
 
 `day` 传空串表示"当前逻辑日"。其余所有接受 `day` 的方法**必须**收到合法 `yyyy-MM-dd`，
 否则返回 `invalid_argument`——`"today"` 这类别名只在 `GetDayContext` 和 CLI 存在。
 
 #### 时间线
 
-| 方法 | 负责模块 | 接入条件 | 类型 | 事件 | 主要错误码 |
-|------|----------|----------|------|------|-----------|
-| `GetTimelineDay(day string) (TimelineDayDTO, error)` | timeline | time / cards | 读 | — | `invalid_argument` `database_error` |
-| `GetCard(cardID int64) (TimelineCardDTO, error)` | timeline | cards | 读 | — | `not_found` |
-| `SearchCards(req CardSearchRequestDTO) (CardSearchResultDTO, error)` | timeline | cards 搜索 | 读（含只读实例） | — | `invalid_argument` `database_error` |
-| `UpdateCardCategory(cardID int64, category string) error` | timeline | cards / 分类 / 写入锁 | 写·幂等 | `timeline:updated` | `not_found` `invalid_argument` |
-| `UpdateCardTitle(cardID int64, title string) error` | timeline | cards / 写入锁 | 写·幂等 | `timeline:updated` | 同上 |
-| `UpdateCardSummary(cardID int64, text string) error` | timeline | cards / 写入锁 | 写·幂等（空串清除） | `timeline:updated` | `not_found` |
-| `UpdateCardDetailedSummary(cardID int64, text string) error` | timeline | cards / 写入锁 | 写·幂等（空串清除） | `timeline:updated` | `not_found` |
-| `DeleteCard(cardID int64) error` | timeline | cards / 写入锁 | 写·幂等（软删除） | `timeline:updated` | `not_found` |
-| `MergeCards(input MergeCardsInputDTO) (MergeCardsResultDTO, error)` | timeline | cards / 分类 / 写入锁 / 分析串行化 | 写·非幂等（原 ID 重放返回 `not_found`） | `timeline:updated` | `invalid_argument` `not_found` `not_capture_owner` `database_error` |
-| `RetryBatches(batchIDs []int64) error` | timeline | 批次 / provider-client / media-read | 写·非幂等 | `timeline:updated` `batch:failed`（`batch:progress` 规划中） | `not_found` `conflict` |
-| `StopRetries(batchIDs []int64) error` | timeline | 批次 / 写入锁 | 写·幂等（封顶 attempts） | `timeline:updated` | `not_found` `invalid_argument` |
-| `SaveCategories(categories []CategoryDTO) error` | timeline | 分类 / 写入锁 | 写·幂等（全量覆盖） | `timeline:updated`（仅改名触及的日期） | `invalid_argument` `not_capture_owner` |
-| `ApplyCategoryPreset(categories []CategoryPresetDTO) error` | timeline | 分类 / 设置 / 写入锁 | 写·幂等（仅首次引导：按名更新 / 新建预设行，删除无引用的其余用户分类；引导完成后拒绝） | —（匹配保留存储名，不改写卡片） | `invalid_argument` `conflict` `not_capture_owner` |
-| `DeleteBatches(batchIDs []int64) error` | timeline | 批次 / 写入锁 | 写·幂等（软删除） | `timeline:updated` | `not_found` `invalid_argument` |
-| `DeleteDayFailures(day string) error` | timeline | time / 批次 / 写入锁 | 写·幂等（软删除） | `timeline:updated` | `invalid_argument` `not_capture_owner` `database_error` |
-| `ReprocessDay(day string) error` | timeline | 批次 / 写入锁 | 写·非幂等（终态批次重置回 pending） | `timeline:updated` `batch:failed`（`batch:progress` 规划中） | `invalid_argument` `conflict` |
-| `ReprocessCard(cardID int64) error` | timeline | observations / cards / 写入锁 | 写·非幂等（重写该卡片自己的时间窗） | `timeline:updated` | `invalid_argument` `conflict` `provider_failed` `provider_not_configured` `not_found` |
-| `GetCardVerdict(cardID int64) (string, error)` | timeline | card_reviews | 读 | — | `invalid_argument` `database_error` |
-| `SaveCardReview(cardID int64, verdict string) error` | timeline | card_reviews / 写入锁 | 写·幂等 | — | `invalid_argument` `not_capture_owner` |
-| `ClearCardReview(cardID int64) error` | timeline | card_reviews / 写入锁 | 写·幂等 | — | `invalid_argument` `not_capture_owner` |
-| `GetReviewTotals(day string) (ReviewTotalsDTO, error)` | timeline | time / card_reviews | 读 | — | `invalid_argument` `database_error` |
-| `GetCardRating(cardID int64) (string, error)` | timeline | card_ratings | 读 | — | `invalid_argument` `database_error` |
-| `SaveCardRating(cardID int64, rating string) error` | timeline | card_ratings / 写入锁 | 写·幂等 | — | `invalid_argument` `not_capture_owner` `not_found` |
-| `ClearCardRating(cardID int64) error` | timeline | card_ratings / 写入锁 | 写·幂等 | — | `invalid_argument` `not_capture_owner` |
-| `ClearHistoryData() error`（测试专用） | timeline | storage / 写入锁 / 录制空闲 | 写·非幂等 | `timeline:updated` `journal:updated` `goal:updated` | `permission_denied`（正式构建） `not_capture_owner` `conflict` `database_error` |
+| 方法 | 负责模块 | 类型 | 事件 | 主要错误码 |
+|------|----------|------|------|-----------|
+| `GetTimelineDay` | timeline | 读 | — | `invalid_argument` `database_error` |
+| `SearchCards` | timeline | 读（含只读实例） | — | `invalid_argument` `database_error` |
+| `UpdateCardCategory` | timeline | 写·幂等 | `timeline:updated` | `not_found` `invalid_argument` |
+| `UpdateCardTitle` | timeline | 写·幂等 | `timeline:updated` | 同上 |
+| `UpdateCardSummary` | timeline | 写·幂等（空串清除） | `timeline:updated` | `not_found` |
+| `UpdateCardDetailedSummary` | timeline | 写·幂等（空串清除） | `timeline:updated` | `not_found` |
+| `DeleteCard` | timeline | 写·幂等（软删除） | `timeline:updated` | `not_found` |
+| `MergeCards` | timeline | 写·非幂等（与分析改写串行化；原 ID 重放返回 `not_found`） | `timeline:updated` | `invalid_argument` `not_found` `not_capture_owner` `database_error` |
+| `RetryBatches` | timeline | 写·非幂等 | `timeline:updated` `batch:failed`（`batch:progress` 规划中） | `not_found` `conflict` |
+| `StopRetries` | timeline | 写·幂等（封顶 attempts） | `timeline:updated` | `not_found` `invalid_argument` |
+| `SaveCategories` | timeline | 写·幂等（全量覆盖） | `timeline:updated`（仅改名触及的日期） | `invalid_argument` `not_capture_owner` |
+| `ApplyCategoryPreset` | timeline | 写·幂等（仅首次引导：按名更新 / 新建预设行，删除无引用的其余用户分类；引导完成后拒绝） | —（匹配保留存储名，不改写卡片） | `invalid_argument` `conflict` `not_capture_owner` |
+| `DeleteBatches` | timeline | 写·幂等（软删除） | `timeline:updated` | `not_found` `invalid_argument` |
+| `DeleteDayFailures` | timeline | 写·幂等（软删除） | `timeline:updated` | `invalid_argument` `not_capture_owner` `database_error` |
+| `ReprocessDay` | timeline | 写·非幂等（终态批次重置回 pending） | `timeline:updated` `batch:failed`（`batch:progress` 规划中） | `invalid_argument` `conflict` |
+| `ReprocessCard` | timeline | 写·非幂等（重写该卡片自己的时间窗） | `timeline:updated` | `invalid_argument` `conflict` `provider_failed` `provider_not_configured` `not_found` |
+| `GetCardVerdict` | timeline | 读 | — | `invalid_argument` `database_error` |
+| `SaveCardReview` | timeline | 写·幂等 | — | `invalid_argument` `not_capture_owner` |
+| `ClearCardReview` | timeline | 写·幂等 | — | `invalid_argument` `not_capture_owner` |
+| `GetReviewTotals` | timeline | 读 | — | `invalid_argument` `database_error` |
+| `GetCardRating` | timeline | 读 | — | `invalid_argument` `database_error` |
+| `SaveCardRating` | timeline | 写·幂等 | — | `invalid_argument` `not_capture_owner` `not_found` |
+| `ClearCardRating` | timeline | 写·幂等 | — | `invalid_argument` `not_capture_owner` |
+| `ClearHistoryData`（测试专用） | timeline | 写·非幂等（要求录制空闲） | `timeline:updated` `journal:updated` `goal:updated` | `permission_denied`（正式构建） `not_capture_owner` `conflict` `database_error` |
 
 - `SearchCards` 的空白查询、查询超长、拆词超限、非法日期、倒序日期、越界页大小或非法游标
   返回 `invalid_argument`。读库失败返回 `database_error`。
@@ -350,10 +316,10 @@ export function toApiError(e: unknown): ApiError {
 
 #### 帧与媒体
 
-| 方法 | 负责模块 | 接入条件 | 类型 | 事件 | 主要错误码 |
-|------|----------|----------|------|------|-----------|
-| `GetCardMedia(cardID int64) (CardMediaDTO, error)` | timeline | cards / captures 帧索引 | 读 | — | `invalid_argument` `not_found` `database_error` |
-| `GetFrameStrip(fromTs, toTs int64, count int) ([]FrameRefDTO, error)`（规划中） | timeline | 帧索引 / 资源入口 | 读 | — | `invalid_argument` |
+| 方法 | 负责模块 | 类型 | 事件 | 主要错误码 |
+|------|----------|------|------|-----------|
+| `GetCardMedia` | timeline | 读 | — | `invalid_argument` `not_found` `database_error` |
+| `GetFrameStrip`（规划中） | timeline | 读 | — | `invalid_argument` |
 
 `GetCardMedia` 返回**引用**而非像素：卡片时间窗内的帧列表（`CardMediaFrameDTO`：数字
 `screenshotID` + `capturedAtTs`），按时间升序，上限 600（与 storage 层一致）。像素在浏览器
@@ -363,27 +329,30 @@ export function toApiError(e: unknown): ApiError {
 
 #### 录制
 
-| 方法 | 负责模块 | 接入条件 | 类型 | 事件 | 主要错误码 |
-|------|----------|----------|------|------|-----------|
-| `GetRecordingState() (RecordingStateDTO, error)` | recording | System 或 CapturePermissionReporter / recorder 实际状态 | 读 | — | — |
-| `GetRecordingDirectory() (string, error)` | recording | recording path resolution | 读 | — | `database_error` |
-| `GetRecordingDirectoryMigration() (RecordingDirectoryMigrationDTO, error)` | recording / data | Windows 迁移状态 | 读 | — | `database_error` |
-| `PickRecordingDirectory() (string, error)` | recording | Windows 原生目录选择器 | 用户交互 | — | `native_unavailable` |
-| `MoveRecordingDirectory(target string) error` | recording / data | Windows 写入与捕获锁；完整迁移历史录制 | 写·非幂等 | `settings:changed` | `not_capture_owner` `invalid_argument` `conflict` `canceled` |
-| `CancelRecordingDirectoryMove() error` | recording / data | 取消进行中的 Windows 复制 | 写·幂等 | — | — |
+| 方法 | 负责模块 | 类型 | 事件 | 主要错误码 |
+|------|----------|------|------|-----------|
+| `GetRecordingState` | recording | 读 | — | — |
+| `GetRecordingDirectory` | recording | 读 | — | `database_error` |
+| `GetRecordingDirectoryMigration` | recording / data | 读（非 Windows 返回空状态） | — | `database_error` |
+| `PickRecordingDirectory` | recording | 用户交互（仅 Windows） | — | `native_unavailable` |
+| `MoveRecordingDirectory` | recording / data | 写·非幂等（仅 Windows；要求写入与捕获锁，迁移全部历史录制） | `settings:changed` | `not_capture_owner` `invalid_argument` `conflict` `canceled` |
+| `CancelRecordingDirectoryMove` | recording / data | 写·幂等（仅 Windows；取消进行中的复制） | — | — |
 
 Windows 的有效录制目录由 `app_settings.storage.recordingsDirectory` 决定，空值回退到默认目录；迁移状态由 `storage.recordingsMigration` 保存。macOS 不提供迁移入口，继续使用默认目录。流程见[决策](decisions/recording-directory-windows.md)。
 `RecordingDirectoryMigrationDTO` 返回 `source`、`target`、`phase` 和 `available`；`available=false` 表示自定义录制目录当前不可访问。`phase=copying` 可继续复制，`phase=committed` 表示新目录已生效但旧文件清理待重试。
-| `CaptureTest(request CaptureTestRequestDTO) (CaptureTestResultDTO, error)` | recording（联调） | Capture 适配器 | 写·测试 | — | `invalid_argument` `permission_denied`（含正式构建拒绝） `native_unavailable` |
-| `OpenCaptureTestFolder(path string) error` | recording（联调） | 系统文件管理器 | 写·测试 | — | `permission_denied`（正式构建） `invalid_argument` `not_found` `native_unavailable` |
-| `PickApplication() (*ApplicationDTO, error)` | recording | Wails picker / ApplicationInspector | 写·用户交互 | — | `invalid_argument` `not_found` `native_unavailable` |
-| `GetBlockedApplications() ([]ApplicationDTO, error)` | recording | settings-access / ApplicationInspector | 读 | — | `database_error` |
-| `GetPrivacyCompatibility() (PrivacyCompatibilityDTO, error)` | recording | CapturePrivacyReporter | 读 | — | `native_unavailable` |
-| `SetRecording(enabled bool) error` | recording | capture / db-core / 授权 | 写·幂等 | `recording:state` | `permission_denied` `not_capture_owner` `native_unavailable` |
-| `PauseRecording(minutes int) error` | recording | recorder / 所有权 | 写·幂等 | `recording:state` | `invalid_argument` `not_capture_owner` |
-| `ResumeRecording() error` | recording | recorder / 所有权 | 写·幂等 | `recording:state` | 同上 |
-| `SetStatusItemLabels(labels StatusItemLabelsDTO) error` | recording | 平台状态栏 | 写·幂等 | — | `invalid_argument` |
-| `SetNativeUiLabels(labels NativeUiLabelsDTO) error` | recording / delivery | 原生应用菜单、选择面板、平台更新弹窗 | 写·幂等 | — | — |
+| `CaptureTest` | recording（联调） | 写·测试 | — | `invalid_argument` `permission_denied`（含正式构建拒绝） `native_unavailable` |
+| `OpenCaptureTestFolder` | recording（联调） | 写·测试 | — | `permission_denied`（正式构建） `invalid_argument` `not_found` `native_unavailable` |
+| `PollSystemEvents` | recording（联调） | 读·排空（正式构建返回空列表） | — | — |
+| `PickApplication` | recording | 写·用户交互 | — | `invalid_argument` `not_found` `native_unavailable` |
+| `GetBlockedApplications` | recording | 读 | — | `database_error` |
+| `ListInstalledApplications` | recording | 读（只返回 ID 与按 `language` 解析的名称，不含图标） | — | `native_unavailable` |
+| `DescribeApplications` | recording | 读（按输入顺序补名称与图标；无 inspector 或数量不符时退回仅 ID） | — | `canceled` `invalid_argument` `not_found` `native_unavailable` |
+| `GetPrivacyCompatibility` | recording | 读 | — | `native_unavailable` |
+| `SetRecording` | recording | 写·幂等 | `recording:state` | `permission_denied` `not_capture_owner` `native_unavailable` |
+| `PauseRecording` | recording | 写·幂等 | `recording:state` | `invalid_argument` `not_capture_owner` |
+| `ResumeRecording` | recording | 写·幂等 | `recording:state` | 同上 |
+| `SetStatusItemLabels` | recording | 写·幂等 | — | `invalid_argument` |
+| `SetNativeUiLabels` | recording / delivery | 写·幂等 | — | — |
 
 `PauseRecording` 的 `minutes` 取值 `15` `30` `60`，`0` 表示无限期暂停，其余值返回
 `invalid_argument`。取正值时 recorder 在时长结束后自动恢复（守卫同系统事件恢复：其间的
@@ -417,22 +386,20 @@ vue-i18n 保留该字面 token，再由 Go 替换为本地 `HH:mm`。`GetRecordi
 `SetNativeUiLabels` 是**其余原生界面**的同一条通道：处理状态栏之外、同样在 webview 之外渲染
 的文案。
 
-```go
-type NativeUiLabelsDTO struct {                                     // §5.5.1
-    ApplicationPickerTitle  string `json:"applicationPickerTitle"`  // 原生应用选择面板标题
-    ApplicationPickerFilter string `json:"applicationPickerFilter"` // 面板的可执行文件过滤器名称
-    UpdateOwnerRequired     string `json:"updateOwnerRequired"`     // 更新弹窗：本实例不是捕获所有者，拒绝安装
-    ApplicationMenu platform.ApplicationMenuLabels `json:"applicationMenu"` // macOS 应用 / 编辑 / 窗口菜单
-    JournalReminderTitle    string `json:"journalReminderTitle"`    // 日记提醒通知标题
-    JournalReminderBody     string `json:"journalReminderBody"`     // 日记提醒通知正文
-    PlanStartTitle          string `json:"planStartTitle"`          // 计划开始通知标题，含 {title}
-    PlanStartBody           string `json:"planStartBody"`           // 计划开始通知正文，含 {start} {end}
-    PlanDistractionTitle    string `json:"planDistractionTitle"`    // 计划进行中分心提醒标题
-    PlanDistractionBody     string `json:"planDistractionBody"`     // 同上正文，含 {title} {minutes}
-    DayDistractionTitle     string `json:"dayDistractionTitle"`     // 当日分心超过目标上限提醒标题
-    DayDistractionBody      string `json:"dayDistractionBody"`      // 同上正文，含 {minutes} {limit}
-}
-```
+**`NativeUiLabelsDTO`**
+
+- `applicationPickerTitle`：原生应用选择面板标题
+- `applicationPickerFilter`：面板的可执行文件过滤器名称
+- `updateOwnerRequired`：更新弹窗：本实例不是捕获所有者，拒绝安装
+- `applicationMenu`：macOS 应用 / 编辑 / 窗口菜单
+- `journalReminderTitle`：日记提醒通知标题
+- `journalReminderBody`：日记提醒通知正文
+- `planStartTitle`：计划开始通知标题，含 {title}
+- `planStartBody`：计划开始通知正文，含 {start} {end}
+- `planDistractionTitle`：计划进行中分心提醒标题
+- `planDistractionBody`：同上正文，含 {title} {minutes}
+- `dayDistractionTitle`：当日分心超过目标上限提醒标题
+- `dayDistractionBody`：同上正文，含 {minutes} {limit}
 
 - `PickApplication` 在调起面板时读取前两个字段；面板不渲染标题的平台（macOS）不下发标题，
   过滤器只是可用性提示，权威校验始终在 `ApplicationInspector`。
@@ -457,15 +424,22 @@ type NativeUiLabelsDTO struct {                                     // §5.5.1
 说明。**平台完全自行渲染的文案（系统授权框、钥匙串授权、WinSparkle 的安装提示）不在本通道
 内，也不做应用内语言适配**——它们的语言只由系统决定。
 
+录制权限与应用身份：Windows 没有 macOS TCC 提示，只对录制状态报告 `granted`；Linux 没有 System 时，
+录制权限由 Capture 的可选 `CapturePermissionReporter` 报告。隐私名单读取
+`privacy.blockedApplicationIds`，名称与图标由 `ApplicationInspector` 解析，未解析到的条目只回 ID。
+`ListInstalledApplications` 供隐私页应用网格枚举，图标经 `DescribeApplications` 按批解析；它优先使用
+`ApplicationInspector` 的可选 `ApplicationLister`（Linux），否则回退 System，两者都没有时返回
+`native_unavailable`，前端保留 picker 兜底。Windows 设置页同时显示真实系统 build 与 26100 隐私能力门禁。
+
 #### 设置与分类
 
-| 方法 | 负责模块 | 接入条件 | 类型 | 事件 | 主要错误码 |
-|------|----------|----------|------|------|-----------|
-| `GetSettings() (SettingsDTO, error)` | preferences | settings-store / settings-access | 读 | — | — |
-| `UpdateSettings(patch SettingsPatchDTO) (SettingsDTO, error)` | preferences | settings-access / 写入锁 | 写·幂等 | `settings:changed` | `invalid_argument` |
-| `GetSettingsSearchCatalog() []SettingsSearchItemDTO` | preferences | 无 | 读 | — | — |
-| `SearchSettings(query string, messages map[string]string) []SettingsSearchItemDTO` | preferences | 当前界面语言已解析的文案 | 读 | — | — |
-| `GetAgentConnection() (AgentConnectionDTO, error)` | agent | 宿主 agent.sock 接线 | 读 | — | — |
+| 方法 | 负责模块 | 类型 | 事件 | 主要错误码 |
+|------|----------|------|------|-----------|
+| `GetSettings` | preferences | 读 | — | — |
+| `UpdateSettings` | preferences | 写·幂等 | `settings:changed` | `invalid_argument` |
+| `GetSettingsSearchCatalog` | preferences | 读 | — | — |
+| `SearchSettings` | preferences | 读 | — | — |
+| `GetAgentConnection` | agent | 读 | — | — |
 
 - 设置搜索条目包含稳定定位 `id`、分区 `section`（`general` / `recording` / `providers` /
   `storage` / `agentAccess`）、`titleKey`，以及可省略的 `hintKey`、`keywordKeys`。视图从目录收集
@@ -476,7 +450,7 @@ type NativeUiLabelsDTO struct {                                     // §5.5.1
   每个词都需匹配。依次返回标题完全匹配、标题前缀匹配、仅标题匹配和依赖说明或关键词的条目，
   同级按目录顺序。空白、仅标点或无命中返回 `[]`。搜索过程中不读取设置值或记录查询。
 
-- `SaveCategories` 已随时间线绑定实现（§5.2.1 timeline 表）：整体覆盖，重命名在
+- `SaveCategories`（时间线组）：整体覆盖，重命名在
   同一事务内同步改写已有卡片的 `category` 字符串并按触及日期触发 `timeline:updated`。
   分类列表本身随 `GetTimelineDay` / `GetDayContext` 返回，不再单设 `GetCategories`。
 
@@ -494,6 +468,8 @@ type NativeUiLabelsDTO struct {                                     // §5.5.1
   删除其他分类时计划引用置空。**重命名分类必须在同一事务内同步改写已有卡片的
   `category` 字符串**，因此它也触发 `timeline:updated`。
 
+没有数据库时（第二实例或打开失败），设置值与诊断返回 `database_error`；设置搜索不依赖数据库，可独立调用。
+
 #### Provider
 
 ChatGPT 订阅实现与安全边界见 [接入决策](decisions/providers-chatgpt-subscription.md)。
@@ -507,24 +483,24 @@ ChatGPT 订阅实现与安全边界见 [接入决策](decisions/providers-chatgp
 改写订阅，清密钥入口也拒绝它。删除已连接订阅返回 `conflict`，须先断开并显示远端撤销结果。
 
 
-| 方法 | 负责模块 | 接入条件 | 类型 | 事件 | 主要错误码 |
-|------|----------|----------|------|------|-----------|
-| `ListProviders() ([]ProviderDTO, error)` | providers | Provider repository / settings-access | 读 | — | — |
-| `BeginChatGPTLogin(providerID string) (string, error)` | providers | 写入与捕获所有权 / 系统凭据 / 浏览器 | 写·非幂等（空 ID 新建待授权连接；已有 ID 重新授权；最多一个待完成流程，5 分钟超时） | —（轮询状态） | `not_capture_owner` `conflict` `invalid_argument` `native_unavailable` |
-| `GetChatGPTConnection(id string) (ChatGPTConnectionDTO, error)` | providers | 待授权流程或已保存订阅 / 凭据状态 | 读（不刷新 token） | — | `not_found` `invalid_argument` `native_unavailable` |
-| `CancelChatGPTLogin(id string) error` | providers | 写入与捕获所有权 / 待授权流程 | 写·幂等（取消并等待回调退出；未保存的新连接尽力撤销与删除凭据） | — | `not_capture_owner` |
-| `ConfirmChatGPTPlan(id string) error` | providers | 写入与捕获所有权 / 凭据 | 写·幂等（首次套餐使用说明已确认） | — | `not_capture_owner` `not_found` `native_unavailable` |
-| `SaveChatGPTProvider(id, name string, models []string) error` | providers | 写入与捕获所有权 / 完成授权 / Provider repository | 写·幂等（首次保存要求确认套餐使用及目录中的模型；首个服务成为路由主项） | `settings:changed` | `not_capture_owner` `invalid_argument` `conflict` `database_error` |
-| `DisconnectChatGPT(id string) (bool, error)` | providers | 写入与捕获所有权 / 凭据 | 写·幂等（尝试撤销 renewable session 后清除本地 token、保留 client 映射；bool 表示远端撤销已确认） | `settings:changed` | `not_capture_owner` `invalid_argument` `not_found` `native_unavailable` |
-| `ResumeChatGPTSubscription(id string) error` | providers | 写入与捕获所有权 / 凭据 | 写·幂等（用户检查用量后显式解除暂停，不承诺额度已恢复） | `settings:changed` | `not_capture_owner` `invalid_argument` `not_found` `native_unavailable` |
-| `AddProvider(p ProviderInputDTO) (string, error)` | providers | Provider repository / settings-access | 写·非幂等 | `settings:changed` | `invalid_argument` `native_unavailable` |
-| `UpdateProvider(id string, p ProviderInputDTO) error` | providers | Provider repository / settings-access | 写·幂等 | `settings:changed` | `not_found` `invalid_argument` `native_unavailable` |
-| `DeleteProvider(id string) error` | providers | Provider repository / settings-access；连带剪除路由链、钥匙串条目与会话级 provider 绑定 | 写·幂等 | `settings:changed` | `not_found` |
-| `GetProviderRouting() (ProviderRoutingDTO, error)` | providers | settings-access | 读 | — | — |
-| `SetProviderRouting(r ProviderRoutingDTO) error` | providers | Provider repository（逐对校验 providerId 存在、model 属于该 provider 或为空，按对去重） | 写·幂等 | `settings:changed` | `invalid_argument` |
-| `DeleteProviderSecret(id string) error` | providers | Secrets（删不存在的条目不是错误） | 写·幂等 | — | `invalid_argument` `native_unavailable` |
-| `ListProviderModels(req ProviderModelsRequestDTO) (ProviderModelsResultDTO, error)` | providers | provider-client / Secrets | 读·有网络副作用 | — | `invalid_argument`（无密钥）`native_unavailable` |
-| `TryProvider(req ProviderPlaygroundRequestDTO) (ProviderPlaygroundResultDTO, error)` | providers | 已保存 Provider / Secrets / 持锁读写实例 | 写 attempt 元数据·有网络副作用 | — | `invalid_argument` `not_found` `not_capture_owner` `native_unavailable` `database_error`；网络失败在结果中分类 |
+| 方法 | 负责模块 | 类型 | 事件 | 主要错误码 |
+|------|----------|------|------|-----------|
+| `ListProviders` | providers | 读 | — | — |
+| `BeginChatGPTLogin` | providers | 写·非幂等（空 ID 新建待授权连接；已有 ID 重新授权；最多一个待完成流程，5 分钟超时） | —（轮询状态） | `not_capture_owner` `conflict` `invalid_argument` `native_unavailable` |
+| `GetChatGPTConnection` | providers | 读（不刷新 token） | — | `not_found` `invalid_argument` `native_unavailable` |
+| `CancelChatGPTLogin` | providers | 写·幂等（取消并等待回调退出；未保存的新连接尽力撤销与删除凭据） | — | `not_capture_owner` |
+| `ConfirmChatGPTPlan` | providers | 写·幂等（首次套餐使用说明已确认） | — | `not_capture_owner` `not_found` `native_unavailable` |
+| `SaveChatGPTProvider` | providers | 写·幂等（首次保存要求确认套餐使用及目录中的模型；首个服务成为路由主项） | `settings:changed` | `not_capture_owner` `invalid_argument` `conflict` `database_error` |
+| `DisconnectChatGPT` | providers | 写·幂等（尝试撤销 renewable session 后清除本地 token、保留 client 映射；bool 表示远端撤销已确认） | `settings:changed` | `not_capture_owner` `invalid_argument` `not_found` `native_unavailable` |
+| `ResumeChatGPTSubscription` | providers | 写·幂等（用户检查用量后显式解除暂停，不承诺额度已恢复） | `settings:changed` | `not_capture_owner` `invalid_argument` `not_found` `native_unavailable` |
+| `AddProvider` | providers | 写·非幂等 | `settings:changed` | `invalid_argument` `native_unavailable` |
+| `UpdateProvider` | providers | 写·幂等 | `settings:changed` | `not_found` `invalid_argument` `native_unavailable` |
+| `DeleteProvider` | providers | 写·幂等（连带剪除路由链、钥匙串条目与会话级 provider 绑定） | `settings:changed` | `not_found` |
+| `GetProviderRouting` | providers | 读 | — | — |
+| `SetProviderRouting` | providers | 写·幂等（逐对校验 providerId 存在、model 属于该 provider 或为空，按对去重） | `settings:changed` | `invalid_argument` |
+| `DeleteProviderSecret` | providers | 写·幂等（删除不存在的条目不是错误） | — | `invalid_argument` `native_unavailable` |
+| `ListProviderModels` | providers | 读·有网络副作用 | — | `invalid_argument`（无密钥）`native_unavailable` |
+| `TryProvider` | providers | 写 attempt 元数据·有网络副作用（仅持锁读写实例） | — | `invalid_argument` `not_found` `not_capture_owner` `native_unavailable` `database_error`；网络失败在结果中分类 |
 
 旧的固定探针绑定 `TestProvider` / `TestProviderConnection` 自 2026-09-27 起已无产品入口，
 与同样无调用方的 `SetProviderSecret` 一起于 2026-10-02 移除；用户测试统一走 `TryProvider`，
@@ -547,43 +523,39 @@ ChatGPT 订阅实现与安全边界见 [接入决策](decisions/providers-chatgp
 当前密钥的过滤发生在 attempt 观察器之前。网络失败只返回错误分类，不返回供应商错误正文。
 页面卸载清空输入 / 结果并丢弃迟到响应，不声称取消在途请求；在途请求由超时或宿主 context 取消终止。
 
-```go
-type ProviderPlaygroundRequestDTO struct {
-    ProviderID string `json:"providerId"`
-    Model string `json:"model"` // 必填且属于 provider
-    Text string `json:"text"`
-    ImageType string `json:"imageType"` // 空 / image/png / image/jpeg
-    ImageBase64 string `json:"imageBase64"`
-}
-type ProviderPlaygroundResultDTO struct {
-    OK bool `json:"ok"`
-    Text string `json:"text"` // 成功时实际回复；仅已存密钥的直接回显被脱敏
-    Model string `json:"model"` // 实际模型；供应商省略时使用请求模型
-    LatencyMs int64 `json:"latencyMs"`
-    ErrorCode string `json:"errorCode"` // 沿用 ai 错误分类；失败时无 Text
-}
-```
+**`ProviderPlaygroundRequestDTO`**
+
+- `model`：必填且属于 provider
+- `imageType`：空 / image/png / image/jpeg
+
+**`ProviderPlaygroundResultDTO`**
+
+- `text`：成功时实际回复；仅已存密钥的直接回显被脱敏
+- `model`：实际模型；供应商省略时使用请求模型
+- `errorCode`：沿用 ai 错误分类；失败时无 Text
 
 `ProviderInputDTO.secret` 为空串时表示"保持不变"，不是"清空"。清空只能经
 `DeleteProviderSecret`。
 
+Provider 密钥随新增 / 更新经 Secrets 端口写入系统凭据存储；`ListProviderModels` 每次单独请求，不缓存。
+
 #### 洞察
 
-| 方法 | 负责模块 | 接入条件 | 类型 | 事件 | 主要错误码 |
-|------|----------|----------|------|------|-----------|
-| `GetDailyRecap(standupDay string) (DailyRecapDTO, error)` | daily | time / standup repository | 读 | — | `invalid_argument` |
-| `GenerateDailyRecap(standupDay string) (DailyRecapDTO, error)` | daily | cards / 分类 / providers / 写入锁 | 写·幂等（覆盖重生成） | `recap:updated` | `not_capture_owner` `invalid_argument` `provider_not_configured` `provider_failed` |
-| `SaveDailyRecap(recap DailyRecapDTO) error` | daily | standup repository / 写入锁 | 写·幂等 | `recap:updated` | `not_capture_owner` `invalid_argument` |
-| `GetJournalDay(day string) (JournalDayDTO, error)` | daily | time / 日记 repository | 读 | — | `invalid_argument` |
-| `SaveJournalDay(entry JournalDayDTO) error` | daily | 日记 repository / 写入锁 | 写·幂等 | `journal:updated` | `invalid_argument` |
-| `GetDayGoal(day string) (DayGoalDTO, error)` | daily | time / 目标 repository | 读 | — | `invalid_argument` |
-| `SaveDayGoal(goal DayGoalDTO) error` | daily | 目标 / 分类 / 写入锁 | 写·幂等 | `goal:updated` | `invalid_argument` |
-| `GetTokenUsage(period, day string) (TokenUsageDTO, error)` | daily / weekly | time / llm_calls | 读 | — | `invalid_argument` `database_error` |
-| `GetPlanDay(day string) (PlanDayDTO, error)` | plan | time / 计划 repository / cards / 目标 | 读 | — | `invalid_argument` |
-| `SavePlanBlock(input PlanBlockInputDTO) (int64, error)` | plan | 计划 / 分类 / 写入锁 | 写（id 0 新增，否则整块替换可编辑字段） | `plan:updated` | `not_capture_owner` `invalid_argument` `not_found` |
-| `SetPlanBlockStatus(id int64, status string) error` | plan | 计划 / 写入锁 | 写·幂等（`planned`/`done`/`skipped`） | `plan:updated` | `not_capture_owner` `invalid_argument` `not_found` |
-| `DeletePlanBlock(id int64) error` | plan | 计划 / 写入锁 | 写 | `plan:updated` | `not_capture_owner` `not_found` |
-| `GetWeeklyDashboard(weekStart string) (WeeklyDashboardDTO, error)` | weekly | time 周边界 / cards | 读 | — | `invalid_argument` |
+| 方法 | 负责模块 | 类型 | 事件 | 主要错误码 |
+|------|----------|------|------|-----------|
+| `GetDailyRecap` | daily | 读 | — | `invalid_argument` |
+| `GenerateDailyRecap` | daily | 写·幂等（覆盖重生成） | `recap:updated` | `not_capture_owner` `invalid_argument` `provider_not_configured` `provider_failed` |
+| `SaveDailyRecap` | daily | 写·幂等 | `recap:updated` | `not_capture_owner` `invalid_argument` |
+| `GetJournalDay` | daily | 读 | — | `invalid_argument` |
+| `SaveJournalDay` | daily | 写·幂等 | `journal:updated` | `invalid_argument` |
+| `GetDayGoal` | daily | 读 | — | `invalid_argument` |
+| `SaveDayGoal` | daily | 写·幂等 | `goal:updated` | `invalid_argument` |
+| `GetTokenUsage` | daily / weekly | 读 | — | `invalid_argument` `database_error` |
+| `GetPlanDay` | plan | 读 | — | `invalid_argument` |
+| `SavePlanBlock` | plan | 写（id 0 新增，否则整块替换可编辑字段） | `plan:updated` | `not_capture_owner` `invalid_argument` `not_found` |
+| `SetPlanBlockStatus` | plan | 写·幂等（`planned`/`done`/`skipped`） | `plan:updated` | `not_capture_owner` `invalid_argument` `not_found` |
+| `DeletePlanBlock` | plan | 写 | `plan:updated` | `not_capture_owner` `not_found` |
+| `GetWeeklyDashboard` | weekly | 读 | — | `invalid_argument` |
 
 `GetDailyRecap` 的参数是**日历日**而不是逻辑日（见 §5.3.2）。这是唯一的例外，字段名
 `standupDay` 就是提醒。
@@ -605,18 +577,23 @@ type ProviderPlaygroundResultDTO struct {
 该触发是后台行为，不新增绑定方法：它复用 `GenerateDailyRecap` 的生成与写入路径，
 错误码集合一致。
 
+`GenerateDailyRecap` 走分析 Provider 生成并覆盖重写；日报站会即当日 AI 摘要，日记不单独存 AI summary。
+`GetTokenUsage` 统计全部已记录的模型尝试：逻辑日按小时、周按逻辑日分桶，统一缓存口径并提示未报告用量的尝试数。
+`GetWeeklyDashboard` 是只读聚合，排除 System 与 isIdle 分类，含按日明细与洞察；周边界为周一 4 点
+（[决策](decisions/weekly-boundary-monday.md)）。
+
 #### 权限、系统与更新
 
-| 方法 | 负责模块 | 接入条件 | 类型 | 事件 | 主要错误码 |
-|------|----------|----------|------|------|-----------|
-| `GetPermissionState() (PermissionDTO, error)` | recording | System 授权；Linux 为 Capture 权限报告 | 读 | — | `native_unavailable` |
-| `RequestScreenRecordingPermission() error` | recording | System 授权交互 | 写·系统交互 | — | `native_unavailable` |
-| `OpenSystemSettings(pane string) error` | recording | System 面板入口 | 写·系统交互 | — | `invalid_argument` `native_unavailable` |
-| `SetPermissionRestartArmed(armed bool) error` | recording | System 生命周期 | 写·幂等 | — | — |
-| `RelaunchForPermission() error` | recording | System 自重启 | 写·系统交互 | — | `native_unavailable` |
-| `GetUpdaterState() (UpdaterStateDTO, error)` | delivery | Updater | 读 | — | `native_unavailable` |
-| `CheckForUpdates(interactive bool) error` | delivery | Updater / G-native | 写 | `update:available` | `native_unavailable` |
-| `SetAutomaticUpdateChecks(enabled bool) error` | delivery | Updater / G-native | 写·幂等 | — | `native_unavailable` |
+| 方法 | 负责模块 | 类型 | 事件 | 主要错误码 |
+|------|----------|------|------|-----------|
+| `GetPermissionState` | recording | 读 | — | `native_unavailable` |
+| `RequestScreenRecordingPermission` | recording | 写·系统交互 | — | `native_unavailable` |
+| `OpenSystemSettings` | recording | 写·系统交互 | — | `invalid_argument` `native_unavailable` |
+| `SetPermissionRestartArmed` | recording | 写·幂等 | — | — |
+| `RelaunchForPermission` | recording | 写·系统交互 | — | `native_unavailable` |
+| `GetUpdaterState` | delivery | 读 | — | `native_unavailable` |
+| `CheckForUpdates` | delivery | 写 | `update:available` | `native_unavailable` |
+| `SetAutomaticUpdateChecks` | delivery | 写·幂等 | — | `native_unavailable` |
 
 Linux 没有 System：`GetPermissionState` 只在 Capture 的权限报告成功时返回，`screenRecording`
 为 `granted`（扩展已启用且令牌匹配）或 `denied`，`notifications` 固定 `denied`，`canRequest=false`；
@@ -666,62 +643,45 @@ OpenAI 输入已含缓存不再加；输出独立相加。NULL 不伪造估算�
 
 ### 5.5.2 DTO 目录
 
-字段注释中 `→ 列名` 指向 [03 数据模型](03-data-model.md) 的数据库列，`→ 键名` 指向
-`app_settings` 的键。
+字段名、类型与可空性以 `internal/app` 的 `*DTO` 结构体与生成的 `frontend/bindings` 为准，本节不逐字段抄写。
+这里只记录字段名看不出的语义：取值集合、单位、边界、可空含义与跨模块约束；未列出的 DTO 或字段没有额外语义。
+数据库列映射见 [03 数据模型](03-data-model.md)。
 
-```go
-package app
+#### 会话与能力
 
-// ---------- 会话与能力 ----------
+**`DayContextDTO`**
 
-type DayContextDTO struct {
-    Day             string `json:"day"`        // 逻辑日，凌晨 4 点边界
-    StandupDay      string `json:"standupDay"` // 日历日，午夜边界
-    WeekStart       string `json:"weekStart"`  // 周一 yyyy-MM-dd（周报导航起点，前端不自算）
-    DayStartTs      int64  `json:"dayStartTs"` // 逻辑日窗口 [start, end)
-    DayEndTs        int64  `json:"dayEndTs"`
-    NowTs           int64  `json:"nowTs"`
-    TimeZone        string `json:"timeZone"`        // IANA 标识符
-    DayBoundaryHour int    `json:"dayBoundaryHour"` // 恒为 4；显式暴露以便 UI 文案与测试断言
-}
+- `day`：逻辑日，凌晨 4 点边界
+- `standupDay`：日历日，午夜边界
+- `weekStart`：周一 yyyy-MM-dd（周报导航起点，前端不自算）
+- `dayStartTs`：逻辑日窗口 [start, end)
+- `timeZone`：IANA 标识符
+- `dayBoundaryHour`：恒为 4；显式暴露以便 UI 文案与测试断言
 
-// CapabilitiesDTO 让 UI 由数据驱动，而不是由构建期开关驱动。
-type CapabilitiesDTO struct {
-    CanWrite        bool     `json:"canWrite"`        // 是否持有写入锁
-    IsCaptureOwner  bool     `json:"isCaptureOwner"`  // 是否持有捕获所有者锁
-    Features        []string `json:"features"`        // 当前值："settings"；有数据库加 "storage","timeline"；有原生投递加 "notifications"
-    AppVersion      string   `json:"appVersion"`
-    APIRevision     int      `json:"apiRevision"` // 见 §5.10.1
-}
+**`CapabilitiesDTO`**
 
-// notifications 仅表示当前构建 / 环境有投递实现，并依赖数据库打开；不表示获准投递。
-// Windows 需同目录 DLL 的通知 ABI 与当前用户桌面身份初始化成功；旧 / 缺 DLL 保持不可用。
-// System 的可选 NotificationAvailability 无授权副作用地报告此能力；无 reporter 视为不可用。
-// UI 无能力时禁用日记 / 计划提醒，已有偏好保留；授权状态仍由 GetPermissionState 查询。
+CapabilitiesDTO 让 UI 由数据驱动，而不是由构建期开关驱动。
 
-type DiagnosticsDTO struct {
-    DatabasePath      string `json:"databasePath"`
-    DatabaseBytes     int64  `json:"databaseBytes"`
-    RecordingsBytes   int64  `json:"recordingsBytes"` // 逐行 file_size 求和，见 03 §3.4
-    LastCaptureAtTs   *int64 `json:"lastCaptureAtTs"`
-    PendingBatches    int    `json:"pendingBatches"`
-    FailedBatches     int    `json:"failedBatches"`
-    NativeState       string `json:"nativeState"` // "ok" | "restarting" | "unavailable"
-    CaptureOwnerPID   *int   `json:"captureOwnerPid"`
-    SkippedCardsToday int    `json:"skippedCardsToday"` // 时钟串解析失败计数，见 03 §3.5
-    StorageHealth *StorageHealthDTO `json:"storageHealth"` // 无计数 observer 时为 null
+- `canWrite`：是否持有写入锁
+- `isCaptureOwner`：是否持有捕获所有者锁
+- `features`：当前值："settings"；有数据库加 "storage","timeline"；有原生投递加 "notifications"
+- `apiRevision`：见 §5.10.1
 
-    // 以下两项由 data 在实现诊断时新增，属非破坏性扩张：既有字段的名称与
-    // 语义均未改变。目的见下方说明。
-    DBStatus    string            `json:"dbStatus"`              // "ok" | "read_only" | "unavailable"
-    Unavailable map[string]string `json:"unavailable,omitempty"` // 字段名 → 不可用原因
+notifications 仅表示当前构建 / 环境有投递实现，并依赖数据库打开；不表示获准投递。
+Windows 需同目录 DLL 的通知 ABI 与当前用户桌面身份初始化成功；旧 / 缺 DLL 保持不可用。
+System 的可选 NotificationAvailability 无授权副作用地报告此能力；无 reporter 视为不可用。
+UI 无能力时禁用日记 / 计划提醒，已有偏好保留；授权状态仍由 GetPermissionState 查询。
 
-    // 损坏恢复后写回被还原的备份文件名，未恢复时为空。
-    RecoveredFromBackup string `json:"recoveredFromBackup,omitempty"`
+**`DiagnosticsDTO`**
 
-    // 最近一次隐藏窗口未能回收的原因；完成回收后为 null。仅本进程内存。
-    WindowReleaseHold *WindowReleaseHoldDTO `json:"windowReleaseHold"` // {reason, atTs}
-}
+- `recordingsBytes`：逐行 file_size 求和，见 03 §3.4
+- `nativeState`："ok" | "restarting" | "unavailable"
+- `skippedCardsToday`：时钟串解析失败计数，见 03 §3.5
+- `storageHealth`：无计数 observer 时为 null
+- `dbStatus`："ok" | "read_only" | "unavailable"
+- `unavailable`：字段名 → 不可用原因
+- `recoveredFromBackup`：损坏恢复后写回被还原的备份文件名，未恢复时为空。
+- `windowReleaseHold`：最近一次隐藏窗口未能回收的原因；完成回收后为 null。仅本进程内存。；{reason, atTs}
 
 `StorageHealthDTO` 为 `{slowQueries, queryErrors, busyErrors, maintenanceErrors}` 四个整数。
 由同一个 store observer 累计本进程的慢查询（≥250ms）、查询失败、SQLite 争用失败与
@@ -731,530 +691,343 @@ checkpoint / backup / cleanup 失败；计数可重叠，不能相加为失败�
 Wails 将 Go 指针生成成可选字段，`api/diagnostics` 统一将缺失值转为 `null`。
 设置页首屏拉取；诊断详情默认折叠，展开后支持显式刷新，失败保留上次结果且提示过期。
 备份恢复警示与刷新失败提示不随详情折叠隐藏。
-
 `DBStatus` 与 `Unavailable` 的存在理由：`RecordingsBytes`、`PendingBatches`、`FailedBatches`
 与 `LastCaptureAtTs` 的数据源分属 recording 与 timeline，在其表落盘前这些字段只能是 0。
 裸零会被读作"没有活动"，与实际含义"数据源尚不存在"相反。`Unavailable` 显式列出后者及其
 原因，前端据此区分空态与不可用态。`DBStatus` 让只读降级与"数据库未打开"在界面上可辨
 （`07 §7.5` 的连接层只读要求需要一个可观察的出口）。
 
-// ---------- 时间线 ----------
+#### 时间线
 
-type TimelineDayDTO struct {
-    Day              string               `json:"day"`
-    DayStartTs       int64                `json:"dayStartTs"`
-    DayEndTs         int64                `json:"dayEndTs"`
-    Cards            []TimelineCardDTO    `json:"cards"`
-    Categories       []CategoryDTO        `json:"categories"`     // 随屏返回，省一次往返
-    TrackedMinutes   int                  `json:"trackedMinutes"` // 不含 category = "System"
-    IdleMinutes      int                  `json:"idleMinutes"`
-    Failures         []TimelineFailureDTO `json:"failures"`         // 失败批次分组，60 秒容差合并
-    ProcessingRanges []RangeDTO           `json:"processingRanges"` // 正在分析的区间，UI 显示骨架
-    GeneratedAtTs    int64                `json:"generatedAtTs"`
-}
+**`TimelineDayDTO`**
 
-type TimelineCardDTO struct {
-    ID                    int64            `json:"id"`              // → timeline_cards.id
-    BatchID               *int64           `json:"batchId"`         // → batch_id
-    Day                   string           `json:"day"`             // 卡片归属日；跨 4 点的次日时间片仍保留原归属日
-    Start                 string           `json:"start"`           // → start，时钟串
-    End                   string           `json:"end"`             // → end
-    StartTs               int64            `json:"startTs"`         // GetTimelineDay 裁剪到所请求日窗口
-    EndTs                 int64            `json:"endTs"`           // 原始时间戳仍在数据库中
-    Category              string           `json:"category"`        // → category（名称字符串）
-    Subcategory           string           `json:"subcategory"`     // → subcategory
-    Title                 string           `json:"title"`           // → title
-    Summary               string           `json:"summary"`         // → summary
-    DetailedSummary       string           `json:"detailedSummary"` // → detailed_summary
-    VideoSummaryURL       *string          `json:"videoSummaryUrl"` // 资源 URL 而非磁盘路径
-    OtherVideoSummaryURLs []string         `json:"otherVideoSummaryUrls"`
-    AppSites              *AppSitesDTO     `json:"appSites"`          // → metadata.appSites
-    Distractions          []DistractionDTO `json:"distractions"`      // → metadata.distractions
-    IsIdle                bool             `json:"isIdle"`            // 分类 isIdle 或 metadata.idle
-    DurationMinutes       float64          `json:"durationMinutes"`   // 当前日可见时间片的分钟数
-}
+- `categories`：随屏返回，省一次往返
+- `trackedMinutes`：不含 category = "System"
+- `failures`：失败批次分组，60 秒容差合并
+- `processingRanges`：正在分析的区间，UI 显示骨架
 
-// SearchCards 的匹配与分页规则见时间线搜索决策。
-type CardSearchRequestDTO struct {
-    Query    string `json:"query"`    // 去首尾空白后 1–100 rune，按空白拆分后最多 8 个词
-    FromDay  string `json:"fromDay"`  // 可空，包含当天，yyyy-MM-dd 逻辑日
-    ToDay    string `json:"toDay"`    // 可空，包含当天，不能早于 fromDay
-    Category string `json:"category"` // 可空，按存储名精确匹配
-    Limit    int    `json:"limit"`    // 0 表示 20，显式上限允许 1–50
-    Cursor   string `json:"cursor"`   // 不透明串，空表示第一页
-}
+**`TimelineCardDTO`**
 
-type CardSearchResultDTO struct {
-    Items      []CardSearchHitDTO `json:"items"`      // 没有命中时为 []
-    NextCursor string             `json:"nextCursor"` // 空表示没有更多
-}
+- `day`：卡片归属日；跨 4 点的次日时间片仍保留原归属日
+- `start`：时钟串
+- `startTs`：GetTimelineDay 裁剪到所请求日窗口
+- `endTs`：原始时间戳仍在数据库中
+- `videoSummaryUrl`：资源 URL 而非磁盘路径
+- `isIdle`：分类 isIdle 或 metadata.idle
+- `durationMinutes`：当前日可见时间片的分钟数
 
-type CardSearchHitDTO struct {
-    CardID     int64  `json:"cardId"`
-    Day        string `json:"day"`     // 卡片归属逻辑日
-    StartTs    int64  `json:"startTs"` // 直接返回持久化时间戳
-    EndTs      int64  `json:"endTs"`
-    Category   string `json:"category"`
-    Title      string `json:"title"`
-    MatchField string `json:"matchField"` // title | summary | detailedSummary | appSite | category | subcategory
-    Snippet    string `json:"snippet"`    // 最多 160 rune，截断处含 …
-}
+**`CardSearchRequestDTO`**
 
-type DistractionDTO struct {
-    ID              string  `json:"id"`        // metadata 中缺失时由 Go 生成，保持稳定
-    StartTime       string  `json:"startTime"` // 时钟串
-    EndTime         string  `json:"endTime"`
-    Title           string  `json:"title"`
-    Summary         string  `json:"summary"`
-    VideoSummaryURL *string `json:"videoSummaryUrl"`
-}
+SearchCards 的匹配与分页规则见时间线搜索决策。
 
-type AppSitesDTO struct {
-    Primary   *string `json:"primary"`
-    Secondary *string `json:"secondary"`
-}
+- `query`：去首尾空白后 1–100 rune，按空白拆分后最多 8 个词
+- `fromDay`：可空，包含当天，yyyy-MM-dd 逻辑日
+- `toDay`：可空，包含当天，不能早于 fromDay
+- `category`：可空，按存储名精确匹配
+- `limit`：0 表示 20，显式上限允许 1–50
+- `cursor`：不透明串，空表示第一页
 
-// TimelineCardDTO 的三个装饰字段（appSites / distractions / activityPoints）自
-// timeline_cards.metadata 而来，该列的存储形状是**表侧的契约**：模型输出不直接落库，
-// 映射由管线（生产者）负责，消费端不认模型的字段名。
-//
-//   metadata 键       存储形状                                     模型输出（映射前）
-//   appSites          {primary, secondary} 或 null                 扁平字符串数组
-//   distractions      DistractionDTO 对象数组（startTime/endTime/   {start, end, title,
-//                     title/summary；id 缺失时由绑定层生成），       summary} 对象数组
-//                     空列表存 []（不是 null：消费端会读 .length）
-//   activityPoints    {time, description} 对象数组                 同形状
-//
-// 映射前的形状一旦漏进 metadata，绑定层就解不开：parseCardMetadata 逐字段解码，
-// 解不开的字段被丢弃（不会连坐兄弟字段，也不会拿猜测值顶替）。2026-09-16 与
-// 2026-09-20 两次「时间线完全没有图标」都是这条缝上的漂移，见 docs/modules/timeline.md。
+**`CardSearchResultDTO`**
 
-type TimelineFailureDTO struct {
-    BatchIDs  []int64 `json:"batchIds"`
-    StartTs   int64   `json:"startTs"`
-    EndTs     int64   `json:"endTs"`
-    Kind      string  `json:"kind"`    // 失败类别；前端按类别显示本地化原因，不从 message 猜测来源
-    Message   string  `json:"message"` // 已脱敏的诊断文本，不直接呈现在时间线上
-    Retryable bool    `json:"retryable"` // 仅描述是否会自动重试；RetryBatches 不受它约束
-}
+- `items`：没有命中时为 []
+- `nextCursor`：空表示没有更多
 
-// RangeDTO 是日轨道上的一个窗口，以及拥有它的批次。卡片属于"它的批次改写的那段"，
-// 而不是"与窗口相交"：持续窗口会把批次改写范围向前扩到它继续的那张卡，因此将被重写的
-// 卡片可能整段落在窗口之前。前端据此判定 is-regenerating，别只按时间戳交集。
-type RangeDTO struct {
-    StartTs  int64   `json:"startTs"`
-    EndTs    int64   `json:"endTs"`
-    BatchIDs []int64 `json:"batchIds"` // 拥有该窗口的批次；卡片 batchId 命中即为重写对象
-}
+**`CardSearchHitDTO`**
 
-// ---------- 帧 ----------
+- `day`：卡片归属逻辑日
+- `startTs`：直接返回持久化时间戳
+- `matchField`：title | summary | detailedSummary | appSite | category | subcategory
+- `snippet`：最多 160 rune，截断处含 …
 
-// CardMediaDTO 是一张卡片时间窗内的可回放帧引用，像素经 /media/frame 资源解码。
-type CardMediaDTO struct {
-    CardID int64               `json:"cardId"`
-    Frames []CardMediaFrameDTO `json:"frames"` // capturedAtTs 升序，上限 600
-}
+**`DistractionDTO`**
 
-type CardMediaFrameDTO struct {
-    ID         int64 `json:"id"`         // screenshots.id，即 /media/frame?id=
-    CapturedAt int64 `json:"capturedAt"` // Unix 秒
-}
+- `id`：metadata 中缺失时由 Go 生成，保持稳定
+- `startTime`：时钟串
 
-// FrameRefDTO 是规划中 GetFrameStrip 的引用形状（按时间窗取帧的泛化形式）。
-type FrameRefDTO struct {
-    ScreenshotID int64  `json:"screenshotId"`
-    CapturedAtTs int64  `json:"capturedAtTs"`
-    Redacted     bool   `json:"redacted"` // 隐私占位帧
-}
+```text
+TimelineCardDTO 的三个装饰字段（appSites / distractions / activityPoints）自
+timeline_cards.metadata 而来，该列的存储形状是**表侧的契约**：模型输出不直接落库，
+映射由管线（生产者）负责，消费端不认模型的字段名。
 
-// ---------- 录制 ----------
+  metadata 键       存储形状                                     模型输出（映射前）
+  appSites          {primary, secondary} 或 null                 扁平字符串数组
+  distractions      DistractionDTO 对象数组（startTime/endTime/   {start, end, title,
+                    title/summary；id 缺失时由绑定层生成），       summary} 对象数组
+                    空列表存 []（不是 null：消费端会读 .length）
+  activityPoints    {time, description} 对象数组                 同形状
 
-type RecordingStateDTO struct {
-    State           string  `json:"state"`         // idle|starting|capturing|paused
-    Reason          *string `json:"reason"`        // 系统暂停原因或脱敏录制失败代码，如 capture_timeout:0x887a0027
-    StopCause       *string `json:"stopCause"`     // idle 时最近停止来源：requested|shutdown|update|storage_migration|capture_failure|context_cancelled；启动时清空
-    UserPaused      bool    `json:"userPaused"`    // 用户主动暂停，区别于系统事件暂停
-    PauseEndsAtTs   *int64  `json:"pauseEndsAtTs"` // 定时暂停到期时刻；无限期为 null
-    Permission      string  `json:"permission"`    // granted|denied|not_determined|unknown（权限查询失败，不等于已授权）
-    IsCaptureOwner  bool    `json:"isCaptureOwner"`
-    ActiveDisplayID *string `json:"activeDisplayId"` // 平台 opaque ID，不解析其格式
-    LastFrameAtTs   *int64  `json:"lastFrameAtTs"` // 最近已提交帧的采集时间
-    Warning         *RecordingWarningDTO `json:"warning"` // 无告警时为 null
-}
-
-type RecordingWarningDTO struct {
-    Kind    string `json:"kind"`    // 封闭集：no_frames
-    SinceTs int64  `json:"sinceTs"` // 看门狗计时起点的 Unix 秒
-}
-
-// ---------- 设置与分类 ----------
-
-type SettingsDTO struct {
-    Capture       CaptureSettingsDTO      `json:"capture"`
-    Privacy       PrivacySettingsDTO      `json:"privacy"`
-    Storage       StorageSettingsDTO      `json:"storage"`
-    Notifications NotificationSettingsDTO `json:"notifications"`
-    Appearance    AppearanceSettingsDTO   `json:"appearance"`
-    LLM           LLMSettingsDTO          `json:"llm"`
-    Chat          ChatSettingsDTO         `json:"chat"`
-    System        SystemSettingsDTO       `json:"system"`
-    Telemetry     TelemetrySettingsDTO    `json:"telemetry"`
-}
-
-type CaptureSettingsDTO struct {
-    IntervalSeconds int `json:"intervalSeconds"` // → capture.intervalSeconds；1,5,10,20,30,60
-    CaptureHeight   int `json:"captureHeight"`   // → capture.heightPixels；720 或 1080
-}
-
-type PrivacySettingsDTO struct {
-    BlockedApplicationIDs []string `json:"blockedApplicationIds"` // → privacy.blockedApplicationIds
-}
-
-// ApplicationDTO 是 picker 与隐私名单的展示身份（§5.5.1 录制组）。
-// Name 与 IconDataURL 是展示数据，不是产品状态：设置只持久化 ID，名称与图标每次读取时
-// 经 ApplicationInspector 解析。IconDataURL 是 `data:image/png;base64,` 前缀的方形 PNG，
-// 系统没有图标时为空串。Name 为空串表示平台无法解析该应用，调用方回退显示 ID。
-type ApplicationDTO struct {
-    ID          string `json:"id"`
-    Name        string `json:"name"`
-    IconDataURL string `json:"iconDataUrl"`
-}
-
-type PrivacyCompatibilityDTO struct {
-    Platform     string `json:"platform"`
-    Version      string `json:"version"`
-    Build        uint32 `json:"build"`
-    MinimumBuild uint32 `json:"minimumBuild"`
-    Supported    bool   `json:"supported"`
-}
-
-type StorageSettingsDTO struct {
-    RecordingsLimitBytes int64 `json:"recordingsLimitBytes"` // → storage.recordingsLimitBytes；0 = 不限；超限回落 min(1 GiB, 上限 / 2)
-}
-
-type NotificationSettingsDTO struct {
-    JournalReminderEnabled bool   `json:"journalReminderEnabled"` // 默认 false
-    JournalReminderTime    string `json:"journalReminderTime"`    // "HH:mm"，本地时间；默认 "18:00"
-}
-
-type AppearanceSettingsDTO struct {
-    Theme    string `json:"theme"`    // "system"|"light"|"dark"
-    Language string `json:"language"` // BCP 47；空串表示跟随系统（§5.3.3 的唯一哨兵例外）
-}
-
-// LLMSettingsDTO：卡片 / 摘要与 chat 回复的语言跟随 AppearanceSettingsDTO.Language，
-// 没有独立设置（llm.outputLanguage 已于 2026-10-03 移除）。
-// ShowTokenUsage 决定日报 / 周报末尾的 Token 用量卡片是否渲染（默认 false）：
-// 只影响呈现，GetTokenUsage 始终可调用。
-type LLMSettingsDTO struct {
-    ShowTokenUsage bool `json:"showTokenUsage"` // → llm.showTokenUsage
-}
-
-// ChatSettingsDTO.ChatMemory 是全局聊天记忆（decisions/chat-session-model）：
-// 用户自定义自由文本（类似 CLAUDE.md），非空时注入每个会话系统提示尾部。
-// editMode 随 agent 工具循环切片加入。
-type ChatSettingsDTO struct {
-    Memory string `json:"memory"` // → chat.memory
-}
-
-type SystemSettingsDTO struct {
-    LaunchAtLogin     bool `json:"launchAtLogin"`
-    ShowDockIcon      bool `json:"showDockIcon"`
-    AgentEditsEnabled bool `json:"agentEditsEnabled"` // 控制 agent.sock 写入，见 §5.9
-    MCPHTTPEnabled bool `json:"mcpHttpEnabled"` // 允许本机共享监听，默认关闭
-    TestToolsEnabled  bool `json:"testToolsEnabled"`  // 显示侧边栏测试页（捕获测试、数据清理）；默认 false
-    OnboardingCompleted bool `json:"onboardingCompleted"` // 首次引导完成 / 跳过；v25 为已在使用的库预置 true
-}
-
-// AgentConnectionDTO 供设置页生成 MCP 客户端配置与 CLI 示例（§5.9.3）。
-type AgentConnectionDTO struct {
-    ExecutablePath string `json:"executablePath"` // 空 = 系统无法报告，前端回退 `daygo`
-    SocketActive   bool   `json:"socketActive"`   // 本实例正在监听 agent.sock
-    MCPHTTPURL string `json:"mcpHttpUrl"` // 没有监听时为空
-}
-
-type TelemetrySettingsDTO struct {
-    AnalyticsOptIn      bool `json:"analyticsOptIn"`
-    CrashReportingOptIn bool `json:"crashReportingOptIn"`
-}
-
-// SettingsPatchDTO 的每个字段都是指针：nil 表示"本次不改"。
-// 这是唯一能把"未提供"和"设为空/false"区分开的表示方式。
-type SettingsPatchDTO struct {
-    IntervalSeconds        *int      `json:"intervalSeconds"`
-    CaptureHeight          *int      `json:"captureHeight"`
-    BlockedApplicationIDs  *[]string `json:"blockedApplicationIds"`
-    RecordingsLimitBytes   *int64    `json:"recordingsLimitBytes"`
-    JournalReminderEnabled *bool     `json:"journalReminderEnabled"`
-    JournalReminderTime    *string   `json:"journalReminderTime"`
-    Theme                  *string   `json:"theme"`
-    Language               *string   `json:"language"`
-    ShowTokenUsage         *bool     `json:"showTokenUsage"`
-    ChatMemory             *string   `json:"chatMemory"`
-    LaunchAtLogin          *bool     `json:"launchAtLogin"`
-    ShowDockIcon           *bool     `json:"showDockIcon"`
-    AgentEditsEnabled      *bool     `json:"agentEditsEnabled"`
-    MCPHTTPEnabled         *bool     `json:"mcpHttpEnabled"`
-    TestToolsEnabled       *bool     `json:"testToolsEnabled"`
-    OnboardingCompleted    *bool     `json:"onboardingCompleted"`
-    AnalyticsOptIn         *bool     `json:"analyticsOptIn"`
-    CrashReportingOptIn    *bool     `json:"crashReportingOptIn"`
-}
-
-type CategoryDTO struct {
-    ID          string `json:"id"` // UUID
-    Name        string `json:"name"`
-    ColorHex    string `json:"colorHex"` // "#RRGGBB"
-    Details     string `json:"details"`  // 提供给 LLM 的分类说明
-    SortOrder   int    `json:"sortOrder"`
-    IsSystem    bool   `json:"isSystem"`
-    IsIdle      bool   `json:"isIdle"`
-    Archetype   string `json:"archetype"` // forge | sanctum | nexus | camp | order；写入空串即 forge
-    CreatedAtTs int64  `json:"createdAtTs"`
-    UpdatedAtTs int64  `json:"updatedAtTs"`
-}
-
-// ApplyCategoryPreset 的一行：只带名称、颜色、说明与元类型；id / 空闲标记 / 顺序由存储层按名匹配决定。
-type CategoryPresetDTO struct {
-    Name      string `json:"name"`
-    ColorHex  string `json:"colorHex"` // "#RRGGBB"
-    Details   string `json:"details"`
-    Archetype string `json:"archetype"`
-}
-
-// ---------- Provider ----------
-
-// Daygo 只有用户自定义 provider：id 是生成的不透明标识，protocol 是独立字段，
-// 不由 id 隐含。名称、地址、模型全部由用户填写。无 sortOrder：展示顺序按
-// displayName，路由顺序由 ProviderRoutingDTO 表达。
-// Anthropic 请求同时接受无版本基地址、末尾 /v1 和完整 /v1/messages / /v1/models；
-// 发送前统一为无版本基地址，保留网关前缀，Messages / 模型列表只追加一次 /v1。
-// OpenAI 两协议与模型列表接受基地址及完整 /chat/completions、/responses、/models 地址，
-// 先去末尾斜杠再去请求路径，并在发送时兼容旧记录；保留版本 / 网关前缀与路径转义。
-// 不猜测 /v1；OpenAI 官方地址需配置 https://api.openai.com/v1。
-// ChatGPT 订阅是固定官方地址的 OAuth Responses 变体，不经 API Key 草稿创建 / 修改。
-// GetChatGPTConnection 不返回 OAuth URL、code、state、nonce 或任何 token。
-type ChatGPTConnectionDTO struct {
-    ProviderID        string   `json:"providerId"`
-    State             string   `json:"state"` // waiting / ready / error / connected / disconnected
-    ErrorCode         string   `json:"errorCode"` // 封闭错误标签，无上游正文
-    Email             string   `json:"email"` // 仅经 ID token 验证的账号显示信息
-    Models            []string `json:"models"` // 可见模型 slug，保持服务端顺序
-    Paused            bool     `json:"paused"` // 额度耗尽后暂停，跨重启保留
-    NeedsConfirmation bool     `json:"needsConfirmation"` // 首次使用套餐说明，凭据记录持久化
-}
-
-type ProviderDTO struct {
-    ID          string   `json:"id"`
-    DisplayName string   `json:"displayName"`
-    Protocol    string   `json:"protocol"` // openai / openai_responses / anthropic / gemini / chatgpt
-    Endpoint    string   `json:"endpoint"` // 绝对 http(s) 基地址，不含凭据
-    Models      []string `json:"models"`   // → providers.models：有序模型列表，至少 1 个
-    MaxImages   int      `json:"maxImages"` // → providers.max_images：单请求图片上限，0 = 默认 15
-    UserAgent   string   `json:"userAgent"` // → providers.user_agent：请求携带的 User-Agent 覆盖，空串 = Go/SDK 默认
-    HasSecret   bool     `json:"hasSecret"` // 只暴露"是否已配置"，永不返回密钥内容
-}
-
-// ProviderInputDTO 是写入形状。Secret 为空串表示"保持不变"，不是"清空"。
-// Models 至少一个非空项，逐个 trim、去重，上限 20（decisions/providers-multi-model）。
-// UserAgent trim 后非空时只允许 ≤512 个可打印 ASCII 字符；含 CR/LF 或控制字符按 invalid_argument 拒绝。
-type ProviderInputDTO struct {
-    DisplayName string   `json:"displayName"`
-    Protocol    string   `json:"protocol"`
-    Endpoint    string   `json:"endpoint"`
-    Models      []string `json:"models"`
-    MaxImages   int      `json:"maxImages"`
-    UserAgent   string   `json:"userAgent"`
-    Secret      string   `json:"secret"`
-}
-
-// 回退链的一个条目：一个「供应商 + 模型」对（decisions/providers-multi-model）。
-// Model 为空跟随该 provider 的首个模型。
-type ProviderRoutingEntryDTO struct {
-    ProviderID string `json:"providerId"`
-    Model      string `json:"model"`
-}
-
-// 有序回退链（decisions/providers-fallback-chain）：Chain[0] 是主，其余按序为备用；
-// 上限 8 项，按 (providerId, model) 对去重，空 providerId 在写入时归一化掉。同一 provider
-// 的不同模型可作为不同条目分别排入。
-type ProviderRoutingDTO struct {
-    Chain []ProviderRoutingEntryDTO `json:"chain"`
-}
-
-// ListProviderModels 的入参：ProviderID 非空时走已保存 provider（密钥从钥匙串取），
-// 否则按草稿处理。UserAgent 只作用于草稿分支，已保存分支改用 providers.user_agent。
-type ProviderModelsRequestDTO struct {
-    ProviderID string `json:"providerId"`
-    Protocol   string `json:"protocol"`
-    Endpoint   string `json:"endpoint"`
-    Secret     string `json:"secret"`
-    UserAgent  string `json:"userAgent"`
-}
-
-// ListProviderModels 的返回。失败是结果而不是 error（与探针同惯用法）：
-// 网关没有 /models 端点时 ok=false，模型字段仍可手填。
-type ProviderModelsResultDTO struct {
-    OK        bool     `json:"ok"`
-    Models    []string `json:"models"`
-    ErrorCode string   `json:"errorCode"`
-    Message   string   `json:"message"`
-}
-
-// ---------- 洞察 ----------
-
-type DailyRecapDTO struct {
-    StandupDay      string   `json:"standupDay"` // 日历日
-    HighlightsTitle string   `json:"highlightsTitle"`
-    Highlights      []string `json:"highlights"`
-    TasksTitle      string   `json:"tasksTitle"`
-    Tasks           []string `json:"tasks"`
-    BlockersTitle   string   `json:"blockersTitle"`
-    BlockersBody    string   `json:"blockersBody"`
-    GeneratedAtTs   *int64   `json:"generatedAtTs"`
-}
-
-type JournalDayDTO struct {
-    Day         string  `json:"day"`
-    Intentions  *string `json:"intentions"`
-    Notes       *string `json:"notes"`
-    Goals       *string `json:"goals"`
-    Reflections *string `json:"reflections"`
-    Status      string  `json:"status"` // draft|intentions_set|complete
-    UpdatedAtTs *int64  `json:"updatedAtTs"`
-}
-
-type DayGoalDTO struct {
-    Day                     string               `json:"day"`
-    FocusTargetMinutes      int                  `json:"focusTargetMinutes"`
-    DistractionLimitMinutes int                  `json:"distractionLimitMinutes"`
-    IsSkipped               bool                 `json:"isSkipped"`
-    FocusCategories         []GoalCategoryRefDTO `json:"focusCategories"`
-    DistractionCategories   []GoalCategoryRefDTO `json:"distractionCategories"`
-    Exists                  bool                 `json:"exists"` // 该日尚未设置目标时为 false
-}
-
-type GoalCategoryRefDTO struct {
-    CategoryID string `json:"categoryId"`
-    Name       string `json:"name"`
-    ColorHex   string `json:"colorHex"`
-    SortOrder  int    `json:"sortOrder"`
-}
-
-// 计划（docs/modules/plan.md）。时间在线上一律是逻辑日 day + 24 小时制 "HH:mm"：
-// 04:00–23:59 属当天日历日，00:00–03:59 属次日；结束时刻 "04:00" 表示当日结束。
-// 只有 Go 把它们换算成时刻，前端与 agent 不推算 4 点边界。
-type PlanBlockDTO struct {
-    ID                 int64   `json:"id"`
-    Day                string  `json:"day"`
-    Start              string  `json:"start"`  // HH:mm
-    End                string  `json:"end"`    // HH:mm；当日结束渲染为 "04:00"
-    StartTs            int64   `json:"startTs"`
-    EndTs              int64   `json:"endTs"`
-    Title              string  `json:"title"`  // 1–200 字
-    Notes              *string `json:"notes"`  // 可空，≤4000 字
-    CategoryID         string  `json:"categoryId"` // 空串 = 未指定；分类删除后变为空
-    CategoryName       string  `json:"categoryName"`
-    ColorHex           string  `json:"colorHex"`
-    Status             string  `json:"status"` // planned|done|skipped（显式完成标记）
-    CompletedAtTs      *int64  `json:"completedAtTs"`
-    Remind             bool    `json:"remind"` // 开始时发系统通知
-    MatchedMinutes     float64 `json:"matchedMinutes"`     // 读时派生：块内同分类卡片分钟（截至此刻）
-    DistractionMinutes float64 `json:"distractionMinutes"` // 读时派生：块内分心分钟（截至此刻）
-}
-
-type PlanDayDTO struct {
-    Day    string         `json:"day"`
-    Blocks []PlanBlockDTO `json:"blocks"` // 按开始时间排序；无计划为 []
-}
-
-type PlanBlockInputDTO struct {
-    ID         int64   `json:"id"` // 0 = 新增
-    Day        string  `json:"day"`
-    Start      string  `json:"start"`
-    End        string  `json:"end"`
-    Title      string  `json:"title"`
-    Notes      *string `json:"notes"`
-    CategoryID string  `json:"categoryId"`
-    Remind     bool    `json:"remind"`
-}
-
-// Days / Insights 供周报明细图表（2026-09-15 纳入范围）：按日聚合 + 原始卡片
-// 时段（分钟粒度足够，不做更细的分桶）+ 派生周洞察。应用关系与流向图仍待定。
-type WeeklyDashboardDTO struct {
-    WeekStart      string             `json:"weekStart"` // yyyy-MM-dd
-    WeekStartTs    int64              `json:"weekStartTs"`
-    WeekEndTs      int64              `json:"weekEndTs"`
-    TrackedMinutes float64            `json:"trackedMinutes"` // 不含 "System"
-    FocusMinutes   float64            `json:"focusMinutes"`   // 不含 isIdle 分类
-    Categories     []CategoryTotalDTO `json:"categories"`     // minutes DESC
-    Days           []WeeklyDayDTO     `json:"days"`           // 本周周一..周日的 7 行
-    Insights       WeeklyInsightsDTO  `json:"insights"`
-}
-
-type CategoryTotalDTO struct {
-    Name     string  `json:"name"`
-    Minutes  float64 `json:"minutes"`
-    Share    float64 `json:"share"` // tracked 为 0 时为 0
-    ColorHex string  `json:"colorHex"` // categories 表颜色；无分类行时为 ""
-}
-
-// 一天的时段裁剪到日窗口；跨 4 点卡片在相邻两日各占自己的时间片，周总量也只计窗口交集；
-// segments 含 Idle，System 全部排除。时段数量上限由批次生成节奏天然约束。
-type WeeklyDayDTO struct {
-    Day            string             `json:"day"` // 逻辑日 yyyy-MM-dd
-    TrackedMinutes float64            `json:"trackedMinutes"`
-    FocusMinutes   float64            `json:"focusMinutes"`
-    Categories     []CategoryTotalDTO `json:"categories"`
-    Segments       []WeeklySegmentDTO `json:"segments"` // start_ts 升序
-}
-
-type WeeklySegmentDTO struct {
-    StartTs  int64  `json:"startTs"`
-    EndTs    int64  `json:"endTs"`
-    Category string `json:"category"`
-    IsIdle   bool   `json:"isIdle"`
-    // 卡片 metadata 中的原始应用 / 站点对，形状同 TimelineCardDTO.appSites；两者皆无时为 null。
-    // 显示名与图标由前端按时间线卡片同一套规则派生（应用矩形树图 / 桑基图使用）。
-    AppSites     *AppSitesDTO        `json:"appSites"`
-    // 卡片分心区间，Go 以 timeutil.ResolveClock（三日候选，锚点为时段起点；结束时刻以已解析的
-    // 起点为锚）解析为时刻并裁剪到本时段；无法解析、倒置或与本时段不重叠的条目丢弃。无则为 []。
-    Distractions []WeeklyIntervalDTO `json:"distractions"`
-}
-
-// 半开区间 [startTs, endTs)，Unix 秒。
-type WeeklyIntervalDTO struct {
-    StartTs int64 `json:"startTs"`
-    EndTs   int64 `json:"endTs"`
-}
-
-// 无数据用零值表达：空字符串、PeakHour -1；不是 "unknown"。
-type WeeklyInsightsDTO struct {
-    LongestFocusMinutes  float64 `json:"longestFocusMinutes"`
-    LongestFocusDay      string  `json:"longestFocusDay"`
-    PeakHour             int     `json:"peakHour"` // 本地时钟小时 0..23
-    PeakHourMinutes      float64 `json:"peakHourMinutes"`
-    MostActiveDay        string  `json:"mostActiveDay"`
-    MostActiveDayMinutes float64 `json:"mostActiveDayMinutes"`
-    ActiveDays           int     `json:"activeDays"`
-    AvgDailyFocusMinutes float64 `json:"avgDailyFocusMinutes"`
-}
-
-// ---------- 权限与更新 ----------
-
-type PermissionDTO struct {
-    ScreenRecording string `json:"screenRecording"` // granted|denied|not_determined
-    Notifications   string `json:"notifications"`
-    CanRequest      bool   `json:"canRequest"` // denied 时只能跳系统设置
-}
-
-type UpdaterStateDTO struct {
-    Automatic        bool    `json:"automatic"`
-    Checking         bool    `json:"checking"`
-    AvailableVersion *string `json:"availableVersion"`
-    LastCheckedAtTs  *int64  `json:"lastCheckedAtTs"`
-}
+映射前的形状一旦漏进 metadata，绑定层就解不开：parseCardMetadata 逐字段解码，
+解不开的字段被丢弃（不会连坐兄弟字段，也不会拿猜测值顶替）。2026-09-16 与
+2026-09-20 两次「时间线完全没有图标」都是这条缝上的漂移，见 docs/modules/timeline.md。
 ```
+
+**`TimelineFailureDTO`**
+
+- `kind`：失败类别；前端按类别显示本地化原因，不从 message 猜测来源
+- `message`：已脱敏的诊断文本，不直接呈现在时间线上
+- `retryable`：仅描述是否会自动重试；RetryBatches 不受它约束
+
+**`RangeDTO`**
+
+RangeDTO 是日轨道上的一个窗口，以及拥有它的批次。卡片属于"它的批次改写的那段"，
+而不是"与窗口相交"：持续窗口会把批次改写范围向前扩到它继续的那张卡，因此将被重写的
+卡片可能整段落在窗口之前。前端据此判定 is-regenerating，别只按时间戳交集。
+
+- `batchIds`：拥有该窗口的批次；卡片 batchId 命中即为重写对象
+
+#### 帧
+
+CardMediaDTO 是一张卡片时间窗内的可回放帧引用，像素经 /media/frame 资源解码。
+
+**`CardMediaDTO`**
+
+- `frames`：capturedAtTs 升序，上限 600
+
+**`CardMediaFrameDTO`**
+
+- `id`：screenshots.id，即 /media/frame?id=
+- `capturedAt`：Unix 秒
+
+**`FrameRefDTO`**
+
+FrameRefDTO 是规划中 GetFrameStrip 的引用形状（按时间窗取帧的泛化形式）。
+
+- `redacted`：隐私占位帧
+
+#### 录制
+
+**`RecordingStateDTO`**
+
+- `state`：idle|starting|capturing|paused
+- `reason`：系统暂停原因或脱敏录制失败代码，如 capture_timeout:0x887a0027
+- `stopCause`：idle 时最近停止来源：requested|shutdown|update|storage_migration|capture_failure|context_cancelled；启动时清空
+- `userPaused`：用户主动暂停，区别于系统事件暂停
+- `pauseEndsAtTs`：定时暂停到期时刻；无限期为 null
+- `permission`：granted|denied|not_determined|unknown（权限查询失败，不等于已授权）
+- `activeDisplayId`：平台 opaque ID，不解析其格式
+- `lastFrameAtTs`：最近已提交帧的采集时间
+- `warning`：无告警时为 null
+
+**`RecordingWarningDTO`**
+
+- `kind`：封闭集：no_frames
+- `sinceTs`：看门狗计时起点的 Unix 秒
+
+#### 设置与分类
+
+**`CaptureSettingsDTO`**
+
+- `intervalSeconds`：1,5,10,20,30,60
+- `captureHeight`：720 或 1080
+
+**`ApplicationDTO`**
+
+ApplicationDTO 是 picker 与隐私名单的展示身份（§5.5.1 录制组）。
+Name 与 IconDataURL 是展示数据，不是产品状态：设置只持久化 ID，名称与图标每次读取时
+经 ApplicationInspector 解析。IconDataURL 是 `data:image/png;base64,` 前缀的方形 PNG，
+系统没有图标时为空串。Name 为空串表示平台无法解析该应用，调用方回退显示 ID。
+
+**`StorageSettingsDTO`**
+
+- `recordingsLimitBytes`：0 = 不限；超限回落 min(1 GiB, 上限 / 2)
+
+**`NotificationSettingsDTO`**
+
+- `journalReminderEnabled`：默认 false
+- `journalReminderTime`："HH:mm"，本地时间；默认 "18:00"
+
+**`AppearanceSettingsDTO`**
+
+- `theme`："system"|"light"|"dark"
+- `language`：BCP 47；空串表示跟随系统（§5.3.3 的唯一哨兵例外）
+
+**`LLMSettingsDTO`**
+
+LLMSettingsDTO：卡片 / 摘要与 chat 回复的语言跟随 AppearanceSettingsDTO.Language，
+没有独立设置（llm.outputLanguage 已于 2026-10-03 移除）。
+ShowTokenUsage 决定日报 / 周报末尾的 Token 用量卡片是否渲染（默认 false）：
+只影响呈现，GetTokenUsage 始终可调用。
+
+**`ChatSettingsDTO`**
+
+ChatSettingsDTO.ChatMemory 是全局聊天记忆（decisions/chat-session-model）：
+用户自定义自由文本（类似 CLAUDE.md），非空时注入每个会话系统提示尾部。
+editMode 随 agent 工具循环切片加入。
+
+**`SystemSettingsDTO`**
+
+- `agentEditsEnabled`：控制 agent.sock 写入，见 §5.9
+- `mcpHttpEnabled`：允许本机共享监听，默认关闭
+- `testToolsEnabled`：显示侧边栏测试页（捕获测试、数据清理）；默认 false
+- `onboardingCompleted`：首次引导完成 / 跳过；v25 为已在使用的库预置 true
+
+**`AgentConnectionDTO`**
+
+AgentConnectionDTO 供设置页生成 MCP 客户端配置与 CLI 示例（§5.9.3）。
+
+- `executablePath`：空 = 系统无法报告，前端回退 `daygo`
+- `socketActive`：本实例正在监听 agent.sock
+- `mcpHttpUrl`：没有监听时为空
+
+**`SettingsPatchDTO`**
+
+SettingsPatchDTO 的每个字段都是指针：nil 表示"本次不改"。
+这是唯一能把"未提供"和"设为空/false"区分开的表示方式。
+
+**`CategoryDTO`**
+
+- `id`：UUID
+- `colorHex`："#RRGGBB"
+- `details`：提供给 LLM 的分类说明
+- `archetype`：forge | sanctum | nexus | camp | order；写入空串即 forge
+
+**`CategoryPresetDTO`**
+
+ApplyCategoryPreset 的一行：只带名称、颜色、说明与元类型；id / 空闲标记 / 顺序由存储层按名匹配决定。
+
+- `colorHex`："#RRGGBB"
+
+#### Provider
+
+Daygo 只有用户自定义 provider：id 是生成的不透明标识，protocol 是独立字段，
+不由 id 隐含。名称、地址、模型全部由用户填写。无 sortOrder：展示顺序按
+displayName，路由顺序由 ProviderRoutingDTO 表达。
+Anthropic 请求同时接受无版本基地址、末尾 /v1 和完整 /v1/messages / /v1/models；
+发送前统一为无版本基地址，保留网关前缀，Messages / 模型列表只追加一次 /v1。
+OpenAI 两协议与模型列表接受基地址及完整 /chat/completions、/responses、/models 地址，
+先去末尾斜杠再去请求路径，并在发送时兼容旧记录；保留版本 / 网关前缀与路径转义。
+不猜测 /v1；OpenAI 官方地址需配置 https://api.openai.com/v1。
+ChatGPT 订阅是固定官方地址的 OAuth Responses 变体，不经 API Key 草稿创建 / 修改。
+GetChatGPTConnection 不返回 OAuth URL、code、state、nonce 或任何 token。
+
+**`ChatGPTConnectionDTO`**
+
+- `state`：waiting / ready / error / connected / disconnected
+- `errorCode`：封闭错误标签，无上游正文
+- `email`：仅经 ID token 验证的账号显示信息
+- `models`：可见模型 slug，保持服务端顺序
+- `paused`：额度耗尽后暂停，跨重启保留
+- `needsConfirmation`：首次使用套餐说明，凭据记录持久化
+
+**`ProviderDTO`**
+
+- `protocol`：openai / openai_responses / anthropic / gemini / chatgpt
+- `endpoint`：绝对 http(s) 基地址，不含凭据
+- `models`：至少 1 个
+- `maxImages`：0 = 默认 15
+- `userAgent`：空串 = Go/SDK 默认
+- `hasSecret`：只暴露"是否已配置"，永不返回密钥内容
+
+**`ProviderInputDTO`**
+
+ProviderInputDTO 是写入形状。Secret 为空串表示"保持不变"，不是"清空"。
+Models 至少一个非空项，逐个 trim、去重，上限 20（decisions/providers-multi-model）。
+UserAgent trim 后非空时只允许 ≤512 个可打印 ASCII 字符；含 CR/LF 或控制字符按 invalid_argument 拒绝。
+
+**`ProviderRoutingEntryDTO`**
+
+回退链的一个条目：一个「供应商 + 模型」对（decisions/providers-multi-model）。
+Model 为空跟随该 provider 的首个模型。
+
+**`ProviderRoutingDTO`**
+
+有序回退链（decisions/providers-fallback-chain）：Chain[0] 是主，其余按序为备用；
+上限 8 项，按 (providerId, model) 对去重，空 providerId 在写入时归一化掉。同一 provider
+的不同模型可作为不同条目分别排入。
+
+**`ProviderModelsRequestDTO`**
+
+ListProviderModels 的入参：ProviderID 非空时走已保存 provider（密钥从钥匙串取），
+否则按草稿处理。UserAgent 只作用于草稿分支，已保存分支改用 providers.user_agent。
+
+**`ProviderModelsResultDTO`**
+
+ListProviderModels 的返回。失败是结果而不是 error（与探针同惯用法）：
+网关没有 /models 端点时 ok=false，模型字段仍可手填。
+
+#### 洞察
+
+**`DailyRecapDTO`**
+
+- `standupDay`：日历日
+
+**`JournalDayDTO`**
+
+- `status`：draft|intentions_set|complete
+
+**`DayGoalDTO`**
+
+- `exists`：该日尚未设置目标时为 false
+
+**`PlanBlockDTO`**
+
+计划（docs/modules/plan.md）。时间在线上一律是逻辑日 day + 24 小时制 "HH:mm"：
+04:00–23:59 属当天日历日，00:00–03:59 属次日；结束时刻 "04:00" 表示当日结束。
+只有 Go 把它们换算成时刻，前端与 agent 不推算 4 点边界。
+
+- `start`：HH:mm
+- `end`：HH:mm；当日结束渲染为 "04:00"
+- `title`：1–200 字
+- `notes`：可空，≤4000 字
+- `categoryId`：空串 = 未指定；分类删除后变为空
+- `status`：planned|done|skipped（显式完成标记）
+- `remind`：开始时发系统通知
+- `matchedMinutes`：读时派生：块内同分类卡片分钟（截至此刻）
+- `distractionMinutes`：读时派生：块内分心分钟（截至此刻）
+
+**`PlanDayDTO`**
+
+- `blocks`：按开始时间排序；无计划为 []
+
+**`PlanBlockInputDTO`**
+
+- `id`：0 = 新增
+
+**`WeeklyDashboardDTO`**
+
+Days / Insights 供周报明细图表（2026-09-15 纳入范围）：按日聚合 + 原始卡片
+时段（分钟粒度足够，不做更细的分桶）+ 派生周洞察。应用关系与流向图仍待定。
+
+- `weekStart`：yyyy-MM-dd
+- `trackedMinutes`：不含 "System"
+- `focusMinutes`：不含 isIdle 分类
+- `categories`：minutes DESC
+- `days`：本周周一..周日的 7 行
+
+**`CategoryTotalDTO`**
+
+- `share`：tracked 为 0 时为 0
+- `colorHex`：categories 表颜色；无分类行时为 ""
+
+**`WeeklyDayDTO`**
+
+一天的时段裁剪到日窗口；跨 4 点卡片在相邻两日各占自己的时间片，周总量也只计窗口交集；
+segments 含 Idle，System 全部排除。时段数量上限由批次生成节奏天然约束。
+
+- `day`：逻辑日 yyyy-MM-dd
+- `segments`：start_ts 升序
+
+**`WeeklySegmentDTO`**
+
+- `appSites`：卡片 metadata 中的原始应用 / 站点对，形状同 TimelineCardDTO.appSites；两者皆无时为 null。显示名与图标由前端按时间线卡片同一套规则派生（应用矩形树图 / 桑基图使用）。
+- `distractions`：卡片分心区间，Go 以 timeutil.ResolveClock（三日候选，锚点为时段起点；结束时刻以已解析的起点为锚）解析为时刻并裁剪到本时段；无法解析、倒置或与本时段不重叠的条目丢弃。无则为 []。
+
+**`WeeklyIntervalDTO`**
+
+半开区间 [startTs, endTs)，Unix 秒。
+
+**`WeeklyInsightsDTO`**
+
+无数据用零值表达：空字符串、PeakHour -1；不是 "unknown"。
+
+- `peakHour`：本地时钟小时 0..23
+
+#### 权限与更新
+
+**`PermissionDTO`**
+
+- `screenRecording`：granted|denied|not_determined
+- `canRequest`：denied 时只能跳系统设置
 
 失败时段仅在 `kind` 相同且 `retryable` 相同时按 60 秒容差合并，避免相邻的 Provider 超时与
 Daygo 内部错误被合成一条“供应商问题”。`auth`、`rate_limited`、`network`、`timeout`、
@@ -1321,7 +1094,7 @@ Windows 的错误、取消与关闭更新弹窗回调均清除 `checking`。安�
 
 ### UI 可见性
 
-`GetUIVisibility() UIVisibilityDTO` 返回 `{visible: boolean}`；`ui:visibility-changed`
+`GetUIVisibility` 返回 `{visible: boolean}`；`ui:visibility-changed`
 同形载荷，仅在有效状态改变时发出。app 维护应用隐藏与窗口 order-out 两个独立来源；
 macOS 红叉与 Cmd+H 均由 `didHide` / `didUnhide` 更新应用隐藏状态，红叉另上送 `window_close_requested` 触发 Dock 策略。
 普通激活 / 失焦不构成隐藏；隐藏不改变录制状态和业务订阅。前端单一订阅先安装事件，
@@ -1456,37 +1229,20 @@ frontend/
 
 ### 5.6.2 storage
 
-```go
-package storage
+`internal/storage` 以具体 repository 类型对外（`CardRepo`、`CaptureRepo`、`AnalysisRepo`、`CategoryRepo`、
+`ReviewRepo`、`JournalRepo`、`GoalRepo`、`StandupRepo`、`PlanRepo`、`ProviderRepo`、`SettingsRepo`、
+`LlmCallRepo`、`ChatRepo`），经 `Store` 的访问器（如 `Store.Cards()`）取得。方法签名以代码为准；
+消费方按 §5.6.1 在自己一侧声明只含所需方法的接口，storage 不导出 repository 接口。
+签名看不出的语义：
 
-type TimelineRepository interface {
-    CardsForDay(ctx context.Context, day string) ([]domain.TimelineCard, error)
-    CardsInRange(ctx context.Context, from, to time.Time) ([]domain.TimelineCard, error)
-    CardByID(ctx context.Context, id int64) (domain.TimelineCard, error)
-    SearchCards(ctx context.Context, req CardSearchRequest) (CardSearchResult, error)
-
-    // 显式单卡重新生成：完整替换所拥有的行，旧卡反馈退出统计。
-    ReplaceCardsInRange(ctx context.Context, from, to time.Time,
-        cards []domain.CardShell, batchID int64) (ReplaceResult, error)
-    // 自动 / 重试 / 整日重分析 / 空闲短路：同一事务内保留人工卡 ID、内容与范围，
-    // 扣除受保护区间后插入生成片段。保护含编辑、现存审阅 / 评分与人工删除。
-    ReplaceGeneratedCardsInRange(ctx context.Context, from, to time.Time,
-        cards []domain.CardShell, batchID int64) (ReplaceResult, error)
-
-    UpdateCardCategory(ctx context.Context, id int64, category string) error
-    UpdateCardTitle(ctx context.Context, id int64, title string) error
-    SoftDeleteCard(ctx context.Context, id int64) (videoPath string, err error)
-}
-
-type ReplaceResult struct {
-    InsertedIDs       []int64
-    DeletedVideoPaths []string
-    SkippedCards      []domain.CardShell // 时钟串无法解析；必须被计入指标
-}
-```
-
-同样模式还包括 `ScreenshotRepository`、`BatchRepository`、`ObservationRepository`、
-`JournalRepository`、`GoalRepository`、`LLMCallRepository`。
+- 卡片改写有两个入口，都在**单事务**内吸收范围内旧卡（含 `System` 回退卡）、按三日锚点派生
+  `start_ts` / `end_ts` / `day` 并插入可解析的卡片（[03 §3.5](03-data-model.md#35-时钟串派生)）：
+  - `ReplaceCardsInRange`：显式单卡重新生成，完整替换所拥有的行（含人工卡），旧卡反馈退出统计。
+  - `ReplaceGeneratedCardsInRange`：自动 / 重试 / 整日重分析 / 空闲短路使用。同一事务内保留人工卡 ID、
+    内容与范围，扣除受保护区间后插入生成片段；保护含编辑、现存审阅 / 评分与人工删除。
+  - 按重叠范围的「读 → 生成 → 改写」串行化由分析调度负责，这两个方法只保证原子性。
+- `ReplaceResult.SkippedCards` 是时钟串无法解析的卡片，事务仍提交可解析的部分（见下方规则 4）。
+- `SoftDeleteCard` 返回待清理的 timelapse 路径，文件清理在事务外进行。
 
 七条规则：
 
@@ -1578,152 +1334,53 @@ type ReplaceResult struct {
 ## 5.7 B4：platform 端口契约
 
 端口只声明接口。**实现形态待定设计**（§5.8），但下列语义与实现无关，因此现在就可以冻结。
-代码块给出端口签名的核心；封闭集校验与请求边界以 `internal/platform` 代码为准，不重复维护
-实现细节。
+端口签名、请求 / 结果结构体、封闭集校验与请求边界以 `internal/platform`（`ports.go`、`types.go`、
+`enums.go`、`errors.go`）为准，本节不抄写签名，只记录代码看不出或跨模块的约束。
 
 端口是**跨平台**的：`Capture` 现在有 macOS、Windows 与 Linux（GNOME 46 扩展试点）三个真实实现，共用同一个接口、
 同一套 `CaptureRequest.Validate()` 和同一套错误码。平台之间的能力差异落在“某个错误码更常
 出现”上，不落在签名上——逐项对照见
 [06 §6.7 平台实现状态](06-native-integration.md#67-平台实现状态)。
 
-```go
-package platform
+**核心端口**
 
-// Capture 每次只截取调用时的系统主显示器一次。
-type Capture interface {
-    Capture(ctx context.Context, req CaptureRequest) (CaptureResult, error)
-}
+- `Capture`：每次只截取调用时的系统主显示器一次。单图模式的 `OutputPath` 是 Go 分配的绝对、尚不存在的
+  `.jpg` / `.jpeg` 路径；分段模式传入绝对录制根目录 `SegmentDirectory`，结果返回相对 `SegmentPath` 与
+  `FrameIndex`。`Outcome` 只有 `written` / `blocked`。失败为 `*CaptureError`：业务只按 `Code` 分支，
+  `NativeCode` 仅供本地诊断。调用语义见 §5.7.1。
+- `Media`：`DecodeFrame` / `DecodeFrames` 返回 JPEG 字节，字节归调用方，实现不得复用或改写；
+  `EncodeVideo` 未实现。
+- `System`：`Events()` 用一条通道承载睡眠、唤醒、锁定、解锁、屏保、显示器变化、应用激活、深链、
+  状态项点击与通知点击（通道语义见 §5.7.2）。`InstalledApplications` 的 `language` 是前端界面语言
+  （BCP-47，空串保持平台默认）。darwin 的 `Displays` / `FrontmostApplication` 尚无业务消费者，
+  返回 `ErrCapabilityUnavailable`。
+- `Secrets`：系统凭据存储，service 为 `io.github.jwz-git.daygo.apikeys.<provider>`；`Get` 只供 Go 侧
+  provider 客户端使用，任何绑定都不返回其值。
+- `Updater`：macOS 为 Sparkle，Windows 为 WinSparkle。
 
-type CaptureRequest struct {
-    OutputPath            string // Go 分配的绝对、尚不存在的 .jpg/.jpeg 路径
-    SegmentDirectory      string // 分段模式使用的绝对录制根目录
-    ImageFormat           CaptureImageFormat
-    TargetHeight          int
-    JPEGQuality           int
-    ShowsCursor           bool
-    BlockedApplicationIDs []string
-}
+**通知。** `Notification` 是一次性通知：`DeliverAt` 为空表示立即投递，端口没有重复 / 周期字段。
+「每天同一时刻」的重复语义由 Go 拥有——日记提醒调度器在读写实例上按设置对账，以稳定 id 覆盖或取消
+单条通知，文案随语言变化重排（[日记提醒决策](decisions/notifications-journal-reminder.md)，Windows 见
+[Toast 决策](decisions/notifications-windows-toast.md)）。Windows 取消同时清理该 ID 的排程与历史，
+不清空其它通知；关闭适配器保留已排下一次。
 
-type CaptureResult struct {
-    Outcome     CaptureOutcome // written 或 blocked
-    CapturedAt  time.Time
-    Width       int
-    Height      int
-    FileSize    int64
-    SegmentPath string // 分段模式返回的相对路径
-    FrameIndex  int
-}
+**可选能力。** 适配器实现即视为具备，app 层按类型断言使用，缺失时按下表退化。
 
-type CaptureError struct {
-    Code       CaptureErrorCode // 稳定分类，业务只按此字段分支
-    NativeCode int64            // 仅本地数值诊断
-}
-
-
-type Media interface {
-    DecodeFrame(ctx context.Context, req DecodeRequest) ([]byte, error)   // 返回 JPEG 字节
-    DecodeFrames(ctx context.Context, reqs []DecodeRequest) ([][]byte, error)
-    EncodeVideo(ctx context.Context, req EncodeRequest) (EncodeResult, error)
-    ProbeSegment(ctx context.Context, path string) (SegmentInfo, error)
-}
-
-// darwin 的 Displays / FrontmostApplication 尚无业务消费者且未实现，明确返回 ErrCapabilityUnavailable。
-type System interface {
-    ScreenRecordingPermission(ctx context.Context) (PermissionState, error)
-    NotificationsPermission(ctx context.Context) (PermissionState, error)
-    RequestScreenRecordingPermission(ctx context.Context) error
-    OpenSystemSettings(ctx context.Context, pane SettingsPane) error
-
-    Displays(ctx context.Context) ([]Display, error)
-    FrontmostApplication(ctx context.Context) (AppInfo, error)
-    InstalledApplications(ctx context.Context, language string) ([]AppInfo, error) // 隐私名单选择器；language 为前端 UI 语言（BCP-47，空串保持平台默认），名称按该语言解析
-
-    LaunchAtLogin(ctx context.Context) (bool, error)
-    SetLaunchAtLogin(ctx context.Context, enabled bool) error
-    SetActivationPolicy(ctx context.Context, p ActivationPolicy) error
-    SetStatusItem(ctx context.Context, s StatusItemState) error
-
-    ScheduleNotification(ctx context.Context, n Notification) error
-    CancelNotifications(ctx context.Context, ids []string) error
-
-    // Events 复用一条通道：睡眠、唤醒、锁定、解锁、屏保、显示器变化、
-    // 应用激活、深链、状态项点击、通知点击。
-    Events() <-chan SystemEvent
-}
-
-// Relauncher 是 System 的可选能力：进程退出后重新拉起自身。适配器实现即视为具备；
-// app 层类型断言，缺失时退化为普通退出（不自动重启）。用于授权重启——macOS 在启动时
-// 缓存 TCC 授权，常驻 Agent 的普通退出只隐藏窗口，只有完全重启才能让新授权生效。
-type Relauncher interface {
-    Relaunch(ctx context.Context) error
-}
-
-// ApplicationLister 是 ApplicationInspector 的可选能力：独立于 System 枚举已安装应用。
-// Linux 用它读取 XDG desktop entry（ID 为带 .desktop 后缀的 desktop-file ID）；
-// macOS / Windows 不实现，ListInstalledApplications 回退 System.InstalledApplications。
-type ApplicationLister interface {
-    InstalledApplications(ctx context.Context, language string) ([]AppInfo, error)
-}
-
-// CapturePermissionReporter 是 Capture 的可选能力：没有 System 时由独立截图桥报告录制权限，
-// 不伪造通知、自启等无关系统能力。Linux GNOME 扩展桥实现它。
-type CapturePermissionReporter interface {
-    ScreenRecordingPermission(ctx context.Context) (PermissionState, error)
-}
-
-// macOS 的可选宿主能力：确认已应用的状态栏恢复入口。仅生命周期动作调用；
-// recorder 状态重绘仍异步，不能在其回调中等待主线程。
-type StatusItemAvailability interface {
-    StatusItemAvailable(ctx context.Context) (bool, error)
-}
-
-// Notification 是一次性通知：DeliverAt 为空表示立即投递；端口没有重复 / 周期字段。
-// 「每天同一时刻」的重复语义由 Go 拥有——日记提醒调度器在读写实例上按设置对账，
-// 以稳定 id 覆盖或取消单条通知，文案随语言变化重排。见 §5.5.1 与
-// decisions/notifications-journal-reminder.md；Windows 实现见 decisions/notifications-windows-toast.md。
-// Windows 取消同时清理该 ID 的排程与历史，不清空其它通知；关闭适配器保留已排下一次。
-type Notification struct {
-    ID        string
-    Title     string
-    Body      string
-    DeliverAt *time.Time
-}
-
-// 可选 macOS 宿主文案与非阻塞反馈；业务错误映射到本地化文案后才传入平台。
-type ApplicationMenuCopySink interface {
-    SetApplicationMenuLabels(ctx context.Context, labels ApplicationMenuLabels) error
-}
-type StatusMessagePresenter interface {
-    ShowStatusMessage(ctx context.Context, message StatusMessage) error
-}
-type StatusMessage struct {
-    Title string `json:"title"`
-    Message string `json:"message"`
-    Button string `json:"button"`
-}
-
-// Secrets 是系统钥匙串。service 为 io.github.jwz-git.daygo.apikeys.<provider>。
-type Secrets interface {
-    Get(ctx context.Context, provider string) (string, error)
-    Set(ctx context.Context, provider, secret string) error
-    Delete(ctx context.Context, provider string) error
-}
-
-type Updater interface {
-    CheckForUpdates(ctx context.Context, interactive bool) error
-    State(ctx context.Context) (UpdaterState, error)
-    SetAutomaticChecks(ctx context.Context, enabled bool) error
-    Events() <-chan UpdaterEvent
-}
-
-// UpdateCopySink 是可选端口：接收应用下发到更新弹窗的本地化文案。适配器不持有
-// locale；文案由前端经 §5.5.1 的 SetNativeUiLabels 下发。弹窗完全由系统渲染的
-// 适配器不实现它。
-type UpdateCopySink interface {
-    // 因本实例无法拥有该安装而拒绝时的说明；空串保留上一份文案。
-    SetInstallRefusedMessage(message string)
-}
-```
+| 可选端口 | 附着于 | 用途与缺失时行为 |
+|---|---|---|
+| `SegmentCloser` | Capture | 暂停 / 停止 / 关机时收尾活跃分段 |
+| `CapturePrivacyReporter` | Capture | 报告能否按应用排除画面，供设置页显示真实系统门禁 |
+| `CapturePermissionReporter` | Capture | 没有 System 时由独立截图桥报告录制权限，不伪造通知、自启等无关能力；Linux GNOME 扩展桥实现 |
+| `ApplicationLister` | ApplicationInspector | 独立于 System 枚举已安装应用；Linux 读 XDG desktop entry（ID 为带 `.desktop` 后缀的 desktop-file ID），macOS / Windows 不实现，回退 `System.InstalledApplications` |
+| `AnalysisSegmentReader` | Media | 按请求帧数与字节预算读取已收尾的原始 MP4 |
+| `NotificationAvailability` | System | 无阻塞、无授权副作用地报告是否有原生投递实现；缺失视为不可用 |
+| `Relauncher` | System | 进程退出后重新拉起自身，用于授权重启（macOS 启动时缓存 TCC 授权，常驻 Agent 的普通退出只隐藏窗口）；缺失时退化为普通退出 |
+| `MainWindowAttachment` / `LoginItemLaunch` | System | 主窗口红叉控制与回收前清理；登录项启动时的首选语言 |
+| `StatusItemAvailability` | System | 确认状态栏恢复入口已应用；只由生命周期动作调用，不能在 recorder 回调中等待主线程 |
+| `StatusPanelHost` | System | 状态栏交互面板；缺失时渲染普通菜单 |
+| `ApplicationMenuCopySink` / `StatusMessagePresenter` | System | 原生菜单文案与非阻塞提示；业务错误先映射为本地化文案再传入 |
+| `UpdateInstallCoordinator` / `UpdateRelaunchAuthorizer` | Updater | 安装时保住 recorder 与锁的不变量；Sparkle 自行终止进程时只放行被授权的那一次退出 |
+| `UpdateCopySink` | Updater | 接收前端经 `SetNativeUiLabels` 下发的更新弹窗文案，空串保留上一份；弹窗完全由系统渲染的适配器不实现 |
 
 macOS System ABI 1.5 新增 `application_hidden` / `application_unhidden` 成对事件
 （原生值 9 / 10），与 `application_activated` 独立。观察者随 `dg_system_start` 安装，
@@ -1784,7 +1441,7 @@ Dock / Cmd+Tab 隐去。红叉隐藏窗口并请求 accessory，重开按已保�
    `SegmentDirectory`，返回规范相对 `SegmentPath` 与 `FrameIndex`。追加成功不代表整段已完成或可读，
    分析只消费已收尾段，不能将旧单图 ABI 的完整文件承诺套用到活跃 MP4。
 5. context、隐私双保护、参数边界和同步 C ABI 见
-   [截图 v2 实现与调用](decisions/recording-screen-capture-v2.md)；Linux 写入与关闭预算的实际边界见
+   [屏幕截屏决策](decisions/recording-screen-capture.md)；Linux 写入与关闭预算的实际边界见
    [Linux 编码决策](decisions/recording-linux-segment-codec.md#实现语义)。
 6. `Media` 负责读取媒体段并兼容历史 JPEG；`EncodeVideo` 不承担录制时批量构段，用户视频合成仍未实现。
 
@@ -1825,29 +1482,11 @@ Dock / Cmd+Tab 隐去。红叉隐藏窗口并请求 accessory，重开按已保�
 `internal/platform/fake` 随功能使用的能力交付，不要求先补齐全部端口。为了不与真实适配层漂移，
 **两者必须通过同一套契约测试**：
 
-```go
-// 基础套件：任何 platform.Capture 实现都必须通过。
-func Suite(t *testing.T, newCapture func(t *testing.T) platform.Capture)
-
-// 下面三套需要实现方额外暴露一个“可驱动的 OS 状态”入口。fake 直接驱动；
-// 真实适配层只能在对应真机条件下手工跑（授权关闭、屏蔽应用前台、无显示器）。
-func SuitePermission(t *testing.T, newCapture func(t *testing.T) AuthorizedCapture)
-func SuitePrivacy(t *testing.T, newCapture func(t *testing.T) PrivacyCapture)
-func SuiteNoDisplay(t *testing.T, newCapture func(t *testing.T) DisplayCapture)
-
-type AuthorizedCapture interface {
-    platform.Capture
-    SetPermission(platform.PermissionState)
-}
-type PrivacyCapture interface {
-    platform.Capture
-    SetFrontmostApplicationID(string)
-}
-type DisplayCapture interface {
-    platform.Capture
-    SetNoDisplay(bool)
-}
-```
+套件在 `internal/platform/platformtest/suite.go`。基础套件 `Suite` 适用于任何 `platform.Capture`；
+`SuitePermission`、`SuitePrivacy`、`SuiteNoDisplay` 另要求实现方暴露一个可驱动的 OS 状态入口
+（分别是 `AuthorizedCapture.SetPermission`、`PrivacyCapture.SetFrontmostApplicationID`、
+`DisplayCapture.SetNoDisplay`）。fake 直接驱动；真实适配层只能在对应真机条件下手工跑
+（授权关闭、屏蔽应用前台、无显示器）。
 
 已落盘的断言，逐条对应一个可能被悄悄改坏的不变量：
 
@@ -1877,7 +1516,7 @@ type DisplayCapture interface {
 | 实现 | 跑哪几套 | 在哪跑 | 现状 |
 |---|---|---|---|
 | `internal/platform/fake` | 四套全跑 | 任意平台，`CGO_ENABLED=0` | 通过 |
-| `internal/platform/darwin` | `Suite`（需真机与授权）、`SuitePermission` / `SuitePrivacy` 需真机构造条件 | macOS + cgo | **未接入套件**；只做过一次人工 smoke，见 [截图 v2 §11](decisions/recording-screen-capture-v2.md) |
+| `internal/platform/darwin` | `Suite`（需真机与授权）、`SuitePermission` / `SuitePrivacy` 需真机构造条件 | macOS + cgo | **未接入套件**；真机行为由 MC 矩阵覆盖并经用户确认验收（无逐项记录），见 [屏幕截屏决策 §8](decisions/recording-screen-capture.md#8-验证门禁与回退) |
 | `internal/platform/windows` | 同上 | Windows + cgo | **Capture 契约套件仍未完整接入**；原生 / Go cgo 非黑 JPEG、一次 WGC 后台排除、应用身份、锁与部分系统回调已有实机或夹具证据；完整 WC/WD 矩阵由用户确认验收，未附逐项运行记录，见 [Windows 决策记录](decisions/recording-screen-capture-windows.md) |
 
 **只有 fake 通过、真实适配层没跑同一套测试的接口，不算已验证。** 真机独有的场景
@@ -1885,11 +1524,11 @@ type DisplayCapture interface {
 与 [§8.6.3 WC](08-testing-strategy.md#863-wc真实-windows-捕获矩阵) 覆盖；最终安装产物另由
 [§8.6.4 WD](08-testing-strategy.md#864-wd真实-windows-分发矩阵) 验证。契约套件不替代它们。
 
-`internal/platform/fake` 随能力交付：`Capture` 与 `System` 的 fake 在
+`internal/platform/fake` 随能力交付：`Capture`、`System` 与 `Updater` 的 fake 在
 `internal/platform/fake`，Secrets 的 fake 在 `internal/platform/secrets/fake.go`，
-Media 的文件实现（非 fake，读取录制目录的真实 JPEG）在
-`internal/platform/mediafile`；`Updater` 尚无任何实现，由 delivery 跟踪，
-见 [09 能力接入表](09-roadmap.md#93-能力接入表)。
+Media 的文件实现（非 fake，读取录制目录的真实 JPEG）在 `internal/platform/mediafile`。
+`Updater` 的真实实现为 darwin（Sparkle）与 windows（WinSparkle），见
+[09 能力接入表](09-roadmap.md#93-能力接入表)。
 
 ---
 
@@ -2056,7 +1695,7 @@ MCP 让外部 LLM 客户端（Claude Desktop、Claude Code 等）把 Daygo 当�
 
 改动任何跨界接口时，同一个 commit 必须包含：
 
-1. 本文对应小节的更新（签名、DTO 字段、事件、错误码）。
+1. 本文对应小节的更新（方法目录、字段名看不出的 DTO 语义、事件、错误码）；只改参数或字段形状时改代码与生成绑定即可。
 2. 契约测试的更新（下表）。
 3. 若属于用户可观察的行为变更，在提交说明中标注为**行为变更**，而不是混在"重构"里。
 
@@ -2064,7 +1703,7 @@ MCP 让外部 LLM 客户端（Claude Desktop、Claude Code 等）把 Daygo 当�
 
 | 契约 | 测试 | 位置 |
 |------|------|------|
-| 绑定方法集合 | 反射断言 `*Backend` 的导出方法恰好等于 §5.2.1 的清单——Wails 会把任何导出方法变成前端 API | `internal/app/bindings_test.go` |
+| 绑定方法集合 | 反射断言 `*Backend` 的导出方法恰好等于 §5.5.1 目录（含 §5.12）——Wails 会把任何导出方法变成前端 API | `internal/app/bindings_test.go` |
 | DTO JSON 形状 | 黄金 JSON 快照：字段名、可空性、枚举取值 | `internal/app/*_dto_test.go` |
 | 错误码封闭集 | 遍历绑定方法的错误路径，断言均为 `*apperr.Error` 且 code 在表内 | `internal/app/apperr_test.go` |
 | 事件名与负载 | 事件常量与负载结构快照；前端常量与 Go 常量一致 | `internal/app/events_test.go` + 前端单测 |
@@ -2128,20 +1767,20 @@ Chat 让用户在应用内用自然语言查询时间线 / 日报 / 周报 / 分
 | 审计 | 真实 HTTP attempt 计入 `llm_calls`（purpose=`chat`，**已实现**）；chat 触发的写入追加 `agent-writes.log` 并带来源标记（**缓后**，#23） | 与 §5.9.2 同一条审计日志 |
 | 核心可测 | `internal/chat` 在 `CGO_ENABLED=0` 下可构建，Linux 可测（脚本化 fake provider） | §5.10.3 的 CI 门禁反向约束接口设计 |
 
-绑定与事件（已实现，签名与 §5.2.1 chat 行、§5.5.3 `chat:updated` 行一致；工具循环完全
+绑定与事件（已实现，签名以代码为准，事件与 §5.5.3 `chat:updated` 行一致；工具循环完全
 在 `SendChatMessage` 现有签名内，无新增绑定）：
 
 | 方法 | 类型 | 事件 | 主要错误码 |
 |------|------|------|-----------|
-| `SendChatMessage(conversationID string, content string) error` | 写·非幂等（发起一个回合；user 消息落库即返回） | `chat:updated`（回合内每条消息落库后各发一次：user、tool_call、tool_result、assistant，前端重拉获得渐进进度） | `provider_not_configured`（结果消息）`invalid_argument` |
-| `CancelChatTurn(conversationID string) error` | 写·幂等（空闲会话为 no-op） | `chat:updated` | `invalid_argument` |
-| `GetChatMessages(conversationID string, beforeID int64, limit int) ([]ChatMessageDTO, error)` | 读（oldest-first，beforeID 向前翻页） | — | `invalid_argument` |
-| `ListChatConversations() ([]ChatConversationDTO, error)` | 读 | — | `database_error` |
-| `CreateChatConversation() (ChatConversationDTO, error)` | 写 | — | `database_error` |
-| `DeleteChatConversation(id string) error` | 写·幂等 | `chat:updated` | `not_found` |
-| `RenameChatConversation(id string, title string) error` | 写（标题去除首尾空白后不能为空） | `chat:updated` | `invalid_argument` `not_found` |
-| `SetChatConversationProvider(id string, providerID string) error` | 写（providerID 空串 = 清除选择；再次发送前必须重新选择；换 pin 会重置会话的模型覆盖） | `chat:updated` | `invalid_argument`（未知 provider）`not_found` |
-| `SetChatConversationModel(id string, model string) error` | 写（model 空串 = 跟随 provider 配置的模型；非空即覆盖，上限 256 字节） | `chat:updated` | `invalid_argument`（无 provider、超长）`not_found` |
+| `SendChatMessage` | 写·非幂等（发起一个回合；user 消息落库即返回） | `chat:updated`（回合内每条消息落库后各发一次：user、tool_call、tool_result、assistant，前端重拉获得渐进进度） | `provider_not_configured`（结果消息）`invalid_argument` |
+| `CancelChatTurn` | 写·幂等（空闲会话为 no-op） | `chat:updated` | `invalid_argument` |
+| `GetChatMessages` | 读（oldest-first，beforeID 向前翻页） | — | `invalid_argument` |
+| `ListChatConversations` | 读 | — | `database_error` |
+| `CreateChatConversation` | 写 | — | `database_error` |
+| `DeleteChatConversation` | 写·幂等 | `chat:updated` | `not_found` |
+| `RenameChatConversation` | 写（标题去除首尾空白后不能为空） | `chat:updated` | `invalid_argument` `not_found` |
+| `SetChatConversationProvider` | 写（providerID 空串 = 清除选择；再次发送前必须重新选择；换 pin 会重置会话的模型覆盖） | `chat:updated` | `invalid_argument`（未知 provider）`not_found` |
+| `SetChatConversationModel` | 写（model 空串 = 跟随 provider 配置的模型；非空即覆盖，上限 256 字节） | `chat:updated` | `invalid_argument`（无 provider、超长）`not_found` |
 
 消息模型：**原子消息**，角色为 `user` / `assistant` / `tool_call` / `tool_result`。
 回合的失败与取消落为 `assistant` 消息的 `status`（`ok` / `failed` / `canceled`）；
@@ -2153,26 +1792,19 @@ Chat 让用户在应用内用自然语言查询时间线 / 日报 / 周报 / 分
 渲染进历史 prompt 时截 2048 字符（当前回合完整保留）。前端将相邻对折叠为一行摘要
 （工具名 + 关键参数 + 结果状态），展开显示参数与结果 JSON。`chat:updated` 是失效通知
 （payload `{conversationId}`），前端靠 `GetChatMessages` 重拉，符合 §5.5.3 "事件不是数据源"。
-DTO：
+DTO 语义（字段以代码为准）：
 
-```go
-type ChatConversationDTO struct {
-    ID         string `json:"id"`
-    Title      string `json:"title"`
-    ProviderID string `json:"providerId"` // "" = 尚未选择；发送前必须指定
-    UpdatedAt  int64  `json:"updatedAt"`
-}
-type ChatMessageDTO struct {
-    ID            int64  `json:"id"`
-    Role          string `json:"role"`    // user | assistant | tool_call | tool_result
-    Content       string `json:"content"` // tool_call 为空；tool_result 为结果信封 JSON
-    Status        string `json:"status"`  // assistant: ok | failed | canceled
-    ErrorCode     string `json:"errorCode"` // 终结 assistant 行的失败原因码，见下
-    ToolName      string `json:"toolName"`
-    ToolArguments string `json:"toolArguments"` // 紧凑参数 JSON，仅 tool_call 行
-    CreatedAt     int64  `json:"createdAt"`
-}
-```
+**`ChatConversationDTO`**
+
+- `providerId`："" = 尚未选择；发送前必须指定
+
+**`ChatMessageDTO`**
+
+- `role`：user | assistant | tool_call | tool_result
+- `content`：tool_call 为空；tool_result 为结果信封 JSON
+- `status`：assistant: ok | failed | canceled
+- `errorCode`：终结 assistant 行的失败原因码，见下
+- `toolArguments`：紧凑参数 JSON，仅 tool_call 行
 
 `errorCode` 的封闭取值（`internal/chat`，v22 起；每个码须在九语言
 `chat.failure.<code>` 有文案，`frontend/tests/chatFailure.test.ts` 双向校验）：

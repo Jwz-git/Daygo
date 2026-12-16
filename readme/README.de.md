@@ -6,6 +6,7 @@
   <a href="https://github.com/Jwz-git/Daygo/releases/latest"><img src="https://img.shields.io/github/v/release/Jwz-git/Daygo?style=flat-square&color=F3854B&label=Release" alt="Aktuelle Version" /></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-333333?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+" />
   <img src="https://img.shields.io/badge/Windows-11%2024H2%2B-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows 11 24H2+" />
+  <img src="https://img.shields.io/badge/Ubuntu-24.04-E95420?style=flat-square&logo=ubuntu&logoColor=white" alt="Ubuntu 24.04" />
   <a href="../LICENSE"><img src="https://img.shields.io/badge/license-MIT-6E7DF7?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Go%20%C2%B7%20Wails%203%20%C2%B7%20Vue%203-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go · Wails 3 · Vue 3" />
 </p>
@@ -22,7 +23,7 @@
 
 <p align="center"><strong>Kein manuelles Zeiterfassen. Arbeit automatisch festhalten und jeden Tag klar überblicken.</strong></p>
 
-Daygo ist ein Local-First-Tool für Arbeitsprotokolle und Rückblicke unter **macOS** und **Windows**. Es erstellt im Hintergrund in festen Abständen einzelne Screenshots Ihres Hauptbildschirms und ordnet Ihre Aktivitäten mithilfe Ihrer selbst gewählten KI in **automatische Zeitachsen, tägliche Standup-Zusammenfassungen, Wochenrückblicke und Plan-Erinnerungen** ein — ohne Timer und ohne Cloud-Konto.
+Daygo ist ein Local-First-Tool für Arbeitsprotokolle und Rückblicke unter **macOS**, **Windows** und **Linux**. Es erstellt im Hintergrund in festen Abständen einzelne Screenshots Ihres Hauptbildschirms und ordnet Ihre Aktivitäten mithilfe Ihrer selbst gewählten KI in **automatische Zeitachsen, tägliche Standup-Zusammenfassungen, Wochenrückblicke und Plan-Erinnerungen** ein — ohne Timer und ohne Cloud-Konto.
 
 <p align="center"><b>Einzel-Screenshots · Lokale Speicherung · Eigene KI (inkl. lokaler Modelle) · 9 Sprachen</b></p>
 
@@ -69,8 +70,8 @@ Analysieren Sie Ihre Woche mit Wochenverlauf, Fokus-/Ablenkungs-Heatmap, Kategor
 
 | Funktion | Details |
 |---|---|
-| Hintergrundaufnahme | Das Schließen des Hauptfensters beendet die Aufnahme nicht (unter macOS wird der Dock-Indikator ausgeblendet); jederzeit über die macOS-Menüleiste oder den Windows-Infobereich wieder öffnen |
-| Pause & Systemereignisse | Pause für 15 / 30 / 60 Minuten oder dauerhaft (zeitgesteuerte Pausen setzen automatisch fort); automatische Pause bei Ruhezustand, Sperrbildschirm oder Bildschirmschoner; manuell gestoppte Aufnahmen werden durch Systemereignisse nicht neu gestartet |
+| Hintergrundaufnahme | Das Schließen des Hauptfensters beendet die Aufnahme nicht (unter macOS wird der Dock-Indikator ausgeblendet); jederzeit über die macOS-Menüleiste, den Windows-Infobereich oder das Linux-Tray wieder öffnen |
+| Pause & Systemereignisse | Pause für 15 / 30 / 60 Minuten oder dauerhaft (zeitgesteuerte Pausen setzen automatisch fort); automatische Pause bei Ruhezustand, Sperrbildschirm oder Bildschirmschoner (macOS / Windows); manuell gestoppte Aufnahmen werden durch Systemereignisse nicht neu gestartet |
 | Aufnahme & Speicher | Intervall 1 / 5 / 10 / 20 / 30 / 60 s (Standard 10 s); Höhe 720 / 1080 px (Standard 1080); konfigurierbares Speicherlimit mit Segment-Bereinigung; unter Windows lässt sich der Aufnahmeordner verschieben |
 | Multi-Protokoll-KI & Fallback | API Key unterstützt OpenAI Chat Completions, OpenAI Responses, Anthropic Messages und Google Gemini (bevorzugt direkten Upload geeigneter abgeschlossener MP4-Segmente, sonst Fallback auf Screenshots); außerdem ChatGPT-Abo per OAuth, mehrere Modelle pro Anbieter und geordnete Fallback-Ketten |
 | Pläne & Benachrichtigungen | Heutige Planblöcke mit Erledigt-Markierung; native macOS-/Windows-Benachrichtigungen für Journal-Erinnerungen, Planstart und Ablenkungshinweise |
@@ -110,7 +111,7 @@ Der Release-Workflow erstellt die unten aufgeführten Pakete. Bestehende Release
 - **Lokale Speicherung**: Screenshot-Segmente, Zeitachse, Journal, Pläne, Einstellungen und SQLite-Datenbank verbleiben auf Ihrem Gerät. Es gibt kein eigenes Backend, kein Konto und keine Cloud-Synchronisierung.
 - **Sie bestimmen das Ziel**: Bildschirmdaten verlassen Ihr Gerät ausschließlich an einen ausdrücklich konfigurierten KI-Anbieter. Mit einem kompatiblen lokalen Modell bleibt alles auf dem Gerät; bei externen Anbietern gelten deren Datenschutzrichtlinien.
 - **Doppelter App-Schutz**: Blockierte Apps werden aus Screenshots ausgeschlossen; befindet sich eine blockierte App im Vordergrund, speichert Daygo nur einen geschwärzten Platzhalter-Frame. Beide Schutzebenen greifen immer gemeinsam.
-- **System-Schlüsselbund (Write-Only)**: API Keys und ChatGPT-OAuth-Daten liegen ausschließlich im Systemspeicher (macOS-Schlüsselbund / Windows-Anmeldeinformationsverwaltung). Oberfläche und Bindings können keine Klartext-Schlüssel lesen; sie landen weder in SQLite noch in `localStorage` oder Fehlermeldungen.
+- **System-Schlüsselbund (Write-Only)**: API Keys und ChatGPT-OAuth-Daten liegen ausschließlich im Systemspeicher (macOS-Schlüsselbund / Windows-Anmeldeinformationsverwaltung / Linux Secret Service). Oberfläche und Bindings können keine Klartext-Schlüssel lesen; sie landen weder in SQLite noch in `localStorage` oder Fehlermeldungen.
 
 Die Erfassung nutzt **einzelne Screenshots** statt eines dauerhaften Aufnahme-Streams. Nutzungsanalyse und Absturzberichte sind standardmäßig deaktiviert (noch ohne Sende-Consumer). Bei einer Deinstallation bleiben Ihre Daten und Zugangsdaten erhalten. Details in [Datenschutz & Sicherheit](../docs/07-privacy-security.md).
 

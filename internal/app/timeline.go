@@ -435,7 +435,7 @@ func (b *Backend) DeleteCard(cardID int64) error {
 	return b.deleteCard(ctx, cardID)
 }
 
-// SaveCategories replaces the whole user category set (docs/05 §5.2.1). The
+// SaveCategories replaces the whole user category set (docs/05 §5.5.1). The
 // input carries only user categories; the built-ins are merged back inside
 // the storage transaction. A rename rewrites timeline_cards in the same
 // transaction, so the days whose cards were renamed must refresh.
@@ -512,7 +512,7 @@ func categoryDTOsToDomain(rows []CategoryDTO) ([]domain.Category, error) {
 }
 
 // ApplyCategoryPreset replaces the user category set with the profession
-// preset picked in the first-run guide (docs/05 §5.2.1). It is a first-run
+// preset picked in the first-run guide (docs/05 §5.5.1). It is a first-run
 // operation only: once system.onboardingCompleted is set it returns conflict,
 // so the category set of a user with history is never rewritten wholesale.
 // Same-named categories keep their id and stored name, so no card is renamed;
@@ -548,7 +548,7 @@ func (b *Backend) ApplyCategoryPreset(categories []CategoryPresetDTO) error {
 
 // RetryBatches requeues failed batches by explicit user action: status back
 // to pending with the failure info cleared and the attempt counter reset
-// (docs/05 §5.2.1). It returns immediately; the scheduler picks the batches
+// (docs/05 §5.5.1). It returns immediately; the scheduler picks the batches
 // up on its next tick and progress arrives as batch:progress /
 // timeline:updated events.
 func (b *Backend) RetryBatches(batchIDs []int64) error {
