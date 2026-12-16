@@ -12,7 +12,7 @@ export function settingsSnapshot(
   route: Pick<RouteLocationNormalizedLoaded, 'name' | 'hash' | 'query'>,
   section: SettingsSection,
 ): ViewSnapshot | null {
-  if (platform !== 'darwin' || route.name !== 'settings' || route.hash ||
+  if ((platform !== 'darwin' && platform !== 'windows') || route.name !== 'settings' || route.hash ||
       Object.keys(route.query).some(key => key !== 'section') ||
       (route.query.section === undefined ? 'general' : route.query.section) !== section) return null
   return { route: 'settings', settingsSection: section, day: '', cardId: 0 }

@@ -7,7 +7,7 @@ import { useI18n } from 'vue-i18n'
 import { CAPTURE_HEIGHTS, CAPTURE_INTERVAL_SECONDS } from '@/api/dto'
 import { useVisibleDiagnostics } from '@/stores/diagnostics'
 import { useUIVisibilityStore } from '@/stores/uiVisibility'
-import type { WindowHoldReason } from '@/lib/windowResume'
+import { trackWindowAction, type WindowHoldReason } from '@/lib/windowResume'
 import { cancelRecordingDirectoryMove, getRecordingDirectory, getRecordingDirectoryMigration, moveRecordingDirectory, pickRecordingDirectory } from '@/api/recording'
 import DgIcon from '@/components/DgIcon.vue'
 import DgSelect, { type DgSelectOption } from '@/components/DgSelect.vue'
@@ -125,6 +125,7 @@ onMounted(() => {
 })
 
 async function performMove(target: string): Promise<void> {
+  const done = trackWindowAction()
   moving.value = true
   moveFailed.value = false
   try {
@@ -141,16 +142,20 @@ async function performMove(target: string): Promise<void> {
     pendingTarget.value = pending?.phase === 'copying' ? pending.target : ''
   } finally {
     moving.value = false
+    done()
   }
 }
 
+// A released page cannot show progress, cancel or retry, so a pick or move
+// keeps the hidden window until it settles.
 async function chooseDirectory(): Promise<void> {
+  const done = trackWindowAction()
   try {
     const target = await pickRecordingDirectory()
     if (!target || target === recordingDirectory.value) return
     if (!window.confirm(t('settings.storage.moveConfirm', { target }))) return
     await performMove(target)
-  } catch { moveFailed.value = true }
+  } catch { moveFailed.value = true } finally { done() }
 }
 
 function cancelMove(): void { void cancelRecordingDirectoryMove() }

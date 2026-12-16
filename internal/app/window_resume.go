@@ -25,7 +25,7 @@ func (s WindowResumeDTO) valid(goos string) bool {
 	if s.Route == "settings" {
 		switch s.SettingsSection {
 		case "general", "recording", "providers", "storage", "agentAccess":
-			return goos == "darwin" && s.Day == "" && s.CardID == 0 && s.Player == nil
+			return (goos == "darwin" || goos == "windows") && s.Day == "" && s.CardID == 0 && s.Player == nil
 		default:
 			return false
 		}

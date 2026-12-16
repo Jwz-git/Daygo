@@ -68,10 +68,10 @@ func TestResidentReleaseRequiresCurrentRequestAndRestorableState(t *testing.T) {
 	}
 }
 
-func TestSettingsWindowResumeOnlyAllowsMacSection(t *testing.T) {
+func TestSettingsWindowResumeAllowsMacAndWindowsSections(t *testing.T) {
 	for _, section := range []string{"general", "recording", "providers", "storage", "agentAccess"} {
 		s := WindowResumeDTO{Route: "settings", SettingsSection: section}
-		if !s.valid("darwin") || s.valid("windows") || s.valid("linux") {
+		if !s.valid("darwin") || !s.valid("windows") || s.valid("linux") {
 			t.Fatalf("unexpected host for settings section %q", section)
 		}
 	}
@@ -85,7 +85,7 @@ func TestSettingsWindowResumeOnlyAllowsMacSection(t *testing.T) {
 		{Route: "weekly", SettingsSection: "storage"},
 		{Route: "unknown", SettingsSection: "general"},
 	} {
-		if s.valid("darwin") {
+		if s.valid("darwin") || s.valid("windows") {
 			t.Fatalf("accepted unsupported snapshot %+v", s)
 		}
 	}

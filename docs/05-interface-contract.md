@@ -1322,20 +1322,20 @@ macOS 红叉与 Cmd+H 均由 `didHide` / `didUnhide` 更新应用隐藏状态，
 普通激活 / 失焦不构成隐藏；隐藏不改变录制状态和业务订阅。前端单一订阅先安装事件，
 再读快照；事件或较新的快照请求使旧快照失效，结合 `document.visibilityState` 驱动媒体。
 隐藏立即暂停媒体时钟并移除像素元素。macOS 主窗口红叉或 Windows 主窗口关闭（自绘关闭按钮、Alt+F4）隐藏满 120 秒时，宿主可发
-`ui:prepare-window-release`（整数 token）。可恢复的时间线日视图、日报、周报可应答，macOS 还允许空闲设置页应答。
+`ui:prepare-window-release`（整数 token）。可恢复的时间线日视图、日报、周报可应答，macOS 与 Windows 还允许空闲设置页应答。
 `ConfirmWindowRelease(token, state)` 要求本次 token 仍有效且窗口仍隐藏。state 仅含
 `route`（timeline / daily / weekly / settings）、ISO 日期或空串、数字卡片 ID、可选的播放器进度百分比、倍速、
 已开始 / 播放 / 展开布尔值，以及仅 settings 可用的 `settingsSection`。设置快照只允许
 general / recording / providers / storage / agentAccess，日期为空、卡片 ID 为 0、播放器为空。
 快照只存宿主内存，重建的窗口调用 `TakeWindowResumeState()` 一次取走，设置页按分区重新读取已提交配置。
 表单、未保存编辑、未结束的 store 操作、未知页面或未确认状态保留原窗口。设置页仅放行显式标记且与已提交值一致的控件及空搜索框，
-服务配置 / 授权、非空搜索、应用选择器、未结束的设置写入与更新检查等仍阻止回收。
+服务配置 / 授权、非空搜索、应用选择器、未结束的设置写入与更新检查等仍阻止回收；Windows 录制目录选择与迁移进行中同样保留窗口。
 请求期间，前端在页面状态变化或保存结束后重新检查，窗口仍隐藏且状态可恢复时用同一 token 确认；暂不可恢复时在原因变化时调用
 `ReportWindowReleaseHold(token, reason, sequence)`，`reason` 仅限 `startup` / `action` / `route` / `view` / `retained` / `dialog` /
 `alert` / `busy` / `editing`，每个 token 的 `sequence` 从 1 递增。宿主只接受当前请求中比已接收序号更大的报告，忽略重复和乱序旧报告。保存最近一次原因与秒级时间供 `GetDiagnostics().windowReleaseHold`
 读取（重开窗口后仍保留，完成回收后清空），不含路由参数、文本或卡片。该调用不改变回收决定。重开取消回收，
 Cmd+H 与最小化不启动回收。Windows 在请求与确认阶段都要求最近一次通知区图标更新成功。
-Windows 设置页、各平台聊天、首次引导和工具窗口沿用隐藏恢复行为。
+Linux 设置页、各平台聊天、首次引导和工具窗口沿用隐藏恢复行为。
 
 状态栏「还有 N 项」将 Go 计算的当前逻辑日存入宿主，唤起或重建主窗口，通知前端一次性读出。
 前端在 macOS 启动时也主动读取，事件早于订阅时仍能定位到该日时间线的计划区。

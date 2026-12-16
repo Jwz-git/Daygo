@@ -143,7 +143,7 @@ test('native plan navigation handles startup handoff and later events', async ()
   }
 })
 
-test('macOS settings restores only the section and refuses incomplete navigation', async () => {
+test('macOS and Windows settings restore only the section and refuse incomplete navigation', async () => {
   const { SETTINGS_SECTIONS } = await import('../src/api/dto')
   const { settingsSnapshot, resumeLocation } = await import('../src/lib/windowResume')
   for (const section of SETTINGS_SECTIONS) {
@@ -153,7 +153,9 @@ test('macOS settings restores only the section and refuses incomplete navigation
       const snapshot = windowSnapshot()
       assert.deepEqual(snapshot, { route: 'settings', settingsSection: section, day: '', cardId: 0, player: null })
       assert.deepEqual(resumeLocation(snapshot), { name: 'settings', query: { section } })
-      assert.equal(settingsSnapshot('windows', route, section), null)
+      assert.deepEqual(settingsSnapshot('windows', route, section), settingsSnapshot('darwin', route, section))
+      assert.equal(settingsSnapshot('linux', route, section), null)
+      assert.equal(settingsSnapshot('windows', { ...route, hash: '#editing' }, section), null)
       assert.equal(settingsSnapshot('darwin', { ...route, hash: '#editing' }, section), null)
       assert.equal(settingsSnapshot('darwin', { ...route, query: { section, extra: 'x' } }, section), null)
     } finally { unregister() }
