@@ -18,7 +18,7 @@ function settings(onboardingCompleted: boolean) {
     storage: { recordingsLimitBytes: 0 }, appearance: { theme: 'system', language: '' },
     llm: { showTokenUsage: false }, chat: { memory: '', editMode: 'readonly' },
     notifications: { journalReminderEnabled: false, journalReminderTime: '18:00' },
-    system: { launchAtLogin: false, showDockIcon: true, agentEditsEnabled: false, testToolsEnabled: false, onboardingCompleted },
+    system: { launchAtLogin: false, showDockIcon: true, agentEditsEnabled: false, mcpHttpEnabled: false, testToolsEnabled: false, onboardingCompleted },
     telemetry: { analyticsOptIn: false, crashReportingOptIn: false },
   }
 }

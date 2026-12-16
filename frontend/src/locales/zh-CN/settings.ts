@@ -55,7 +55,7 @@ export default {
   },
   agentAccess: {
     connectTitle: '连接本地工具',
-    connectHint: '让 Claude Desktop、Claude Code 等 AI 工具或终端读取你的时间线、日报与周报。数据不离开本机，使用时需保持 Daygo 运行。',
+    connectHint: '外部工具可读取时间线、日报与周报。请只连接你信任的工具。',
     tabs: {
       mcp: 'MCP 客户端',
       cli: '命令行',
@@ -67,7 +67,11 @@ export default {
     },
     translocated: 'Daygo 目前不在「应用程序」文件夹中运行，下面的配置在重启后会失效。请先把 Daygo 拖进「应用程序」并重新打开，再复制配置。',
     mcp: {
-      lead: '把下面的内容加入工具的 MCP 配置文件，然后重启该工具。',
+      shared: '共享本机 MCP 服务',
+      sharedHint: '让多个 Claude Code 会话通过本机 HTTP 共用运行中的 Daygo。关闭后，使用 stdio 的客户端仍可单独启动进程。',
+      migrate: '在 Claude Code 的 mcpServers 中添加或替换 daygo 项，保留其他服务，然后重新连接。旧会话需重启才能释放原进程。',
+      unavailable: '共享服务不可用。请确认 Daygo 主实例正在运行，且本机端口 47831 未被占用，然后重新打开此开关。',
+      lead: '使用 stdio 时，每个会话会启动一个 Daygo 进程。将以下配置加入客户端后重新连接。',
       note: '连接后可以随时查询；如需让工具修改数据，请打开下方的「允许外部工具修改」。',
     },
     cli: {

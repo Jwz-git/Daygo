@@ -85,7 +85,7 @@ Windows 联调面板另通过正式 recording bindings 驱动共享 recorder，�
 
 | 模块 | 已实现的绑定 | 真实程度 |
 |---|---|---|
-| agent | `GetAgentConnection` | 读写实例启动时监听 `agent.sock`（0600），写入经与 chat 同源的共享执行器（同校验、同事件），每次请求服务端校验 `agentEditsEnabled`，成功写入追加 `agent-writes.log`；绑定只报告可执行路径与 socket 是否在监听 |
+| agent | `GetAgentConnection` | 读写实例启动时监听 `agent.sock`（0600），写入经与 chat 同源的共享执行器（同校验、同事件），每次请求服务端校验 `agentEditsEnabled`，成功写入追加 `agent-writes.log`；绑定只报告可执行路径、socket 状态与共享 MCP 监听地址 |
 | preferences | `GetCapabilities`、`GetSettings / UpdateSettings`、`GetSettingsSearchCatalog`、`SearchSettings`、`SetWindowBackground`、`GetUIVisibility` | 真实读写 `app_settings`。`canWrite` / `isCaptureOwner` 来自真实实例锁。设置搜索基于静态条目与当前语言文案。`SetWindowBackground` 把 `#rrggbb` 颜色刷到原生窗口背景，供前端跟随主题过渡 |
 | timeline | `GetDayContext`、`GetTimelineDay`、`SearchCards`、`GetCardMedia`、卡片写操作、`SaveCategories`、`RetryBatches`、`StopRetries`、`DeleteBatches`、`DeleteDayFailures`、`ReprocessDay`、`ReprocessCard`、`SaveCardReview`、`ClearCardReview`、`GetCardVerdict`、`GetReviewTotals`、`SaveCardRating`、`ClearCardRating`、`GetCardRating` | 真实 4 点边界与周边界计算；卡片查询 / 写操作走 `timeline_cards`，写后发合并的 `timeline:updated`；失败批次可手动重试、停止自动重试或软删除，可按所选逻辑日批量软删除，整日按批次重处理，单张卡片重写其自己的时间窗；审阅判定持久化在 `card_reviews` 并可按卡片读回 / 按日聚合，摘要拇指评分持久化在 `card_ratings` 并可按卡片读回（两者都不改写卡片，因此都不发事件）；`GetCardMedia` 返回卡片时间窗内的帧引用（上限 600，经固定尺寸预览或原帧资源回放，§5.5.4）。`SearchCards` 在只读实例中也按相同规则查库和分页。`ClearHistoryData` 是开发测试入口，详见下文 |
 | daily | `GetDailyRecap`、`GenerateDailyRecap`、`SaveDailyRecap`、`GetJournalDay`、`SaveJournalDay`、`GetDayGoal`、`SaveDayGoal` | 真实读写 `journal_entries` / `day_goals` / `daily_standup_entries`；`GenerateDailyRecap` 走分析 Provider 生成并覆盖重写；日报站会即当日 AI 摘要，日记不再单独存 AI summary |
@@ -482,7 +482,9 @@ type NativeUiLabelsDTO struct {                                     // §5.5.1
 
 - `GetAgentConnection` 只报告连接信息，不读设置：`executablePath` 是当前进程可执行文件的绝对路径
   （解析符号链接；系统无法给出时为空，前端回退为 `daygo`），`socketActive` 表示本实例正在监听
-  `agent.sock`——只有读写实例启动 socket，只读第二实例恒为 false。外部写入门禁仍是每次请求时
+  `agent.sock`。只有读写实例启动 socket，只读第二实例恒为 false。
+  `mcpHttpUrl` 为当前可用的本机共享端点，未监听时为空。凭据不经绑定。
+  外部写入门禁仍是每次请求时
   服务端校验的 `agentEditsEnabled`（§5.9.2）。
 - `UpdateSettings` 是**局部补丁**：只有出现在负载中的键被应用（Go 侧字段用指针区分
   "未提供"与"置空"）。返回值是规范化、夹取后的完整设置，`settings:changed` 的 payload
@@ -958,7 +960,8 @@ type ChatSettingsDTO struct {
 type SystemSettingsDTO struct {
     LaunchAtLogin     bool `json:"launchAtLogin"`
     ShowDockIcon      bool `json:"showDockIcon"`
-    AgentEditsEnabled bool `json:"agentEditsEnabled"` // 控制 agent.sock，见 §5.9
+    AgentEditsEnabled bool `json:"agentEditsEnabled"` // 控制 agent.sock 写入，见 §5.9
+    MCPHTTPEnabled bool `json:"mcpHttpEnabled"` // 允许本机共享监听，默认关闭
     TestToolsEnabled  bool `json:"testToolsEnabled"`  // 显示侧边栏测试页（捕获测试、数据清理）；默认 false
     OnboardingCompleted bool `json:"onboardingCompleted"` // 首次引导完成 / 跳过；v25 为已在使用的库预置 true
 }
@@ -967,6 +970,7 @@ type SystemSettingsDTO struct {
 type AgentConnectionDTO struct {
     ExecutablePath string `json:"executablePath"` // 空 = 系统无法报告，前端回退 `daygo`
     SocketActive   bool   `json:"socketActive"`   // 本实例正在监听 agent.sock
+    MCPHTTPURL string `json:"mcpHttpUrl"` // 没有监听时为空
 }
 
 type TelemetrySettingsDTO struct {
@@ -990,6 +994,7 @@ type SettingsPatchDTO struct {
     LaunchAtLogin          *bool     `json:"launchAtLogin"`
     ShowDockIcon           *bool     `json:"showDockIcon"`
     AgentEditsEnabled      *bool     `json:"agentEditsEnabled"`
+    MCPHTTPEnabled         *bool     `json:"mcpHttpEnabled"`
     TestToolsEnabled       *bool     `json:"testToolsEnabled"`
     OnboardingCompleted    *bool     `json:"onboardingCompleted"`
     AnalyticsOptIn         *bool     `json:"analyticsOptIn"`
@@ -1964,6 +1969,10 @@ JSON 输出（`--json`）规则：
 | 来源 | `source` 封闭为 `agent.sock` / `cli` / `mcp`，省略默认 `agent.sock`；未知值报 `protocol_error`；仅作审计标签，不是授权证明 |
 | 审计 | 每次成功写入追加 `agent-writes.log`，只记时间 / 来源 / 操作，不记参数；UI / chat 当前不经过此日志 |
 
+同一 socket 另有私有握手 `mcp_headers`，仅接受 `source=mcp` 和值为当前共享 URL 的 JSON 字符串
+`arguments`。它只为客户端辅助命令返回本次监听的 Authorization 头，不属于写操作、CLI write 或 MCP 工具，
+不经过写执行器，不产生写审计。源标签本身不提供鉴权，访问控制仍依赖 socket 权限。
+
 **写入必须与绑定层走同一条服务路径**（同样的校验、同样的事件），否则外部 agent 改了数据
 而 UI 不刷新，或绕过了分类名校验。
 
@@ -1988,10 +1997,15 @@ JSON 输出（`--json`）规则：
 ### 5.9.3 MCP 服务器
 
 MCP 让外部 LLM 客户端（Claude Desktop、Claude Code 等）把 Daygo 当作工具源：查时间线、
-读日报、在授权范围内改卡片与分类。传输已定为 stdio 子进程 `daygo mcp`
-（[决策记录](decisions/agent-mcp-transport.md)）；下方候选表保留作决策依据与回退路径。
-客户端配置为启动 Daygo 主程序并传 `mcp` 参数；设置页经 `GetAgentConnection` 给出当前可执行文件的
-绝对路径，不假定 `daygo` 已在 PATH 上。
+读日报、在授权范围内改卡片与分类。Claude Code 推荐使用宿主内共享服务，保留 stdio 兼容配置
+（[决策记录](decisions/agent-mcp-transport.md)）。设置页经 `GetAgentConnection` 生成客户端配置。
+开启 `system.mcpHttpEnabled` 后，仅持有写锁且已启动 socket 的实例监听 `http://127.0.0.1:47831/mcp`。
+端口冲突不换端口，设置页显示不可用。关闭开关或退出时取消请求并等待读取完成后释放连接。
+
+共享服务每次启动随机生成 Bearer 凭据，每次请求校验。Claude Code 的 `headersHelper` 调用
+`<绝对路径> mcp-headers`，以 `CLAUDE_CODE_MCP_SERVER_URL` 经 §5.9.2 的私有握手取头后退出。
+只接受匹配 Host 且不带 Origin 的本机请求。无状态 JSON 模式，POST 一条 JSON-RPC 消息，
+通知返回 202，GET 返回 405，不提供 SSE。请求和响应各限 1 MiB，最多并发处理 16 条，工具执行预算 10 秒。
 
 已定约束：
 
@@ -2005,17 +2019,16 @@ MCP 让外部 LLM 客户端（Claude Desktop、Claude Code 等）把 Daygo 当�
 | 隐私边界 | 工具不暴露原始帧、分段路径、LLM payload、密钥、屏幕内容 | [07](07-privacy-security.md) 的边界对 MCP 同样生效 |
 | 核心可测 | MCP 服务代码 `CGO_ENABLED=0` 且在 Linux 下可编译可测试 | §5.10.3 的 CI 门禁反向约束接口设计 |
 
-决策候选（09 §9.8 #22，已选 stdio，HTTP 保留为回退路径）：
+传输与兼容路径（09 §9.8 #22）
 
-| 决策点 | 候选 | 含义与代价 |
+| 决策点 | 实现 | 含义与代价 |
 |--------|------|-----------|
 | 传输与进程模型 | **stdio**：MCP 客户端拉起 `daygo mcp` 子进程 | 独立进程，与 CLI 同构：读走只读 DB（`SQLITE_OPEN_READONLY` + `query_only`，`DAYGO_DB` 可覆盖），写走 `agent.sock`。无需端口与鉴权，权限模型沿用 0600 socket + `agentEditsEnabled` |
-| | **Streamable HTTP**：宿主内常驻服务 | 读写可直达服务层（等价于又一个绑定层消费者），但需要本地回环监听、端口选择与鉴权设计，扩大攻击面 |
-| 工具粒度与命名 | 已选逐命令映射（`daygo_timeline` …），粗粒度查询保留为候选 | 已实现六读十一写；命名进 `schema_version` 冻结范围 |
+| | **Streamable HTTP**：宿主内共享服务 | 多个会话共用一个本机端点和只读连接池，写走 `agent.sock`。要求宿主在线和支持动态认证头的客户端 |
+| 工具粒度与命名 | 已选逐命令映射（`timeline` 等） | 已实现六读十一写；命名进 `schema_version` 冻结范围 |
 | 审计归属 | 已实现 `source=mcp` 的外部写入审计 | 仅覆盖 socket / CLI / MCP；UI / chat 独立写入审计仍未实现 |
 
-无论选哪种候选，上表"已定约束"不变；特别是**stdio 形态的 MCP 写入与 CLI 写入一样只能经
-`agent.sock`**，不得为省一跳而开第二条直连数据库的写路径。
+两种 MCP 传输和 CLI 的写入都只能经 `agent.sock`，不得开第二条直连数据库的写路径。
 
 ---
 

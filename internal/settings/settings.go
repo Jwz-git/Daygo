@@ -37,6 +37,7 @@ const (
 	KeySystemLaunchAtLogin          = "system.launchAtLogin"
 	KeySystemShowDockIcon           = "system.showDockIcon"
 	KeySystemAgentEditsEnabled      = "system.agentEditsEnabled"
+	KeySystemMCPHTTPEnabled         = "system.mcpHttpEnabled"
 	KeySystemTestToolsEnabled       = "system.testToolsEnabled"
 	KeySystemOnboardingCompleted    = "system.onboardingCompleted"
 	KeyTelemetryAnalyticsOptIn      = "telemetry.analyticsOptIn"
@@ -64,6 +65,7 @@ func AllKeys() []string {
 		KeySystemLaunchAtLogin,
 		KeySystemShowDockIcon,
 		KeySystemAgentEditsEnabled,
+		KeySystemMCPHTTPEnabled,
 		KeySystemTestToolsEnabled,
 		KeySystemOnboardingCompleted,
 		KeyTelemetryAnalyticsOptIn,
@@ -107,6 +109,7 @@ const (
 	DefaultLaunchAtLogin          = false
 	DefaultShowDockIcon           = true
 	DefaultAgentEditsEnabled      = false
+	DefaultMCPHTTPEnabled         = false
 	DefaultTestToolsEnabled       = false
 	DefaultOnboardingCompleted    = false
 	DefaultAnalyticsOptIn         = false
@@ -171,6 +174,7 @@ type Snapshot struct {
 	LaunchAtLogin          bool
 	ShowDockIcon           bool
 	AgentEditsEnabled      bool
+	MCPHTTPEnabled         bool
 	TestToolsEnabled       bool
 	OnboardingCompleted    bool
 	AnalyticsOptIn         bool
@@ -295,6 +299,7 @@ type Patch struct {
 	LaunchAtLogin          *bool
 	ShowDockIcon           *bool
 	AgentEditsEnabled      *bool
+	MCPHTTPEnabled         *bool
 	TestToolsEnabled       *bool
 	OnboardingCompleted    *bool
 	AnalyticsOptIn         *bool
@@ -421,6 +426,11 @@ func (s *Settings) encodePatch(p Patch) (map[string]string, []string, error) {
 			return nil, nil, err
 		}
 	}
+	if p.MCPHTTPEnabled != nil {
+		if err := put(KeySystemMCPHTTPEnabled, *p.MCPHTTPEnabled); err != nil {
+			return nil, nil, err
+		}
+	}
 	if p.OnboardingCompleted != nil {
 		if err := put(KeySystemOnboardingCompleted, *p.OnboardingCompleted); err != nil {
 			return nil, nil, err
@@ -470,6 +480,7 @@ func (s *Settings) snapshotFrom(raw map[string]string) Snapshot {
 		LaunchAtLogin:          decodeBool(raw[KeySystemLaunchAtLogin], DefaultLaunchAtLogin),
 		ShowDockIcon:           decodeBool(raw[KeySystemShowDockIcon], DefaultShowDockIcon),
 		AgentEditsEnabled:      decodeBool(raw[KeySystemAgentEditsEnabled], DefaultAgentEditsEnabled),
+		MCPHTTPEnabled:         decodeBool(raw[KeySystemMCPHTTPEnabled], DefaultMCPHTTPEnabled),
 		TestToolsEnabled:       decodeBool(raw[KeySystemTestToolsEnabled], DefaultTestToolsEnabled),
 		OnboardingCompleted:    decodeBool(raw[KeySystemOnboardingCompleted], DefaultOnboardingCompleted),
 		AnalyticsOptIn:         decodeBool(raw[KeyTelemetryAnalyticsOptIn], DefaultAnalyticsOptIn),
@@ -658,6 +669,8 @@ func defaultFor(key string) string {
 		return encodeScalar(DefaultShowDockIcon)
 	case KeySystemAgentEditsEnabled:
 		return encodeScalar(DefaultAgentEditsEnabled)
+	case KeySystemMCPHTTPEnabled:
+		return encodeScalar(DefaultMCPHTTPEnabled)
 	case KeySystemTestToolsEnabled:
 		return encodeScalar(DefaultTestToolsEnabled)
 	case KeySystemOnboardingCompleted:

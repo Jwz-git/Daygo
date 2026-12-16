@@ -2,7 +2,11 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"io"
 	"os"
+	"time"
 
 	"github.com/Jwz-git/Daygo/internal/agentbridge"
 	"github.com/Jwz-git/Daygo/internal/agentread"
@@ -26,4 +30,24 @@ func ServeStdio(ctx context.Context) error {
 	}
 	srv := NewServer(reader, agentbridge.NewClient(sock), os.Stdin, os.Stdout)
 	return srv.Run(ctx)
+}
+
+// WriteHTTPHeaders is the Claude Code headersHelper. The host compares the
+// target URL with its active loopback endpoint before returning any header.
+func WriteHTTPHeaders(ctx context.Context, out io.Writer) error {
+	endpoint := os.Getenv("CLAUDE_CODE_MCP_SERVER_URL")
+	if endpoint == "" {
+		return errors.New("missing MCP endpoint")
+	}
+	sock, err := agentread.SocketPath()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	headers, err := agentbridge.NewClient(sock).MCPHeaders(ctx, endpoint)
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(out).Encode(headers)
 }

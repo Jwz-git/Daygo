@@ -57,6 +57,7 @@ type SystemSettingsDTO struct {
 	LaunchAtLogin     bool `json:"launchAtLogin"`
 	ShowDockIcon      bool `json:"showDockIcon"`
 	AgentEditsEnabled bool `json:"agentEditsEnabled"`
+	MCPHTTPEnabled    bool `json:"mcpHttpEnabled"`
 	// TestToolsEnabled reveals the sidebar test page, which gathers the
 	// test-only features (capture test, history reset). Default off.
 	TestToolsEnabled bool `json:"testToolsEnabled"`
@@ -99,6 +100,7 @@ type SettingsPatchDTO struct {
 	LaunchAtLogin          *bool     `json:"launchAtLogin,omitempty"`
 	ShowDockIcon           *bool     `json:"showDockIcon,omitempty"`
 	AgentEditsEnabled      *bool     `json:"agentEditsEnabled,omitempty"`
+	MCPHTTPEnabled         *bool     `json:"mcpHttpEnabled,omitempty"`
 	TestToolsEnabled       *bool     `json:"testToolsEnabled,omitempty"`
 	OnboardingCompleted    *bool     `json:"onboardingCompleted,omitempty"`
 	AnalyticsOptIn         *bool     `json:"analyticsOptIn,omitempty"`

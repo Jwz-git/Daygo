@@ -38,7 +38,7 @@
 | [preferences](modules/preferences.md) | 外观、九语言 i18n、通用设置容器与前端基础接入 | 部分实现 |
 | [delivery](modules/delivery.md) | 签名身份、首次引导、安装包与 Sparkle / WinSparkle 自动更新 | 部分实现 |
 | [plan](modules/plan.md) | 今日计划时间块、完成标记与开始 / 分心系统通知 | 部分实现（基础已合入 `test`） |
-| [agent](modules/agent.md) | CLI 查询、`agent.sock` 受控写入与 stdio MCP | 部分实现 |
+| [agent](modules/agent.md) | CLI 查询、`agent.sock` 受控写入、共享 HTTP 与 stdio MCP | 部分实现 |
 | [chat](modules/chat.md) | 应用内自然语言问答与沙箱内受控编辑 | 部分实现 |
 | [play](modules/play.md) | 由当日 / 当周卡片生成的拼岛休闲小游戏 | 仅策划案，未开始 |
 
@@ -100,7 +100,7 @@
 | [macOS 自动更新](decisions/delivery-auto-update.md) | 已决定并实现 | Sparkle、Ed25519 appcast、安装前收尾与身份门禁 |
 | [Windows 自动更新](decisions/delivery-auto-update-windows.md) | 已决定并实现 | WinSparkle、NSIS 与双平台共用 appcast |
 | [chat 会话模型](decisions/chat-session-model.md) | 已决定 | 多会话、原子消息与会话级 provider 选择 |
-| [agent MCP 传输：stdio 子进程](decisions/agent-mcp-transport.md) | 已决定（基础已落盘） | `daygo mcp` 子进程、读走只读库 / 写走 `agent.sock` 与来源审计 |
+| [agent MCP 传输与进程模型](decisions/agent-mcp-transport.md) | 已决定（基础已落盘） | 本机共享 HTTP、兼容 stdio、读走只读库 / 写走 `agent.sock` 与来源审计 |
 | [play 玩法选型：方块拼岛](decisions/play-game-style.md) | 提议，待确认 | 六类候选对比、软上限与无 streak 约束 |
 
 > 链接、小节锚点与孤立文档由 [`scripts/check-docs.py`](../scripts/check-docs.py)（随 `scripts/gate.sh`）机械校验；文档与代码一致性由提交者在同一次 commit 内保证。工程规范见根目录 [AGENTS.md](../AGENTS.md)。

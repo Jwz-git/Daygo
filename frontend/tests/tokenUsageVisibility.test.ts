@@ -31,6 +31,7 @@ function settingsWith(showTokenUsage: boolean) {
       launchAtLogin: false,
       showDockIcon: true,
       agentEditsEnabled: false,
+      mcpHttpEnabled: false,
       testToolsEnabled: false,
       onboardingCompleted: true,
     },

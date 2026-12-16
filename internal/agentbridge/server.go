@@ -168,6 +168,9 @@ func (s *Server) process(ctx context.Context, conn net.Conn) (Response, string, 
 	if !sourceAllowed(source) {
 		return failure(CodeProtocolError, "unknown source"), "", "", false
 	}
+	if req.Operation == mcpHeaders {
+		return s.headers(req), "", "", false
+	}
 	if !operationKnown(req.Operation) {
 		return failure(CodeUnknownOperation, "unknown operation"), "", "", false
 	}

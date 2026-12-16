@@ -55,7 +55,7 @@ export default {
   },
   agentAccess: {
     connectTitle: 'Lokale Werkzeuge verbinden',
-    connectHint: 'Lass KI-Werkzeuge wie Claude Desktop und Claude Code oder dein Terminal deine Zeitleiste, deine Tagesberichte und deine Wochenrückblicke lesen. Deine Daten bleiben auf diesem Computer; Daygo muss dafür laufen.',
+    connectHint: 'Externe Tools können Zeitleiste, Tagesberichte und Wochenrückblicke lesen. Verbinde nur vertrauenswürdige Tools.',
     tabs: {
       mcp: 'MCP-Client',
       cli: 'Kommandozeile',
@@ -67,7 +67,11 @@ export default {
     },
     translocated: 'Daygo läuft nicht aus deinem Programme-Ordner, daher funktioniert diese Konfiguration nach einem Neustart nicht mehr. Verschiebe Daygo nach „Programme“, öffne es erneut und kopiere dann die Konfiguration.',
     mcp: {
-      lead: 'Füge Folgendes in die MCP-Konfigurationsdatei deines Werkzeugs ein und starte das Werkzeug neu.',
+      shared: 'Lokalen MCP-Server gemeinsam nutzen',
+      sharedHint: 'Claude Code-Sitzungen nutzen die laufende Daygo-App gemeinsam über lokales HTTP. Auch bei deaktivierter Option können stdio-Clients eigene Prozesse starten.',
+      migrate: 'Füge in Claude Code unter mcpServers den Eintrag daygo hinzu oder ersetze ihn. Behalte andere Server bei und verbinde dich erneut. Starte alte Sitzungen neu, um ihre Prozesse zu beenden.',
+      unavailable: 'Der gemeinsame Dienst ist nicht verfügbar. Prüfe, ob Daygo läuft und der lokale Port 47831 frei ist. Schalte die Option dann aus und wieder ein.',
+      lead: 'Bei stdio startet jede Sitzung einen eigenen Daygo-Prozess. Füge diese Konfiguration im Client hinzu und verbinde dich erneut.',
       note: 'Nach dem Verbinden funktionieren Abfragen immer. Damit das Werkzeug deine Daten ändern darf, schalte unten „Externen Werkzeugen Änderungen erlauben“ ein.',
     },
     cli: {

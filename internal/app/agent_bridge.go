@@ -61,13 +61,13 @@ func (h agentWriteHandler) Execute(ctx context.Context, op string, args json.Raw
 type AgentConnectionDTO struct {
 	ExecutablePath string `json:"executablePath"`
 	SocketActive   bool   `json:"socketActive"`
+	MCPHTTPURL     string `json:"mcpHttpUrl"`
 }
 
-// GetAgentConnection reports the executable an MCP client should launch with
-// the `mcp` argument, and whether this instance is serving agent.sock. It reads
-// no settings: the write gate stays agentEditsEnabled, checked per request.
+// GetAgentConnection reports the live endpoint and executable for client
+// setup. The private socket handshake never crosses this boundary.
 func (b *Backend) GetAgentConnection() (AgentConnectionDTO, error) {
-	dto := AgentConnectionDTO{SocketActive: b.agentSocketActive.Load()}
+	dto := AgentConnectionDTO{SocketActive: b.agentSocketActive.Load(), MCPHTTPURL: b.sharedMCP.endpoint()}
 	if path, err := os.Executable(); err == nil {
 		if resolved, err := filepath.EvalSymlinks(path); err == nil {
 			path = resolved

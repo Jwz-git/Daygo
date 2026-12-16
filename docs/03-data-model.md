@@ -441,6 +441,7 @@ decisions/providers-multi-model.md）。模型无独立身份，只是附在 pro
 | `system.launchAtLogin` | bool | `false` |
 | `system.showDockIcon` | bool | `true` |
 | `system.agentEditsEnabled` | bool | `false` |
+| `system.mcpHttpEnabled` | bool | `false` |
 | `system.testToolsEnabled` | bool | `false` |
 | `system.onboardingCompleted` | bool（首次引导完成或跳过；v25 为已有 provider / 截图 / 卡片 / 任一设置的库写入 `true`，全新库保持未设置以显示引导） | `false` |
 | `telemetry.analyticsOptIn` | bool | `false` |

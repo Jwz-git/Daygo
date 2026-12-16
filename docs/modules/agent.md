@@ -30,8 +30,9 @@
 | CLI | `internal/agentcli`，经 `cmd/daygo` 子命令路由：读命令 status / timeline / card / daily / weekly / categories / plan 走只读库；`write <operation> '<json>'` 经 `agent.sock`，不直连数据库；错误码映射退出码，用法错误不拨号，宿主未运行时退出 1 | 夹具；用户确认 |
 | agentbridge | 0600 socket、一行请求一行响应、1 MiB 帧上限、最多 16 路并发、每连接 10 秒预算、封闭错误码、服务端独立校验 `agentEditsEnabled`（默认关）、`source` 来源标记（`agent.sock` / `cli` / `mcp`）与 `agent-writes.log`（只记时间 / 来源 / 操作，不记参数） | 双端协议夹具；用户确认。11-21 并发 / deadline 上限只有匿名夹具 |
 | 宿主接线 | `app.Run` 仅在读写实例上监听 `<支持目录>/agent.sock`；handler 先用 chat 工具的严格 schema 校验参数，再交给与 chat 同源的共享执行器，因此同校验、同事件（UI 自动刷新） | 同源断言；用户确认 |
-| MCP | `daygo mcp` stdio 服务，六读十一写（含 `card_merge` 与计划四项写、`plan` 读），读走只读库、写走 socket；单行上限 1 MiB，超限行分块丢弃后可继续读下一条，处理串行 | schema / stdio 转发夹具；真实客户端往返与合并卡片流程用户确认 |
-| 设置页「Agent 访问」 | `GetAgentConnection` 返回当前可执行文件绝对路径与 socket 是否在监听，页面给出可复制的 MCP 配置与 CLI 读 / 写示例，不假定 `daygo` 在 PATH；路径位于 App Translocation 或 `/Volumes/` 时提示先移入「应用程序」；外部修改开关无分组标题 | 前端夹具（MCP 配置 / shell 引号 / DTO 解析）；用户确认 |
+| 共享 MCP | 设置 `system.mcpHttpEnabled` 默认关。仅主实例在本机提供无状态 Streamable HTTP，六读十一写，进程内共用只读连接池，写仍经 socket。每次启动轮换内存凭据，Claude Code 连接时用 `mcp-headers` 短命令获取授权头 | 匿名宿主夹具覆盖开关、读写门禁、事件与审计、并发、取消、端口占用和凭据轮换。macOS 上分别以 Claude Code 2.1.334 和 Claude Desktop 所带 2.1.345 / 2.1.347 运行四路隔离 `claude mcp list`，均连接同一端点。未验证真实桌面多日运行 |
+| 兼容 MCP | `daygo mcp` stdio 服务，六读十一写（含 `card_merge` 与计划四项写、`plan` 读），读走只读库、写走 socket；单行上限 1 MiB，超限行分块丢弃后可继续读下一条，处理串行 | schema / stdio 转发夹具；真实客户端往返与合并卡片流程用户确认 |
+| 设置页「Agent 访问」 | `GetAgentConnection` 返回可执行文件绝对路径、socket 状态与实际监听的本机 URL。页面提供共享服务开关、Claude Code HTTP 配置、兼容 stdio 配置与 CLI 示例，不假定 `daygo` 在 PATH；路径位于 App Translocation 或 `/Volumes/` 时提示先移入「应用程序」；外部修改开关无分组标题 | 前端夹具（MCP 配置 / shell 引号 / DTO 解析）。用户确认只覆盖原 stdio 界面 |
 | Windows | Wails 生产构建默认 `-H windowsgui`，终端得不到输出，因此设置页只提供 MCP 配置、不展示 CLI；管道 MCP 与 AF_UNIX `agent.sock` 已实现 | 09-26 用户确认，未附逐项真机记录 |
 
 **未实现**：search（语义随 timeline 搜索一并定）、Windows 终端 CLI（§9.8 #25）、对外接口的诊断计数（AUD-07）。
@@ -48,8 +49,8 @@
 
 输出能力：`agent-writes.log` 审计与对外 JSON 的 `schema_version` 信封。所有 SQL 在 internal/storage；
 CLI 与 MCP 不打开第二个写连接，写一律经 `agent.sock` → 绑定层同路径。密钥、屏幕内容不进入任何对外输出。
-internal/agentbridge 拥有 socket 帧协议与门禁；CLI 与 MCP 都是 `cmd/daygo` 主二进制的子命令
-（`internal/agentcli`、`internal/mcp`）；宿主侧 handler 与 `GetAgentConnection` 在 `internal/app`。
+`internal/agentbridge` 拥有 socket 帧协议、私有头握手与写门禁。CLI、stdio 与动态头助手由 `cmd/daygo` 分派，
+共享 HTTP 由 `internal/app` 装配并控制生命周期。两种传输均使用 `internal/mcp` 的工具分派。
 
 ## 实验与失败条件
 
@@ -60,7 +61,7 @@ internal/agentbridge 拥有 socket 帧协议与门禁；CLI 与 MCP 都是 `cmd/
 | 同源断言 | 绑定层与 agent 写路径对同一输入的副作用与事件对比 | 校验、事件、审计完全一致 | 任一路径绕过校验或漏发事件失败 |
 | 真实 MCP 客户端闭环 | 外部 MCP 客户端配置 Daygo 为工具源，连续使用数天 | 读查询正确、写入后 UI 刷新、无越权操作 | fixture 协议测试不构成闭环证据 |
 
-MCP 传输按架构 / 隐私判据决定为 stdio；宿主内 HTTP 探针未实现，不声称有双候选量化对比。
+共享服务验收要求多会话连接同一个端点，不保留每会话子进程。连接探针不证明长期内存节省量或完整客户端写入。
 
 ## 实现切片与集成
 
@@ -73,19 +74,19 @@ MCP 传输按架构 / 隐私判据决定为 stdio；宿主内 HTTP 探针未实�
 完成要求：CLI / agent.sock / MCP 三面各自的契约测试通过，真实 MCP 客户端闭环验收，
 写入同源断言通过。fake 协议测试不能证明真实客户端兼容性或 socket 长期稳定性。
 
-已决（[决策记录](../decisions/agent-mcp-transport.md)）：stdio 传输、`daygo` 主二进制子命令、
+已决（[决策记录](../decisions/agent-mcp-transport.md)）包括共享 HTTP、兼容 stdio、`daygo` 主二进制子命令、
 逐命令工具粒度、`source` 审计来源标记。
 
-回退：停用 `agentEditsEnabled` 即关闭全部外部写入；MCP / CLI 为纯增量面，移除不影响
+回退时关闭共享服务并恢复原 stdio 配置。停用 `agentEditsEnabled` 可关闭全部外部写入。MCP / CLI 为纯增量面，移除不影响
 捕获与分析；socket 删除重建无数据损失。
 
 ## 验证记录
 
 只保留仍有效的关键证据；单次运行的命令输出见对应提交说明。
 
-- **协议与宿主**：`CGO_ENABLED=0 go test -race ./internal/app ./internal/agentcli ./internal/agentbridge ./internal/mcp`
+- **协议与宿主**：`go test -race ./internal/app ./internal/agentcli ./internal/agentbridge ./internal/mcp`
   覆盖默认 `edits_disabled` → 开启后 `invalid_argument` → 写入落库、发事件、审计带 `source` → 关闭后再拒绝；
   CLI 经真实 socket 转发与退出码映射；`card_merge` 默认拒绝 / 开启合并 / 重放拒绝与脱敏审计；超限行拒绝后继续读下一条与处理器 deadline。
 - **用户确认**：09-26 确认 CLI / socket / MCP 已实现面、真实客户端闭环与长期观察（未附客户端版本与逐日记录）；
   10-13 确认计划读写的真实客户端往返；11-30 确认合并卡片在真实客户端与 Wails 中的完整流程。
-- **未验证**：Windows 管道 MCP 与 AF_UNIX socket 的逐项真机记录；11-21 并发 / 行上限改动下的真实外部客户端。
+- **未验证**：共享 HTTP 在正式 Wails 窗口、Claude Desktop 长期会话和 Windows / Linux 客户端的行为，Windows 管道 MCP 与 AF_UNIX socket 的逐项真机记录；11-21 并发 / 行上限改动下的真实外部客户端。

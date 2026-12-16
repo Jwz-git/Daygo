@@ -55,7 +55,7 @@ export default {
   },
   agentAccess: {
     connectTitle: '로컬 도구 연결',
-    connectHint: 'Claude Desktop, Claude Code 같은 AI 도구나 터미널에서 타임라인, 일간 리포트, 주간 리포트를 읽을 수 있게 합니다. 데이터는 이 컴퓨터를 떠나지 않으며 Daygo가 실행 중이어야 합니다.',
+    connectHint: '외부 도구에서 타임라인, 일일 요약, 주간 리뷰를 읽을 수 있습니다. 신뢰하는 도구만 연결하세요.',
     tabs: {
       mcp: 'MCP 클라이언트',
       cli: '명령줄',
@@ -67,7 +67,11 @@ export default {
     },
     translocated: 'Daygo가 「응용 프로그램」 폴더에서 실행되고 있지 않아 이 설정은 재시작 후 동작하지 않습니다. Daygo를 「응용 프로그램」으로 옮기고 다시 연 뒤 설정을 복사하세요.',
     mcp: {
-      lead: '아래 내용을 도구의 MCP 설정 파일에 추가한 뒤 그 도구를 다시 시작하세요.',
+      shared: '로컬 MCP 서버 공유',
+      sharedHint: '여러 Claude Code 세션이 로컬 HTTP를 통해 실행 중인 Daygo를 공유합니다. 꺼도 stdio 클라이언트는 별도 프로세스를 시작할 수 있습니다.',
+      migrate: 'Claude Code의 mcpServers에서 다른 서버는 유지하고 daygo 항목을 추가하거나 교체한 뒤 다시 연결하세요. 기존 프로세스를 종료하려면 이전 세션을 다시 시작하세요.',
+      unavailable: '공유 서비스를 사용할 수 없습니다. Daygo 본체가 실행 중이고 로컬 포트 47831이 비어 있는지 확인한 뒤 이 설정을 껐다가 켜세요.',
+      lead: 'stdio에서는 세션마다 Daygo 프로세스가 시작됩니다. 클라이언트에 다음 설정을 추가하고 다시 연결하세요.',
       note: '연결하면 언제든 조회할 수 있습니다. 도구가 데이터를 바꾸게 하려면 아래 「외부 도구의 변경 허용」을 켜세요.',
     },
     cli: {

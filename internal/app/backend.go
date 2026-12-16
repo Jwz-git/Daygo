@@ -208,6 +208,7 @@ type Backend struct {
 	// the read-write instance starts the socket (app.Run), so a read-only
 	// second instance reports false and the settings page says so.
 	agentSocketActive  atomic.Bool
+	sharedMCP          sharedMCP
 	updatePrepared     atomic.Bool
 	updateWasRecording atomic.Bool
 }

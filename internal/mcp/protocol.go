@@ -1,10 +1,5 @@
-// Package mcp is the daygo MCP server (docs/05 §5.9.3,
-// docs/decisions/agent-mcp-transport.md): a stdio JSON-RPC 2.0 server the
-// `daygo mcp` subprocess runs. Reads go through the read-only database
-// (internal/agentread); writes go through the agent.sock write channel
-// (internal/agentbridge) — the same two paths the CLI uses, so no third query
-// or write semantics appears. Messages are newline-delimited JSON with no
-// embedded newlines (MCP stdio transport).
+// Package mcp serves the same JSON-RPC tool catalog over local Streamable
+// HTTP and legacy stdio. Reads use agentread, writes go through agent.sock.
 package mcp
 
 import "encoding/json"

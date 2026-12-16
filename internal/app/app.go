@@ -18,6 +18,7 @@ import (
 
 	"github.com/Jwz-git/Daygo/frontend"
 	"github.com/Jwz-git/Daygo/internal/agentbridge"
+	"github.com/Jwz-git/Daygo/internal/mcp"
 	"github.com/Jwz-git/Daygo/internal/perf"
 	"github.com/Jwz-git/Daygo/internal/platform"
 	"github.com/Jwz-git/Daygo/internal/platform/factory"
@@ -137,13 +138,14 @@ func Run() error {
 			} else {
 				_ = audit.Chmod(0o600)
 				bridge := agentbridge.NewServer(agentWriteHandler{backend: backend}, audit)
-				if err := bridge.Start(ctx, filepath.Join(dir, "agent.sock")); err != nil {
+				socketPath := filepath.Join(dir, "agent.sock")
+				if err := bridge.Start(ctx, socketPath); err != nil {
 					log.Printf("agent socket unavailable: %v", err)
 					_ = audit.Close()
 				} else {
-					backend.agentSocketActive.Store(true)
+					backend.startSharedMCP(socketPath, mcp.HTTPPort)
 					closeResources = append(closeResources, func() {
-						backend.agentSocketActive.Store(false)
+						backend.stopSharedMCP()
 						_ = bridge.Close()
 						_ = audit.Close()
 					})

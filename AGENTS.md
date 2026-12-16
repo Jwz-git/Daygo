@@ -51,7 +51,7 @@ Daygo 是一个本地优先的常驻桌面后台 Agent：按间隔离散截取�
 | `preferences` | 外观、九语言 i18n、通用设置容器与前端基础接入 | 部分实现 |
 | `delivery` | 签名身份、首次引导、安装器与 Sparkle / WinSparkle 更新 | 部分实现 |
 | `plan` | 今日计划时间块、完成标记与开始 / 分心系统通知 | 部分实现 |
-| `agent` | CLI 查询、`agent.sock` 受控写入与 stdio MCP | 部分实现 |
+| `agent` | CLI 查询、`agent.sock` 受控写入、共享 HTTP 与 stdio MCP | 部分实现 |
 | `chat` | 应用内自然语言问答与沙箱内受控编辑 | 部分实现 |
 | `play` | 由当日 / 当周卡片生成的拼岛休闲小游戏 | 仅策划案，未开始 |
 

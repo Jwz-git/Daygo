@@ -23,6 +23,21 @@ export function mcpClientConfig(executablePath: string): string {
   return JSON.stringify({ mcpServers: { daygo: { command: command(executablePath), args: ['mcp'] } } }, null, 2)
 }
 
+export function isSharedMcpEndpoint(value: unknown): value is string {
+  return typeof value === 'string' && /^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}\/mcp$/.test(value)
+}
+
+/** The helper writes a fresh header to the client pipe and exits. Never put
+ * authentication material into the snippet, clipboard or frontend state. */
+export function sharedMcpClientConfig(executablePath: string, url: string): string {
+  if (!executablePath || !isSharedMcpEndpoint(url)) return ''
+  const windows = /^[a-z]:[\\/]/i.test(executablePath)
+  if (windows && /["%!$`\r\n]/.test(executablePath)) return ''
+  const binary = windows ? `"${executablePath}"` : shellQuote(executablePath)
+  const daygo = { type: 'http', url, headersHelper: `${binary} mcp-headers` }
+  return JSON.stringify({ mcpServers: { daygo } }, null, 2)
+}
+
 /** One CLI invocation, shell-quoted so it pastes into a terminal unchanged. */
 export function cliCommand(executablePath: string, args: readonly string[]): string {
   return [command(executablePath), ...args].map(shellQuote).join(' ')

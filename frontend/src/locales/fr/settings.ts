@@ -55,7 +55,7 @@ export default {
   },
   agentAccess: {
     connectTitle: 'Connecter des outils locaux',
-    connectHint: 'Permettez à des outils d’IA comme Claude Desktop et Claude Code, ou à votre terminal, de lire votre chronologie, vos bilans quotidiens et vos rétrospectives hebdomadaires. Vos données restent sur cet ordinateur et Daygo doit être en cours d’exécution.',
+    connectHint: 'Les outils externes peuvent lire votre chronologie et vos bilans quotidiens et hebdomadaires. Connectez uniquement des outils de confiance.',
     tabs: {
       mcp: 'Client MCP',
       cli: 'Ligne de commande',
@@ -67,7 +67,11 @@ export default {
     },
     translocated: 'Daygo ne s’exécute pas depuis votre dossier Applications : cette configuration cessera de fonctionner après un redémarrage. Déplacez Daygo dans Applications, rouvrez-le, puis copiez la configuration.',
     mcp: {
-      lead: 'Ajoutez ce qui suit au fichier de configuration MCP de votre outil, puis redémarrez cet outil.',
+      shared: 'Partager le serveur MCP local',
+      sharedHint: 'Les sessions Claude Code partagent Daygo via HTTP en local. Même si cette option est désactivée, les clients stdio peuvent lancer des processus distincts.',
+      migrate: 'Dans mcpServers de Claude Code, ajoutez ou remplacez daygo en conservant les autres serveurs, puis reconnectez-vous. Redémarrez les anciennes sessions pour arrêter leurs processus.',
+      unavailable: 'Le service partagé est indisponible. Vérifiez que Daygo est en cours d’exécution et que le port local 47831 est libre, puis désactivez et réactivez cette option.',
+      lead: 'Avec stdio, chaque session lance un processus Daygo. Ajoutez cette configuration au client et reconnectez-vous.',
       note: 'Une fois connecté, les requêtes fonctionnent toujours. Pour permettre à l’outil de modifier vos données, activez « Autoriser les outils externes à modifier » ci-dessous.',
     },
     cli: {

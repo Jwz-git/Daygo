@@ -80,7 +80,8 @@ func (b *Backend) GetSettingsSearchCatalog() []SettingsSearchItemDTO {
 		searchItem("storage", "maintenance-errors", "settings.storage.diagnostics.maintenanceErrors", ""),
 		searchItem("storage", "window-release", "settings.storage.diagnostics.windowRelease", "settings.storage.diagnostics.windowReleaseHint"),
 		searchItem("agentAccess", "local-tools", "settings.agentAccess.connectTitle", "settings.agentAccess.connectHint",
-			"settings.nav.agentAccess", "settings.agentAccess.tabs.mcp", "settings.agentAccess.tabs.cli"),
+			"settings.nav.agentAccess", "settings.agentAccess.tabs.mcp", "settings.agentAccess.tabs.cli",
+			"settings.agentAccess.mcp.shared", "settings.agentAccess.mcp.sharedHint"),
 		searchItem("agentAccess", "external-edits", "settings.agentAccess.editsTitle", "settings.agentAccess.editsHint"),
 	)
 }

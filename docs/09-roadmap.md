@@ -24,7 +24,7 @@
 | [preferences 应用偏好](modules/preferences.md) | 外壳 / 路由、九语言、外观、偏好持久化、隐藏媒体暂停、设置搜索、macOS / Windows 空闲设置分区关窗回收 | 统一错误模型、遥测消费者、`apiRevision` 生产检查未完成；设置搜索真实 Wails 定位未验证，设置页回收有匿名 macOS 宿主短测（Windows 仅夹具），未验收正式安装身份 |
 | [delivery 安装与更新](modules/delivery.md) | 首次引导、GitHub Actions 安装器与签名 appcast、Sparkle / WinSparkle、安装前收尾、九语言 NSIS、核心 CI、构建版本注入、Linux `.deb` 打包（12-03） | 版本注入待发布包核对（AUD-06）；Linux 双架构 `.deb` 已随 `v1.0.0` 上传，仅上传 `.deb` 的流程和真实桌面待验收；Developer ID / 公证 / Authenticode 材料未独立核验 |
 | [plan 计划与提醒](modules/plan.md) | 计划时间块、完成 / 跳过、派生分钟、绑定与外部写操作、提醒对账、两平台通知、检查器面板与时间栏标记、12-02 状态栏勾选 | 通知点击唤回不在范围内 |
-| [agent 对外程序化接口](modules/agent.md) | CLI 读写、`agent.sock` 共享执行器、stdio MCP 六读十一写（含 `card_merge`）、来源审计 | search 与 Windows 终端 CLI（§9.8 #25）未实现 |
+| [agent 对外程序化接口](modules/agent.md) | CLI 读写、`agent.sock` 共享执行器、本机共享 HTTP / stdio MCP 六读十一写（含 `card_merge`）、来源审计 | search 与 Windows 终端 CLI（§9.8 #25）未实现 |
 | [chat 应用内对话](modules/chat.md) | 多会话、会话级 Provider / 模型、16 个封闭工具的 agent 循环、只读双门禁、调用预算 / 取消、`llm_calls` 审计元数据 | search / status 工具、独立写入审计与诊断计数未实现；消息留存待 §9.8 #23 |
 | [play 拼岛小游戏](modules/play.md) | 仅策划案 | 玩法与是否随应用提供待用户确认（§9.8 #26） |
 
@@ -256,7 +256,7 @@ H-1（UI 范围）归每个界面模块；各模块承担自身的 i18n、空态
 | 19 | 每日摘要 / 日记 summary 的生成触发、刷新与失败交互 | daily / 产品 + 工程 | 生成切片实现前；若新增绑定先补 05 与双侧契约 |
 | 20 | 多显示器是否恢复"跟随光标的活跃显示器" | recording / 产品 + 工程 | 多显示器支持进入范围前；当前冻结为系统主显示器（[04 §4.1.2](04-data-flow.md#412-只截一块显示器系统主显示器)） |
 | 21 | Windows 截图是否合成鼠标指针 | recording / 工程 | **已决定**：`ShowsCursor` 为平台尽力而为；Windows 当前不合成指针，置位为 no-op。见 [Windows 决策记录 §3](decisions/recording-screen-capture-windows.md#3-与-macos-的差异四条不能忽略) |
-| 22 | MCP 传输与进程模型 | agent / 工程，delivery 协作 | **已决定并实现**：stdio `daygo mcp`，读走只读 DB、写走 socket；来源封闭为 `agent.sock` / `cli` / `mcp`，只为审计标签。见 [决策](decisions/agent-mcp-transport.md)与 [05 §5.9.3](05-interface-contract.md#593-mcp-服务器) |
+| 22 | MCP 传输与进程模型 | agent / 工程，delivery 协作 | **已决定并实现**：本机共享 Streamable HTTP（默认关闭）与 stdio `daygo mcp`，读走只读 DB、写走 socket；来源封闭为 `agent.sock` / `cli` / `mcp`，只为审计标签。见 [决策](decisions/agent-mcp-transport.md)与 [05 §5.9.3](05-interface-contract.md#593-mcp-服务器) |
 | 23 | Chat 会话模型、流式输出、消息留存与 provider 路由 | chat / 产品 + 工程 | **会话模型、流式、provider 路由已决定**，见 [decisions/chat-session-model.md](decisions/chat-session-model.md)；消息留存与审计来源标记仍待定，与 #15 / #22 一并定 |
 | 24 | Linux 适配器形态 | recording / 工程，delivery 协作 | **已排期**。Secrets 已决定用 Secret Service / `secret-tool`，见 [Secret Service 决策](decisions/providers-secrets-linux.md)；[Linux 截图决策](decisions/recording-screen-capture-linux.md)已落定 GNOME 46 配套扩展截图试点（§7）与 Wails 托盘恢复入口（§8），发布包先做 Ubuntu 24.04 `.deb`（[决策](decisions/delivery-linux-packaging.md)）；X11 / 其它桌面捕获、System 与其它分发形态仍在决策中 |
 | 25 | Windows 终端 CLI 入口（发布构建为 GUI 子系统，终端无输出；候选：附带控制台子系统的 `daygo-cli.exe`，或维持仅 MCP） | agent / 工程，delivery 协作 | **待定**（2026-09-25 用户确认暂缓）；决策前不改安装包内容，见 [agent 执行册](modules/agent.md) |

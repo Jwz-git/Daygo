@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { getAgentConnection, type AgentConnection } from '@/api/agent'
-import { cliCommand, isEphemeralExecutable, mcpClientConfig } from '@/lib/agentConnection'
+import { cliCommand, isEphemeralExecutable, mcpClientConfig, sharedMcpClientConfig } from '@/lib/agentConnection'
 import { resolveDesktopPlatform, type DesktopPlatform } from '@/lib/desktopPlatform'
 import SettingGroup from './SettingGroup.vue'
 import SettingRow from './SettingRow.vue'
@@ -16,6 +16,8 @@ type SnippetId = 'mcp' | 'read' | 'write'
 const { t } = useI18n()
 const { state, settings, load, persist, writeFailed } = useSettingsSection()
 
+const shared = computed(() => settings.value?.system.mcpHttpEnabled ?? false)
+const switching = ref(false)
 const enabled = computed(() => settings.value?.system.agentEditsEnabled ?? false)
 
 // null until loaded or when the binding is unavailable; the snippets then
@@ -25,13 +27,15 @@ const platform = ref<DesktopPlatform>('unknown')
 const executable = computed(() => connection.value?.executablePath ?? '')
 const ephemeral = computed(() => isEphemeralExecutable(executable.value))
 // The Windows release is a GUI-subsystem binary, so a terminal gets no output
-// from it; only the pipe-driven MCP entry is offered there.
+// from it. Both MCP transports can use a pipe for client integration.
 const cliAvailable = computed(() => platform.value !== 'windows')
 
 const tab = ref<Tab>('mcp')
 const activeTab = computed<Tab>(() => (cliAvailable.value ? tab.value : 'mcp'))
 
-const mcpSnippet = computed(() => mcpClientConfig(executable.value))
+const mcpSnippet = computed(() => shared.value
+  ? sharedMcpClientConfig(executable.value, connection.value?.mcpHttpUrl ?? '')
+  : mcpClientConfig(executable.value))
 const readSnippet = computed(() => cliCommand(executable.value, ['timeline', 'today', '--json']))
 const writeSnippet = computed(() =>
   cliCommand(executable.value, ['write', 'goal_set', '{"day":"YYYY-MM-DD","focusTargetMinutes":120}', '--json']),
@@ -39,7 +43,7 @@ const writeSnippet = computed(() =>
 
 const status = computed(() => {
   if (connection.value === null) return null
-  if (!connection.value.socketActive) return 'inactive'
+  if (!connection.value.socketActive || (activeTab.value === 'mcp' && shared.value && !mcpSnippet.value)) return 'inactive'
   return enabled.value ? 'writable' : 'readonly'
 })
 
@@ -48,13 +52,25 @@ let copiedTimer = 0
 
 onMounted(() => {
   void load()
-  void getAgentConnection().then(
-    (value) => { connection.value = value },
-    () => { connection.value = null },
-  )
+  void refreshConnection()
   void resolveDesktopPlatform().then((value) => { platform.value = value })
 })
 onBeforeUnmount(() => window.clearTimeout(copiedTimer))
+
+async function refreshConnection(): Promise<void> {
+  connection.value = await getAgentConnection().catch(() => null)
+}
+
+async function toggleShared(next: boolean): Promise<void> {
+  switching.value = true
+  copied.value = null
+  try {
+    await persist({ mcpHttpEnabled: next })
+    await refreshConnection()
+  } finally {
+    switching.value = false
+  }
+}
 
 function onToggle(next: boolean): void {
   void persist({ agentEditsEnabled: next })
@@ -100,8 +116,21 @@ async function copy(id: SnippetId, text: string): Promise<void> {
       <p v-if="ephemeral" class="notice" role="alert">{{ t('settings.agentAccess.translocated') }}</p>
 
       <div v-if="activeTab === 'mcp'" class="panel" role="tabpanel">
-        <p class="panel__lead">{{ t('settings.agentAccess.mcp.lead') }}</p>
-        <div class="snippet snippet--block">
+        <SettingRow :title="t('settings.agentAccess.mcp.shared')" :hint="t('settings.agentAccess.mcp.sharedHint')">
+          <SwitchControl
+            :checked="shared"
+            :disabled="state !== 'ready' || switching || !connection?.socketActive"
+            :label="t('settings.agentAccess.mcp.shared')"
+            @toggle="toggleShared"
+          />
+        </SettingRow>
+        <p v-if="shared && !mcpSnippet && !switching" class="notice" role="alert">
+          {{ t('settings.agentAccess.mcp.unavailable') }}
+        </p>
+        <p v-else-if="!switching" class="panel__lead">
+          {{ shared ? t('settings.agentAccess.mcp.migrate') : t('settings.agentAccess.mcp.lead') }}
+        </p>
+        <div v-if="mcpSnippet && !switching" class="snippet snippet--block">
           <pre><code>{{ mcpSnippet }}</code></pre>
           <button
             type="button"
@@ -153,7 +182,7 @@ async function copy(id: SnippetId, text: string): Promise<void> {
       <SettingRow data-setting-id="external-edits" :title="t('settings.agentAccess.editsTitle')" :hint="t('settings.agentAccess.editsHint')">
         <SwitchControl
           :checked="enabled"
-          :disabled="state !== 'ready'"
+          :disabled="state !== 'ready' || switching"
           :label="t('settings.agentAccess.editsTitle')"
           @toggle="onToggle"
         />

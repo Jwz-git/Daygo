@@ -55,7 +55,7 @@ export default {
   },
   agentAccess: {
     connectTitle: '連接本機工具',
-    connectHint: '讓 Claude Desktop、Claude Code 等 AI 工具或終端機讀取你的時間軸、日報與週報。資料不離開這台電腦，使用時需保持 Daygo 執行中。',
+    connectHint: '外部工具可讀取時間軸、日報與週報。請只連接您信任的工具。',
     tabs: {
       mcp: 'MCP 用戶端',
       cli: '命令列',
@@ -67,7 +67,11 @@ export default {
     },
     translocated: 'Daygo 目前不在「應用程式」檔案夾中執行，下面的設定在重新啟動後會失效。請先把 Daygo 移到「應用程式」並重新開啟，再複製設定。',
     mcp: {
-      lead: '把下面的內容加入工具的 MCP 設定檔，然後重新啟動該工具。',
+      shared: '共用本機 MCP 服務',
+      sharedHint: '讓多個 Claude Code 工作階段透過本機 HTTP 共用執行中的 Daygo。關閉後，使用 stdio 的用戶端仍可個別啟動程序。',
+      migrate: '在 Claude Code 的 mcpServers 中新增或取代 daygo 項目，保留其他服務，再重新連線。請重新啟動舊工作階段以釋放原有程序。',
+      unavailable: '共用服務無法使用。請確認 Daygo 主程式正在執行且本機連接埠 47831 未遭占用，再重新開啟此選項。',
+      lead: '使用 stdio 時，每個工作階段都會啟動一個 Daygo 程序。將以下設定加入用戶端後重新連線。',
       note: '連接後可以隨時查詢；如需讓工具修改資料，請打開下方的「允許外部工具修改」。',
     },
     cli: {

@@ -92,6 +92,7 @@ func TestLoadDefaultsOnEmptyDatabase(t *testing.T) {
 		LaunchAtLogin:          DefaultLaunchAtLogin,
 		ShowDockIcon:           DefaultShowDockIcon,
 		AgentEditsEnabled:      DefaultAgentEditsEnabled,
+		MCPHTTPEnabled:         false,
 		TestToolsEnabled:       DefaultTestToolsEnabled,
 		AnalyticsOptIn:         DefaultAnalyticsOptIn,
 		CrashReportingOptIn:    DefaultCrashReportingOptIn,

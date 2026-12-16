@@ -78,6 +78,11 @@ func (b *Backend) UpdateSettings(patch SettingsPatchDTO) (SettingsDTO, error) {
 	defer cancel()
 
 	snapshot, changed, err := access.Apply(ctx, patchFromDTO(patch))
+	// Apply can commit a write and then fail to load its response. Reconcile
+	// even in that case so a disabled endpoint cannot keep serving.
+	if patch.MCPHTTPEnabled != nil {
+		b.refreshSharedMCP()
+	}
 	if err != nil {
 		return SettingsDTO{}, mapStorageError("update settings", err)
 	}
@@ -162,6 +167,7 @@ func settingsToDTO(s settings.Snapshot) SettingsDTO {
 			LaunchAtLogin:       s.LaunchAtLogin,
 			ShowDockIcon:        s.ShowDockIcon,
 			AgentEditsEnabled:   s.AgentEditsEnabled,
+			MCPHTTPEnabled:      s.MCPHTTPEnabled,
 			TestToolsEnabled:    s.TestToolsEnabled,
 			OnboardingCompleted: s.OnboardingCompleted,
 		},
@@ -191,6 +197,7 @@ func patchFromDTO(p SettingsPatchDTO) settings.Patch {
 		LaunchAtLogin:          p.LaunchAtLogin,
 		ShowDockIcon:           p.ShowDockIcon,
 		AgentEditsEnabled:      p.AgentEditsEnabled,
+		MCPHTTPEnabled:         p.MCPHTTPEnabled,
 		TestToolsEnabled:       p.TestToolsEnabled,
 		OnboardingCompleted:    p.OnboardingCompleted,
 		AnalyticsOptIn:         p.AnalyticsOptIn,
