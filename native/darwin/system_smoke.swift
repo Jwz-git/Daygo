@@ -383,6 +383,14 @@ struct SystemSmoke {
     @objc dynamic var webView: WKWebView?
   }
 
+  @MainActor private final class SmokeWebView: WKWebView {
+    override func removeFromSuperview() {
+      // AppKit can reset firstResponder during removal, masking a late resignation.
+      precondition(window?.firstResponder !== self, "release must resign the WebView before detaching it")
+      super.removeFromSuperview()
+    }
+  }
+
   @MainActor private final class SmokeWindowDelegate: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     var retainedCycleRef: AnyObject?
     @objc func handleLeftMouseUp(_ window: NSWindow) {
@@ -405,7 +413,7 @@ struct SystemSmoke {
 
       let config = WKWebViewConfiguration()
       config.userContentController.add(delegate, name: "external")
-      let webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 320, height: 240), configuration: config)
+      let webView = SmokeWebView(frame: NSRect(x: 0, y: 0, width: 320, height: 240), configuration: config)
       webView.navigationDelegate = delegate
       webView.uiDelegate = delegate
       window.contentView?.addSubview(webView)
@@ -418,12 +426,14 @@ struct SystemSmoke {
       let rawWindow = Unmanaged.passUnretained(window).toOpaque()
       dg_main_window_attach(rawWindow)
       window.makeKeyAndOrderFront(nil)
+      precondition(window.makeFirstResponder(webView) && window.firstResponder === webView)
 
       let closeButton = window.standardWindowButton(.closeButton)!
       delegate.retainedCycleRef = window
       closeButton.performClick(nil)
       precondition(delegate.retainedCycleRef == nil, "red-button hide must clear Wails mouse retain")
-      NSApp.unhide(nil)
+      precondition(!window.isVisible && window.firstResponder === webView,
+        "hiding alone must preserve the retained page's responder")
 
       delegate.retainedCycleRef = window
       dg_main_window_prepare_release(rawWindow)
@@ -439,5 +449,6 @@ struct SystemSmoke {
     }
     precondition(weakWindow == nil && weakWebView == nil && weakDelegate == nil,
       "reclaimed window leaked delegate/WKWebView retain cycle")
+    NSApp.unhide(nil)
   }
 }

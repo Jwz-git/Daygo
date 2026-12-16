@@ -1748,8 +1748,9 @@ JSON 上限 64 KiB，原生只接受当前可见会话的快照。Go 在关闭�
 已完成计划按完成时间倒序，超过三条可从折叠入口定位到主窗口的今日计划。
 
 2026-11-23 macOS System ABI 1.9 新增 `dg_main_window_prepare_release(void *window)`。在回收关闭
-主窗口前于主线程清除原生关闭按钮关联、左键事件保留引用并拆除 `WKWebView` 消息处理器，打破
-窗口回收引用环。
+主窗口前于主线程清除原生关闭按钮关联、左键事件保留引用。仅在宿主接受恢复快照后，
+先由窗口通过 `makeFirstResponder(nil)` 解除键盘焦点，再拆除 `WKWebView` 消息处理器和视图，
+避免应用失活后 AppKit 仍保留旧焦点视图。单纯隐藏或等待页面确认时不改变焦点。
 
 2026-11-23 macOS System ABI 1.8 新增 `dg_login_launch_languages` 和 `dg_main_window_attach`。
 前者只在 AppKit 的打开事件带有登录项标记时返回首选语言列表（调用方释放）；后者在主线程借用

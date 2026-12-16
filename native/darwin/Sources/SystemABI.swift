@@ -195,6 +195,10 @@ func dg_main_window_prepare_release(_ raw: UnsafeMutableRawPointer?) {
     MainActor.assumeIsolated {
         windowCloseAction.uninstall(from: window)
         clearWailsMouseRetain(on: window)
+        // After deactivation AppKit can retain the previous first responder
+        // even after removeFromSuperview(). Resign only on confirmed release:
+        // a page kept for editing still needs its focus when shown again.
+        window.makeFirstResponder(nil)
         if let contentView = window.contentView {
             detachWebViews(in: contentView)
         }
