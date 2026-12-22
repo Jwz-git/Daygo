@@ -9,6 +9,8 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"io/fs"
+	"log"
 	"os"
 	"path"
 	"path/filepath"
@@ -99,6 +101,9 @@ type Recorder struct {
 	segmentFinalizing   int
 	segmentError        error
 	resumeAfterFinalize bool
+	// unaccountedSegments holds closed segments whose size is not recorded yet.
+	// Guarded by captureMu.
+	unaccountedSegments []string
 }
 
 func New(cfg Config) (*Recorder, error) {
@@ -217,9 +222,22 @@ func (r *Recorder) start(ctx context.Context, paused bool, remaining time.Durati
 		return fmt.Errorf("recorder: cannot start from %s", state)
 	}
 	if r.shutdownErr != nil {
-		err := r.shutdownErr
+		// The previous stop left a segment unfinished. Retry it, as Resume does,
+		// and refuse to capture over it while it still cannot be closed.
+		r.segmentFinalizing++
 		r.mu.Unlock()
-		return fmt.Errorf("recorder: previous segment finalization failed: %w", err)
+		err := r.finishSegment()
+		r.mu.Lock()
+		if r.state != StateIdle {
+			state := r.state
+			r.mu.Unlock()
+			return fmt.Errorf("recorder: cannot start from %s", state)
+		}
+		if err != nil {
+			r.shutdownErr = err
+			r.mu.Unlock()
+			return fmt.Errorf("recorder: previous segment finalization failed: %w", err)
+		}
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	r.cancel = cancel
@@ -509,6 +527,9 @@ func (r *Recorder) finishSegment() error {
 					finishErr = fmt.Errorf("recorder: account for finalized segment: %w", err)
 				}
 			}
+			if finishErr == nil {
+				r.accountRolledSegments(context.Background(), directory)
+			}
 		}
 	}
 	r.mu.Lock()
@@ -544,6 +565,33 @@ func (r *Recorder) accountFinalizedSegment(ctx context.Context, directory, segme
 		return err
 	}
 	return r.cfg.Store.AmortizeSegment(ctx, segment, size)
+}
+
+// accountRolledSegments records the size of segments the encoder closed while
+// capture continued. Their containers are complete, so a failure is retried on
+// the next frame or finalization instead of failing capture, Stop or Start;
+// storage keeps an unaccounted segment protected from cleanup meanwhile. The
+// caller holds captureMu.
+func (r *Recorder) accountRolledSegments(ctx context.Context, directory string) {
+	var remaining []string
+	for i, segment := range r.unaccountedSegments {
+		size, err := platform.FinalizedSegmentSize(directory, segment)
+		if errors.Is(err, fs.ErrNotExist) {
+			log.Printf("recorder: rolled segment is missing; size not recorded")
+			continue
+		}
+		if err != nil {
+			remaining = append(remaining, segment)
+			continue
+		}
+		if err := r.cfg.Store.AmortizeSegment(ctx, segment, size); err != nil {
+			// Storage is failing: the rest of the queue would only wait too.
+			log.Printf("recorder: rolled segment accounting deferred: %v", err)
+			remaining = append(remaining, r.unaccountedSegments[i:]...)
+			break
+		}
+	}
+	r.unaccountedSegments = remaining
 }
 
 func (r *Recorder) run(ctx context.Context) {
@@ -697,9 +745,8 @@ func (r *Recorder) capture(ctx context.Context) (captureErr error) {
 			}
 		}
 		r.mu.Lock()
-		var rolledPath string
 		if r.lastSegmentPath != "" && r.lastSegmentPath != result.SegmentPath {
-			rolledPath = r.lastSegmentPath
+			r.unaccountedSegments = append(r.unaccountedSegments, r.lastSegmentPath)
 			r.lastSegmentSize = 0
 		}
 		r.lastSegmentPath = result.SegmentPath
@@ -711,18 +758,6 @@ func (r *Recorder) capture(ctx context.Context) (captureErr error) {
 		r.lastSegmentSize = result.FileSize
 		r.mu.Unlock()
 
-		if rolledPath != "" {
-			if err := r.accountFinalizedSegment(ctx, req.SegmentDirectory, rolledPath); err != nil {
-				// Mirror the finalize path: a disk-accounting failure must not abort
-				// the capture loop, but it also must not vanish, or per-frame size
-				// amortization drifts silently. Surface it through shutdownErr like
-				// the active-segment case above.
-				r.mu.Lock()
-				r.shutdownErr = fmt.Errorf("recorder: account for rolled segment: %w", err)
-				r.mu.Unlock()
-			}
-		}
-
 		finishCommit := perf.Start(ctx, "db_commit")
 		err = r.cfg.Store.Commit(ctx, id, frameDelta)
 		finishCommit(err == nil)
@@ -731,6 +766,7 @@ func (r *Recorder) capture(ctx context.Context) (captureErr error) {
 		}
 
 		r.frameCommitted(ctx, now)
+		r.accountRolledSegments(ctx, req.SegmentDirectory)
 		return nil
 	}
 

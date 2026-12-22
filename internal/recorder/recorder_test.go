@@ -487,6 +487,157 @@ func TestRecorderAccountsForFinalizedRolloverSize(t *testing.T) {
 	}
 }
 
+// flakyAccounting fails AmortizeSegment for one segment a fixed number of times.
+type flakyAccounting struct {
+	testStore
+	segment  string
+	failures int
+	attempts int
+}
+
+func (s *flakyAccounting) AmortizeSegment(ctx context.Context, segment string, size int64) error {
+	if segment == s.segment {
+		s.mu.Lock()
+		s.attempts++
+		fail := s.attempts <= s.failures
+		s.mu.Unlock()
+		if fail {
+			return errors.New("fixture: database is busy")
+		}
+	}
+	return s.testStore.AmortizeSegment(ctx, segment, size)
+}
+
+func (s *flakyAccounting) accounted(segment string) int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.segmentSizes[segment]
+}
+
+// segmentFileCapture writes the container the fake reports, so finalizing the
+// active segment can stat a real file.
+type segmentFileCapture struct{ *fake.SegmentCapture }
+
+func (c segmentFileCapture) Capture(ctx context.Context, req platform.CaptureRequest) (platform.CaptureResult, error) {
+	result, err := c.SegmentCapture.Capture(ctx, req)
+	if err != nil {
+		return result, err
+	}
+	file := filepath.Join(req.SegmentDirectory, filepath.FromSlash(result.SegmentPath))
+	if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+		return result, err
+	}
+	return result, os.WriteFile(file, make([]byte, 50), 0600)
+}
+
+// A rolled segment is already closed, so failing to account for its size is
+// not a finalization failure. It must neither fail Stop nor block the next
+// Start, and the segment must be accounted for as soon as storage recovers:
+// until then storage keeps it protected from cleanup.
+func TestRolledAccountingFailureIsRetriedWithoutBlockingRestart(t *testing.T) {
+	const rolled = "anonymous-previous.mp4"
+	for _, tc := range []struct {
+		name                   string
+		failures               int
+		afterFrame, afterStop  int64
+		afterRestartFirstFrame int64
+	}{
+		{name: "next frame", failures: 1, afterFrame: 97, afterStop: 97, afterRestartFirstFrame: 97},
+		{name: "stop", failures: 2, afterFrame: 0, afterStop: 97, afterRestartFirstFrame: 97},
+		{name: "after restart", failures: 3, afterFrame: 0, afterStop: 0, afterRestartFirstFrame: 97},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			store := &flakyAccounting{segment: rolled, failures: tc.failures}
+			events := make(chan Event, 64)
+			r, err := New(Config{
+				Capture: segmentFileCapture{fake.NewSegmentCapture()}, Store: store, Directory: dir,
+				Settings: settings.Snapshot{CaptureIntervalSeconds: 60, CaptureHeightPixels: 18},
+				OnEvent:  func(e Event) { events <- e },
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, rolled), make([]byte, 97), 0600); err != nil {
+				t.Fatal(err)
+			}
+			waitFrame := func() {
+				t.Helper()
+				deadline := time.After(5 * time.Second)
+				for {
+					select {
+					case e := <-events:
+						if e.FrameAt != nil {
+							return
+						}
+					case <-deadline:
+						t.Fatal("no frame committed")
+					}
+				}
+			}
+			if err := r.Start(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			waitFrame()
+			// The next frame lands in a different segment than the last one.
+			r.captureMu.Lock()
+			r.mu.Lock()
+			r.lastSegmentPath, r.lastSegmentSize = rolled, 10
+			r.mu.Unlock()
+			r.captureMu.Unlock()
+			for range 2 {
+				if err := r.capture(t.Context()); err != nil {
+					t.Fatalf("accounting failure aborted capture: %v", err)
+				}
+			}
+			if got := store.accounted(rolled); got != tc.afterFrame {
+				t.Fatalf("accounted %d bytes after the next frame, want %d", got, tc.afterFrame)
+			}
+			if err := r.Stop(); err != nil {
+				t.Fatalf("Stop reported rolled accounting as a finalize failure: %v", err)
+			}
+			if got := store.accounted(rolled); got != tc.afterStop {
+				t.Fatalf("accounted %d bytes after stop, want %d", got, tc.afterStop)
+			}
+			if err := r.Start(t.Context()); err != nil {
+				t.Fatalf("recording cannot restart: %v", err)
+			}
+			waitFrame()
+			if err := r.Stop(); err != nil {
+				t.Fatal(err)
+			}
+			if got := store.accounted(rolled); got != tc.afterRestartFirstFrame {
+				t.Fatalf("accounted %d bytes after restart, want %d", got, tc.afterRestartFirstFrame)
+			}
+		})
+	}
+}
+
+// A rolled segment whose file is gone can never be measured. It must not be
+// retried forever or hold up segments queued behind it.
+func TestRolledAccountingDropsMissingSegment(t *testing.T) {
+	dir := t.TempDir()
+	store := &testStore{}
+	r, err := New(Config{
+		Capture: fake.NewSegmentCapture(), Store: store, Directory: dir,
+		Settings: settings.Snapshot{CaptureIntervalSeconds: 10, CaptureHeightPixels: 18},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "present.mp4"), make([]byte, 97), 0600); err != nil {
+		t.Fatal(err)
+	}
+	r.unaccountedSegments = []string{"missing.mp4", "present.mp4"}
+	r.accountRolledSegments(t.Context(), dir)
+	if len(r.unaccountedSegments) != 0 {
+		t.Fatalf("still queued: %v", r.unaccountedSegments)
+	}
+	if got := store.segmentSizes["present.mp4"]; got != 97 {
+		t.Fatalf("accounted %d bytes behind a missing segment, want 97", got)
+	}
+}
+
 // #8 regression: a system blocker (sleep/lock/screensaver) arriving during a
 // timed user pause must not orphan the pause's auto-resume. The blocker must
 // not bump resumeGeneration; the timed pause still expires (clearing the user
@@ -584,6 +735,69 @@ func TestStopReportsSegmentFinalizeFailure(t *testing.T) {
 	}
 	if err := r.Start(t.Context()); !errors.Is(err, want) {
 		t.Fatalf("Start after failed finalize = %v, want original failure", err)
+	}
+}
+
+type recoveringCloser struct {
+	segmentFileCapture
+	mu       sync.Mutex
+	failures int
+}
+
+func (c *recoveringCloser) CloseActiveSegment(context.Context) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.failures > 0 {
+		c.failures--
+		return errors.New("fixture: finalize failed")
+	}
+	return nil
+}
+
+// Start fails closed while the previous segment is unfinished, but it retries
+// the finalization first, as Resume does. Otherwise one transient failure while
+// stopping would keep recording off until the process restarts.
+func TestStartRetriesFailedFinalization(t *testing.T) {
+	store := &testStore{}
+	events := make(chan Event, 64)
+	r, err := New(Config{
+		Capture: &recoveringCloser{segmentFileCapture: segmentFileCapture{fake.NewSegmentCapture()}, failures: 2},
+		Store:   store, Directory: t.TempDir(),
+		Settings: settings.Snapshot{CaptureIntervalSeconds: 60, CaptureHeightPixels: 18},
+		OnEvent:  func(e Event) { events <- e },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, events, StateCapturing)
+	waitForCommit(t, store)
+	if err := r.Stop(); err == nil {
+		t.Fatal("Stop hid the finalize failure")
+	}
+	active := r.ActiveSegmentPath()
+	if active == "" {
+		t.Fatal("unfinished segment lost its protection")
+	}
+	if err := r.Start(t.Context()); err == nil {
+		t.Fatal("Start captured over an unfinished segment")
+	}
+	if got := r.State(); got != StateIdle {
+		t.Fatalf("state after refused start = %s", got)
+	}
+	if err := r.Start(t.Context()); err != nil {
+		t.Fatalf("Start after recovery: %v", err)
+	}
+	store.mu.Lock()
+	size := store.segmentSizes[active]
+	store.mu.Unlock()
+	if size != 50 {
+		t.Fatalf("recovered segment accounted as %d bytes, want 50", size)
+	}
+	if err := r.Stop(); err != nil {
+		t.Fatal(err)
 	}
 }
 
