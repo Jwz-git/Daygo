@@ -2,7 +2,6 @@ package agentread
 
 import (
 	"context"
-	"database/sql"
 	"time"
 
 	"github.com/Jwz-git/Daygo/internal/domain"
@@ -81,10 +80,7 @@ func (r *Reader) resolveDay(arg string) (string, error) {
 func (r *Reader) Status(ctx context.Context) (StatusResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
-	var userVersion int
-	err := r.store.Read(ctx, "agent status", func(ctx context.Context, tx *sql.Tx) error {
-		return tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&userVersion)
-	})
+	userVersion, err := r.store.SchemaVersion(ctx)
 	if err != nil {
 		return StatusResult{}, faultf(CodeInternal, "read database status failed")
 	}

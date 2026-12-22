@@ -996,6 +996,15 @@ func (s *Store) applyMigration(ctx context.Context, m migration) error {
 	return err
 }
 
+// SchemaVersion returns the migration version of the open database file.
+func (s *Store) SchemaVersion(ctx context.Context) (int, error) {
+	var version int
+	err := s.Read(ctx, "read schema version", func(ctx context.Context, tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version)
+	})
+	return version, err
+}
+
 // userVersion reads PRAGMA user_version.
 func (s *Store) userVersion(ctx context.Context) (int, error) {
 	var version int

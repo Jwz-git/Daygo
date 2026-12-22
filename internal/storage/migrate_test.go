@@ -61,6 +61,22 @@ func TestOpenMigratesFreshDatabaseToCurrentVersion(t *testing.T) {
 	}
 }
 
+// The CLI reports this version through a read-only connection.
+func TestSchemaVersionOnBothConnections(t *testing.T) {
+	ctx := context.Background()
+	writer := openWriter(t, newDir(t))
+	reader, err := OpenReadOnly(ctx, writer.Path(), nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	for name, store := range map[string]*Store{"writer": writer, "read-only": reader} {
+		if version, err := store.SchemaVersion(ctx); err != nil || version != schemaVersion() {
+			t.Errorf("%s: SchemaVersion = %d, %v; want %d", name, version, err, schemaVersion())
+		}
+	}
+}
+
 // DB-1: migrating an already-migrated database must change nothing. It is the
 // property that makes a re-run after a crash safe.
 func TestMigrationIsIdempotent(t *testing.T) {
