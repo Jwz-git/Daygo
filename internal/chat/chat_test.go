@@ -101,6 +101,7 @@ type fakeProviders struct {
 	chain     []ProviderEntry
 	byID      map[string]ProviderEntry
 	chainErr  error
+	byIDErr   error // replaces the lookup result when set
 	byIDCalls map[string]int
 }
 
@@ -120,9 +121,12 @@ func (p *fakeProviders) ByID(_ context.Context, id string) (ProviderEntry, error
 	p.mu.Lock()
 	p.byIDCalls[id]++
 	p.mu.Unlock()
+	if p.byIDErr != nil {
+		return ProviderEntry{}, p.byIDErr
+	}
 	entry, ok := p.byID[id]
 	if !ok {
-		return ProviderEntry{}, fmt.Errorf("provider %q not found", id)
+		return ProviderEntry{}, fmt.Errorf("provider %q: %w", id, ErrUnknownProvider)
 	}
 	return entry, nil
 }
@@ -334,8 +338,14 @@ func TestServicePinnedProviderMustExist(t *testing.T) {
 	service, _ := testService(t, providers, &fakeSettings{})
 
 	conversation, _ := service.NewConversation(context.Background())
-	if err := service.SetConversationProvider(context.Background(), conversation.ID, "ghost"); err == nil {
-		t.Fatal("pinning an unknown provider succeeded")
+	if err := service.SetConversationProvider(context.Background(), conversation.ID, "ghost"); !errors.Is(err, ErrUnknownProvider) {
+		t.Fatalf("pinning an unknown provider = %v, want ErrUnknownProvider", err)
+	}
+	// Any other lookup failure (locked keychain, busy database) says nothing
+	// about whether the provider exists.
+	providers.byIDErr = errors.New("credential store locked")
+	if err := service.SetConversationProvider(context.Background(), conversation.ID, "ghost"); err == nil || errors.Is(err, ErrUnknownProvider) {
+		t.Fatalf("failed lookup = %v, want the lookup error itself", err)
 	}
 }
 
@@ -489,7 +499,7 @@ func TestFailureCodes(t *testing.T) {
 	}{
 		{"tool budget", errToolBudget, failureToolBudget},
 		{"no provider", ai.ErrNoProvider, failureNoProvider},
-		{"no provider selected", errNoProviderSelected, failureNoProviderSelected},
+		{"no provider selected", ErrNoProviderSelected, failureNoProviderSelected},
 		{"canceled context", context.Canceled, failureCanceled},
 		{"deadline", context.DeadlineExceeded, failureTimeout},
 		{"ai canceled", ai.NewError(ai.ErrorCanceled, "provider request canceled", 0, nil), failureCanceled},
@@ -569,11 +579,11 @@ func TestServiceMessageValidation(t *testing.T) {
 	service, _ := testService(t, providers, &fakeSettings{})
 
 	conversation, _ := service.NewConversation(context.Background())
-	if err := service.Send(context.Background(), conversation.ID, "   "); err == nil {
-		t.Fatal("blank message accepted")
-	}
-	if err := service.Send(context.Background(), conversation.ID, strings.Repeat("x", maxContentBytes+1)); err == nil {
-		t.Fatal("oversized message accepted")
+	for name, content := range map[string]string{"blank": "   ", "oversized": strings.Repeat("x", maxContentBytes+1)} {
+		var invalid *InputError
+		if err := service.Send(context.Background(), conversation.ID, content); !errors.As(err, &invalid) {
+			t.Fatalf("%s message = %v, want InputError", name, err)
+		}
 	}
 }
 

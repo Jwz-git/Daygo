@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -149,10 +150,7 @@ func (b *Backend) RenameChatConversation(id string, title string) error {
 	defer cancel()
 
 	if err := service.RenameConversation(ctx, id, title); err != nil {
-		if strings.Contains(err.Error(), "title is required") {
-			return apperr.E(apperr.InvalidArgument, "conversation title is required", nil)
-		}
-		return mapStorageError("rename conversation", err)
+		return mapChatError("rename conversation", err)
 	}
 	b.emitter.Emit(EventChatUpdated, ChatUpdatedPayload{ConversationID: id})
 	return nil
@@ -172,10 +170,7 @@ func (b *Backend) SetChatConversationProvider(id string, providerID string) erro
 	defer cancel()
 
 	if err := service.SetConversationProvider(ctx, id, strings.TrimSpace(providerID)); err != nil {
-		if isChatProviderMissing(err) {
-			return apperr.E(apperr.InvalidArgument, "unknown provider", nil)
-		}
-		return mapStorageError("set conversation provider", err)
+		return mapChatError("set conversation provider", err)
 	}
 	b.emitter.Emit(EventChatUpdated, ChatUpdatedPayload{ConversationID: id})
 	return nil
@@ -195,13 +190,7 @@ func (b *Backend) SetChatConversationModel(id string, model string) error {
 	defer cancel()
 
 	if err := service.SetConversationModel(ctx, id, model); err != nil {
-		if strings.Contains(err.Error(), "chat: conversation has no provider") {
-			return apperr.E(apperr.InvalidArgument, "select a provider before choosing a model", nil)
-		}
-		if strings.Contains(err.Error(), "chat: model") {
-			return apperr.E(apperr.InvalidArgument, err.Error(), nil)
-		}
-		return mapStorageError("set conversation model", err)
+		return mapChatError("set conversation model", err)
 	}
 	b.emitter.Emit(EventChatUpdated, ChatUpdatedPayload{ConversationID: id})
 	return nil
@@ -251,18 +240,11 @@ func (b *Backend) SendChatMessage(conversationID string, content string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), chatTimeout)
 	defer cancel()
 
-	err = service.Send(ctx, conversationID, content)
-	if err == nil || err == chat.ErrTurnInFlight {
-		if err == chat.ErrTurnInFlight {
-			return apperr.E(apperr.InvalidArgument, "a turn is already running in this conversation", nil)
-		}
-		b.emitter.Emit(EventChatUpdated, ChatUpdatedPayload{ConversationID: conversationID})
-		return nil
+	if err := service.Send(ctx, conversationID, content); err != nil {
+		return mapChatError("send chat message", err)
 	}
-	if strings.Contains(err.Error(), "chat: message") {
-		return apperr.E(apperr.InvalidArgument, err.Error(), nil)
-	}
-	return mapStorageError("send chat message", err)
+	b.emitter.Emit(EventChatUpdated, ChatUpdatedPayload{ConversationID: conversationID})
+	return nil
 }
 
 // CancelChatTurn stops the conversation's running turn. Cancelling an idle
@@ -292,11 +274,21 @@ func conversationToDTO(c chat.Conversation) ChatConversationDTO {
 	return dto
 }
 
-func isChatProviderMissing(err error) bool {
-	// The chat service returns the adapter's storage not_found for an unknown
-	// pinned id (the adapter maps it below); the raw text check covers both
-	// shapes without importing a second error taxonomy.
-	return strings.Contains(err.Error(), "not_found") || strings.Contains(err.Error(), "not found")
+// mapChatError translates the chat service's typed rejections; everything else
+// is a storage failure of the named operation.
+func mapChatError(op string, err error) error {
+	var invalid *chat.InputError
+	switch {
+	case errors.As(err, &invalid):
+		return apperr.E(apperr.InvalidArgument, invalid.Error(), nil)
+	case errors.Is(err, chat.ErrUnknownProvider):
+		return apperr.E(apperr.InvalidArgument, "unknown provider", nil)
+	case errors.Is(err, chat.ErrNoProviderSelected):
+		return apperr.E(apperr.InvalidArgument, "select a provider before choosing a model", nil)
+	case errors.Is(err, chat.ErrTurnInFlight):
+		return apperr.E(apperr.InvalidArgument, "a turn is already running in this conversation", nil)
+	}
+	return mapStorageError(op, err)
 }
 
 // ChatUpdatedPayload is the chat:updated event body. Invalidation-only: the
@@ -420,6 +412,9 @@ func (p backendProviders) ByID(ctx context.Context, id string) (chat.ProviderEnt
 // (provider, model) pair so two models under one provider count failures apart.
 func (p backendProviders) entryByID(ctx context.Context, repo *storage.ProviderRepo, id string, model string) (chat.ProviderEntry, error) {
 	row, err := repo.Get(ctx, id)
+	if storage.IsKind(err, storage.KindNotFound) {
+		return chat.ProviderEntry{}, fmt.Errorf("%w: %w", chat.ErrUnknownProvider, err)
+	}
 	if err != nil {
 		return chat.ProviderEntry{}, err
 	}

@@ -3,11 +3,14 @@ package app
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Jwz-git/Daygo/internal/app/apperr"
 )
 
 // waitFor polls until fn returns true or the deadline passes.
@@ -95,6 +98,57 @@ func TestChatBindingSetConversationProvider(t *testing.T) {
 	// An unknown provider is rejected.
 	if err := backend.SetChatConversationProvider(conversation.ID, "ghost"); err == nil {
 		t.Fatal("pinning an unknown provider succeeded")
+	}
+}
+
+// Rejections carry the code the frontend branches on. A missing conversation
+// and a missing provider are different mistakes and must not share one.
+func TestChatBindingErrorCodes(t *testing.T) {
+	backend, _, _ := backendWithStoreAndSecrets(t)
+	provider, err := backend.AddProvider(validProviderInput())
+	if err != nil {
+		t.Fatalf("AddProvider: %v", err)
+	}
+	conversation, err := backend.CreateChatConversation()
+	if err != nil {
+		t.Fatalf("CreateChatConversation: %v", err)
+	}
+	unpinned, err := backend.CreateChatConversation()
+	if err != nil {
+		t.Fatalf("CreateChatConversation: %v", err)
+	}
+	if err := backend.SetChatConversationProvider(unpinned.ID, ""); err != nil {
+		t.Fatalf("clear pin: %v", err)
+	}
+	if err := backend.SetChatConversationProvider(conversation.ID, provider); err != nil {
+		t.Fatalf("pin: %v", err)
+	}
+
+	cases := []struct {
+		name    string
+		err     error
+		code    apperr.Code
+		message string
+	}{
+		{"unknown provider", backend.SetChatConversationProvider(conversation.ID, "ghost"), apperr.InvalidArgument, "unknown provider"},
+		{"pin on missing conversation", backend.SetChatConversationProvider("ghost", provider), apperr.NotFound, "set conversation provider: not found"},
+		{"clear pin on missing conversation", backend.SetChatConversationProvider("ghost", ""), apperr.NotFound, "set conversation provider: not found"},
+		{"blank title", backend.RenameChatConversation(conversation.ID, "  "), apperr.InvalidArgument, "conversation title is required"},
+		{"rename missing conversation", backend.RenameChatConversation("ghost", "title"), apperr.NotFound, "rename conversation: not found"},
+		{"model without provider", backend.SetChatConversationModel(unpinned.ID, "m"), apperr.InvalidArgument, "select a provider before choosing a model"},
+		{"oversized model", backend.SetChatConversationModel(conversation.ID, strings.Repeat("x", 257)), apperr.InvalidArgument, "chat: model name exceeds 256 bytes"},
+		{"model on missing conversation", backend.SetChatConversationModel("ghost", "m"), apperr.NotFound, "set conversation model: not found"},
+		{"blank message", backend.SendChatMessage(conversation.ID, " "), apperr.InvalidArgument, "chat: message is empty"},
+		{"oversized message", backend.SendChatMessage(conversation.ID, strings.Repeat("x", 32<<10+1)), apperr.InvalidArgument, "chat: message exceeds 32768 bytes"},
+		{"message to missing conversation", backend.SendChatMessage("ghost", "hi"), apperr.NotFound, "send chat message: not found"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var appErr *apperr.Error
+			if !errors.As(tc.err, &appErr) || appErr.Code != tc.code || appErr.Message != tc.message {
+				t.Fatalf("error = %v, want %s %q", tc.err, tc.code, tc.message)
+			}
+		})
 	}
 }
 

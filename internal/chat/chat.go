@@ -143,7 +143,8 @@ type Providers interface {
 	// Chain returns the ordered routing chain entries. Empty means no
 	// provider is configured.
 	Chain(ctx context.Context) ([]ProviderEntry, error)
-	// ByID returns one provider by id, with its secret.
+	// ByID returns one provider by id, with its secret. An id that does not
+	// exist is reported as ErrUnknownProvider.
 	ByID(ctx context.Context, id string) (ProviderEntry, error)
 }
 
@@ -221,9 +222,20 @@ func New(store Store, providers Providers, settings Settings, tools ToolExecutor
 // It is a value, not an apperr: the binding layer maps it to invalid_argument.
 var ErrTurnInFlight = fmt.Errorf("chat: a turn is already running in this conversation")
 
-// errNoProviderSelected reports a thread with no pinned provider. Selecting
+// ErrNoProviderSelected reports a thread with no pinned provider. Selecting
 // one is explicit; there is no implicit chain fallback in chat.
-var errNoProviderSelected = fmt.Errorf("chat: conversation has no provider selected")
+var ErrNoProviderSelected = fmt.Errorf("chat: conversation has no provider selected")
+
+// ErrUnknownProvider reports a provider id that does not exist. Providers.ByID
+// implementations wrap it, so a missing provider stays distinguishable from a
+// missing conversation and from a failed lookup.
+var ErrUnknownProvider = errors.New("chat: unknown provider")
+
+// InputError rejects caller input before anything is written. Its text names
+// the rule that was broken, never the input, so it may be shown as is.
+type InputError struct{ reason string }
+
+func (e *InputError) Error() string { return e.reason }
 
 // Send appends the user message and runs one assistant turn asynchronously.
 // It returns once the user message is persisted; the assistant message lands
@@ -232,10 +244,10 @@ var errNoProviderSelected = fmt.Errorf("chat: conversation has no provider selec
 func (s *Service) Send(ctx context.Context, conversationID, content string) error {
 	content = strings.TrimSpace(content)
 	if content == "" {
-		return fmt.Errorf("chat: message is empty")
+		return &InputError{"chat: message is empty"}
 	}
 	if len(content) > maxContentBytes {
-		return fmt.Errorf("chat: message exceeds %d bytes", maxContentBytes)
+		return &InputError{fmt.Sprintf("chat: message exceeds %d bytes", maxContentBytes)}
 	}
 
 	if _, err := s.store.GetConversation(ctx, conversationID); err != nil {
@@ -445,7 +457,7 @@ func clipToolResult(data json.RawMessage) json.RawMessage {
 // replaces the entry's configured model.
 func (s *Service) resolveEntries(ctx context.Context, conversation Conversation) ([]ProviderEntry, error) {
 	if conversation.ProviderID == nil || *conversation.ProviderID == "" {
-		return nil, errNoProviderSelected
+		return nil, ErrNoProviderSelected
 	}
 	entry, err := s.providers.ByID(ctx, *conversation.ProviderID)
 	if err != nil {
@@ -669,7 +681,7 @@ func (s *Service) DeleteConversation(ctx context.Context, id string) error {
 func (s *Service) RenameConversation(ctx context.Context, id string, title string) error {
 	title = strings.TrimSpace(title)
 	if title == "" {
-		return fmt.Errorf("rename conversation: title is required")
+		return &InputError{"conversation title is required"}
 	}
 	return s.store.RenameConversation(ctx, id, title)
 }
@@ -707,10 +719,10 @@ func (s *Service) SetConversationModel(ctx context.Context, id string, model str
 		return err
 	}
 	if conversation.ProviderID == nil || *conversation.ProviderID == "" {
-		return fmt.Errorf("chat: conversation has no provider selected")
+		return ErrNoProviderSelected
 	}
 	if model != "" && len(model) > maxModelBytes {
-		return fmt.Errorf("chat: model name exceeds %d bytes", maxModelBytes)
+		return &InputError{fmt.Sprintf("chat: model name exceeds %d bytes", maxModelBytes)}
 	}
 	return s.store.UpdateConversation(ctx, id, conversation.Title, conversation.ProviderID, model)
 }
@@ -794,7 +806,7 @@ func failure(err error) (code, text string) {
 		return failureToolBudget, "the tool call budget was exhausted; the turn was terminated."
 	case errors.Is(err, ai.ErrNoProvider):
 		return failureNoProvider, "no AI provider is configured."
-	case errors.Is(err, errNoProviderSelected):
+	case errors.Is(err, ErrNoProviderSelected):
 		return failureNoProviderSelected, "this conversation has no AI provider selected."
 	}
 
