@@ -1,0 +1,70 @@
+name: macOS desktop build
+
+# Core checks run on Linux with cgo off, so the Swift library, the cgo bridges
+# and the desktop host are otherwise first compiled on a developer machine or
+# during a release. This only proves they compile and link: capture, permission
+# and signing behavior still need a real Mac.
+
+on:
+  push:
+    branches: [test, main]
+    paths:
+      - native/darwin/**
+      - native/include/**
+      - internal/**
+      - cmd/**
+      - build/appicon.png
+      - build/assets.go
+      - build/darwin/**
+      - scripts/bootstrap-frontend.sh
+      - scripts/bootstrap-updaters.sh
+      - scripts/build-desktop.sh
+      - go.mod
+      - go.sum
+      - .github/workflows/macos-desktop-check.yml
+  pull_request:
+    paths:
+      - native/darwin/**
+      - native/include/**
+      - internal/**
+      - cmd/**
+      - build/appicon.png
+      - build/assets.go
+      - build/darwin/**
+      - scripts/bootstrap-frontend.sh
+      - scripts/bootstrap-updaters.sh
+      - scripts/build-desktop.sh
+      - go.mod
+      - go.sum
+      - .github/workflows/macos-desktop-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Download the pinned Sparkle framework
+        run: ./scripts/bootstrap-updaters.sh
+      - name: Build the release host for both architectures
+        run: DAYGO_ARCH=universal DAYGO_EXTRA_TAGS=daygo_updater ./scripts/build-desktop.sh
+      # Without the updater tag this also covers the development host. The
+      # native media tests need a hardware encoder, so they are not run here.
+      - name: Compile the development host and native tests
+        run: CGO_ENABLED=1 go test -tags daygo_desktop -run '^$' ./cmd/... ./internal/...

@@ -147,7 +147,8 @@ internal/ai/testdata/llmresponses/
 已知 token 用量。空闲场景覆盖离席、阅读、视频与采样不可用；统计分别记录上游识别误差与
 下游聚合误差。不要求端到端文本一致，未报告用量记未知，不从 token 猜账单。
 只用合成或不可逆匿名夹具，不从真实用户库、录制或 `llm_calls` 提取 payload。
-这些为 AUD-01 / 08 的后续验证方案，未建立评测集或阈值，不把建议写成已运行结果。
+离席、阅读、视频与采样不可用已有合成信号夹具（`TestPipelineIdleScenarios`，核对 `Idle` 卡与 LLM 调用次数），
+真实离席与真实播放器未运行。其余为 AUD-08 的后续验证方案，未建立评测集或阈值，不把建议写成已运行结果。
 统一清单见 [09 §9.1.2](09-roadmap.md#912-当前不足与改进清单)。
 
 ## 8.4 数据与迁移测试
@@ -415,8 +416,9 @@ Linux 资源采样须纳入 Daygo、编码 FFmpeg、临时解码 FFmpeg / ffprob
 常规核心 CI [`core-checks.yml`](../.github/workflows/core-checks.yml) 在
 `test` / `main` 的 push、所有 PR 及手动触发时，于 Ubuntu 24.04 干净检出上运行 `scripts/gate.sh`，
 覆盖 Linux 主机上的 `CGO_ENABLED=0 go test ./internal/...`、三平台无 cgo 核心构建、前端检查与
-文档 / 脚本夹具；发布打包不依赖该工作流。其余工作流仍是安装器、原生通知 / 更新器、发布和网站
-专项；交叉构建仅证明编译。格式检查由 `scripts/check-gofmt.sh` 执行：Git 跟踪及未忽略的新增
+文档 / 脚本夹具；发布打包不依赖该工作流。[`macos-desktop-check.yml`](../.github/workflows/macos-desktop-check.yml)
+在 macOS runner 上编译 Swift 库、双架构桌面宿主与 cgo 测试，不运行需要授权或硬件编码的用例。
+其余工作流仍是安装器、原生通知 / 更新器、发布和网站专项；交叉构建仅证明编译。格式检查由 `scripts/check-gofmt.sh` 执行：Git 跟踪及未忽略的新增
 Go 文件任一未格式化即非零退出，忽略目录（如 `.tmp/`）不计入，`test-entrypoints.py` 的
 `GofmtCheck` 夹具固定该行为。`check-docs.py` 与格式检查同样只覆盖 Git
 跟踪及未忽略的新增文件（不在 Git 工作树时回退为全量遍历），忽略目录（如 `.tmp/`）中的 Markdown
