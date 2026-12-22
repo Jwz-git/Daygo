@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Jwz-git/Daygo/internal/app/apperr"
+	"github.com/Jwz-git/Daygo/internal/platform"
 	"github.com/Jwz-git/Daygo/internal/recorder"
 )
 
@@ -35,7 +36,11 @@ func (b *Backend) ensureRecorder() (*recorder.Recorder, error) {
 			return nil, apperr.E(apperr.NativeUnavailable, "recording directory is unavailable", err)
 		}
 	}
-	r, err := recorder.New(recorder.Config{Diagnostics: b.performance, Capture: b.capture, Store: b.storage.Captures(), Settings: snapshot, Directory: directory, OnEvent: b.handleRecorderEvent})
+	config := recorder.Config{Diagnostics: b.performance, Capture: b.capture, Store: b.storage.Captures(), Settings: snapshot, Directory: directory, OnEvent: b.handleRecorderEvent}
+	if reporter, ok := b.system.(platform.InputIdleReporter); ok {
+		config.InputIdle = reporter.InputIdle
+	}
+	r, err := recorder.New(config)
 	if err != nil {
 		return nil, apperr.E(apperr.Internal, "create recorder", err)
 	}

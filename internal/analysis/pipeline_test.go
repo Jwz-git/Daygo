@@ -283,6 +283,54 @@ func TestPipelineIdleFastPath(t *testing.T) {
 	}
 }
 
+// AUD-01 scenarios, given the samples the recorder stores for each: only a user
+// who is away skips the provider. Everything uncertain must still be analyzed,
+// because an Idle card replaces the record of that time.
+func TestPipelineIdleScenarios(t *testing.T) {
+	const interval, perFrame = 10 * time.Second, 10
+	for _, tc := range []struct {
+		name     string
+		idle     func(i int) *int
+		wantIdle bool
+	}{
+		{"away before the batch began", func(i int) *int { return intPtr(300 + i*perFrame) }, true},
+		{"reading with a scroll every 40 seconds", func(i int) *int { return intPtr(i * perFrame % 40) }, false},
+		{"reading with a scroll every 5 minutes", func(i int) *int { return intPtr(i * perFrame % 300) }, false},
+		{"watching video", func(int) *int { return nil }, false},
+		{"left after a video ended", func(i int) *int {
+			if i < 45 {
+				return nil
+			}
+			return intPtr(i * perFrame)
+		}, false},
+		{"back for the last minutes", func(i int) *int {
+			if i < 70 {
+				return intPtr(300 + i*perFrame)
+			}
+			return intPtr(0)
+		}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t, map[string]string{
+				string(ai.PurposeTranscribe): `{"observations":[]}`,
+			})
+			base := time.Date(2026, 9, 12, 10, 0, 0, 0, time.Local)
+			h.commitFrames(t, base, 92, interval, tc.idle)
+			h.service.tick(context.Background())
+
+			calls := h.provider.callCount(string(ai.PurposeTranscribe)) + h.provider.callCount(string(ai.PurposeCards))
+			cards, err := h.store.Cards().CardsForDay(context.Background(), "2026-09-12")
+			if err != nil {
+				t.Fatal(err)
+			}
+			idleCard := len(cards) == 1 && cards[0].Category == "Idle"
+			if idleCard != tc.wantIdle || (calls == 0) != tc.wantIdle {
+				t.Fatalf("idle card = %v with %d provider calls, want idle = %v", idleCard, calls, tc.wantIdle)
+			}
+		})
+	}
+}
+
 // A provider error fails the batch with the mapped kind and notifies.
 func TestPipelineProviderFailure(t *testing.T) {
 	h := newHarness(t, map[string]string{

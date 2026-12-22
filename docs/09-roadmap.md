@@ -15,7 +15,7 @@
 
 | 模块 / 执行册 | 已实现（摘要） | 缺口 |
 |---|---|---|
-| [recording 常驻录制](modules/recording.md) | macOS ScreenCaptureKit 离散截图 + HEVC 分段；Windows DXGI/WGC + HEVC → H.264 → JPEG 降级（按能力允许硬编）、关窗后按状态回收 WebView2；recorder 与 pending 对账、隐私双保护、自启、系统暂停收尾、状态栏 / Dock / 关窗留后台与真退出、Windows 录制目录迁移、独立缺帧看门狗后端、状态栏与 WebView 告警呈现（AUD-02）；Linux GNOME 46 扩展截图试点、XDG 应用列表、托盘恢复入口与捕获服务不可用状态（12-01–03）、HEVC / H.264 分段与 JPEG 降级（12-06） | 空闲采样（AUD-01）、Linux System、GNOME 46 以外的 Linux 捕获未实现；macOS 调度台窗口闪回问题未解决（见执行册） |
+| [recording 常驻录制](modules/recording.md) | macOS ScreenCaptureKit 离散截图 + HEVC 分段；Windows DXGI/WGC + HEVC → H.264 → JPEG 降级（按能力允许硬编）、关窗后按状态回收 WebView2；recorder 与 pending 对账、隐私双保护、自启、系统暂停收尾、状态栏 / Dock / 关窗留后台与真退出、Windows 录制目录迁移、独立缺帧看门狗后端、状态栏与 WebView 告警呈现（AUD-02）；Linux GNOME 46 扩展截图试点、XDG 应用列表、托盘恢复入口与捕获服务不可用状态（12-01–03）、HEVC / H.264 分段与 JPEG 降级（12-06）；macOS 空闲采样（AUD-01） | Windows / Linux 空闲采样、Linux System、GNOME 46 以外的 Linux 捕获未实现；macOS 调度台窗口闪回问题未解决（见执行册） |
 | [providers AI 接入](modules/providers.md) | 五种协议（OpenAI Chat / Responses、Anthropic、Gemini 含 MP4 输入、ChatGPT 订阅 OAuth）、重试与有序回退链、三平台凭据存储、CRUD / 模型列表 / 连接测试 / 模型试用、Token 用量开关（默认关） | 订阅长期调用与额度消耗未验收 |
 | [timeline 自动时间线](modules/timeline.md) | 两阶段分析（转录 → 卡片）、分批与积压调度、失败批次重试 / 删除、卡片编辑 / 删除 / 合并 / 审阅 / 重处理、人工卡片保留、分类、帧回放、跨 4 点投影、真退出取消手动分析、卡片搜索存储、绑定与时间线搜索界面（AUD-07，12-02） | 搜索的 CLI / MCP / Chat 入口未实现 |
 | [daily 每日复盘](modules/daily.md) | 日记 / 目标、日报手动生成与后台补生成 / 当天刷新、工作流与指标、日记提醒（macOS / Windows 原生投递）、Token 图 | 录制后即时日报、通知点击唤回暂缓 |
@@ -49,7 +49,7 @@
 
 | ID / 优先级 | 模块 / 能力 | 现状 | 下一步与完成标准 |
 |---|---|---|---|
-| AUD-01 / 高 | recording 空闲采样；timeline 空闲短路 | recorder 的分段与 legacy 路径都给 `CaptureStore.Begin` 传 nil，`DetectIdle` 因无样本返回 false，生产空闲短路不生效；调用量未量化 | 先落定采样端口与平台决策；用离席、静态阅读、视频观看及采样不可用输入验证判定与 LLM 调用次数；不可用时保持 NULL |
+| AUD-01 / 高 | recording 空闲采样；timeline 空闲短路 | macOS 已采样并接入判定，离席、阅读、视频与不可用输入有 Go 夹具；Windows / Linux 仍写 NULL，短路不生效；调用量未量化。见 [决策](decisions/recording-idle-sampling.md) | macOS 真实离席、静态阅读与播放器验收并记录调用次数；Windows 真机确认显示器唤醒信号后接入；不可用时保持 NULL |
 | AUD-02 / 高 | recording 捕获健康；data 诊断 | 独立看门狗在 `capturing` 中超过 `interval × 5` 无帧提交时发 `recording:warning`，绑定、原生状态栏与 WebView 可见，12-16 用户确认 | 写入方静默失败与诊断计数仍待处理 |
 | AUD-03 / 已关闭 | delivery 工程门禁 | 2026-12-01 起 `gate.sh` 对未格式化 Go 文件失败、列出跳过项，[`core-checks.yml`](../.github/workflows/core-checks.yml) 在 Ubuntu 干净检出运行 | 无剩余代码项；发布打包是否依赖该检查需用户另行决定 |
 | AUD-04 / 已关闭 | recording 停止意图 | 2026-11-30 用户决定保持现状：手动停止不跨重启保存 | 若改变语义须重新决策并补契约 / 迁移夹具；系统事件仍不得把 `idle` 变为 `capturing` |
@@ -65,7 +65,7 @@
 [`gate.sh`](../scripts/gate.sh)、[Linux Capture 适配器](../internal/platform/linux/capture_linux.go)、
 [Linux System 桩](../internal/platform/factory/system_unavailable.go)。
 
-建议顺序：AUD-06 发布包核对 → 空闲采样；产品增量中时间线搜索的 CLI / MCP / Chat 入口优先，其余暂缓项不排期。
+建议顺序：AUD-06 发布包核对 → 空闲采样真机验收（AUD-01）；产品增量中时间线搜索的 CLI / MCP / Chat 入口优先，其余暂缓项不排期。
 先落盘相关未决设计，不把建议当作已决定方案。
 
 ### 9.1.3 2026-11-21 性能审查进度
@@ -249,6 +249,7 @@ H-1（UI 范围）归每个界面模块；各模块承担自身的 i18n、空态
 | 24 | Linux 适配器形态 | recording / 工程，delivery 协作 | **已排期**。Secrets 已决定用 Secret Service / `secret-tool`，见 [Secret Service 决策](decisions/providers-secrets-linux.md)；[Linux 截图决策](decisions/recording-screen-capture-linux.md)已落定 GNOME 46 配套扩展截图试点（§7）与 Wails 托盘恢复入口（§8），发布包先做 Ubuntu 24.04 `.deb`（[决策](decisions/delivery-linux-packaging.md)）；X11 / 其它桌面捕获、System 与其它分发形态仍在决策中 |
 | 25 | Windows 终端 CLI 入口（发布构建为 GUI 子系统，终端无输出；候选：附带控制台子系统的 `daygo-cli.exe`，或维持仅 MCP） | agent / 工程，delivery 协作 | **待定**（2026-09-25 用户确认暂缓）；决策前不改安装包内容，见 [agent 执行册](modules/agent.md) |
 | 26 | play 小游戏范围：玩法选型、是否随应用提供、`play.enabled` 默认值与可选扩展「今日拼图」 | delivery / 范围，play 协作 | **提议，待用户确认**。见 [决策记录](decisions/play-game-style.md)与 [play 执行册](modules/play.md)；确认前不实现代码、迁移或绑定 |
+| 27 | 空闲采样信号 | recording / 工程 | **macOS 已决定并实现**，见 [决策](decisions/recording-idle-sampling.md)。Windows 待真机确认哪个接口能反映播放器阻止显示器休眠，Linux 随 System 端口；决策前保持 NULL |
 
 决定写入 `docs/decisions/<module>-<topic>.md`，记录候选、实验、结果、边界与回退，
 同步相应公共规范。无证据不标为已决定。

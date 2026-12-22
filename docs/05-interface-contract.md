@@ -1373,6 +1373,7 @@ frontend/
 | `CapturePermissionReporter` | Capture | 没有 System 时由独立截图桥报告录制权限，不伪造通知、自启等无关能力；Linux GNOME 扩展桥实现 |
 | `ApplicationLister` | ApplicationInspector | 独立于 System 枚举已安装应用；Linux 读 XDG desktop entry（ID 为带 `.desktop` 后缀的 desktop-file ID），macOS / Windows 不实现，回退 `System.InstalledApplications` |
 | `AnalysisSegmentReader` | Media | 按请求帧数与字节预算读取已收尾的原始 MP4 |
+| `InputIdleReporter` | System | 每帧截图前报告距上次硬件输入的时长与显示器是否被保持唤醒，只报事实不做判断；须快速、可在非主线程调用、不弹授权。macOS 实现；缺失或出错时该帧空闲秒数为 NULL |
 | `NotificationAvailability` | System | 无阻塞、无授权副作用地报告是否有原生投递实现；缺失视为不可用 |
 | `Relauncher` | System | 进程退出后重新拉起自身，用于授权重启（macOS 启动时缓存 TCC 授权，常驻 Agent 的普通退出只隐藏窗口）；缺失时退化为普通退出 |
 | `MainWindowAttachment` / `LoginItemLaunch` | System | 主窗口红叉控制与回收前清理；登录项启动时的首选语言 |
@@ -1408,6 +1409,9 @@ Windows 的静态库 / DLL 必须与 Go 桥一起重建。System ABI 1.6 另提�
 JSON 上限 64 KiB，原生只接受当前可见会话的快照。Go 在关闭时取消会话查询，串行发布打开、文案更新和写入后的快照。
 勾选写入复核 04:00 逻辑日、写入所有权及数据库中的计划状态。面板目标分类与时间线同口径，
 已完成计划按完成时间倒序，超过三条可从折叠入口定位到主窗口的今日计划。
+
+macOS System ABI 1.10 新增 `dg_input_idle_query(double *, uint32_t *)`，返回距上次硬件输入的秒数与显示器唤醒标志（0 / 1）；
+任意线程可调用，失败返回负值且不改写输出。Windows 不提供该入口。
 
 2026-11-23 macOS System ABI 1.9 新增 `dg_main_window_prepare_release(void *window)`。在回收关闭
 主窗口前于主线程清除原生关闭按钮关联、左键事件保留引用。仅在宿主接受恢复快照后，

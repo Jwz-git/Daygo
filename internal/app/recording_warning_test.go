@@ -92,3 +92,35 @@ func TestRecordingWarningBindingAndNativePresentation(t *testing.T) {
 		}
 	})
 }
+
+// The recorder only learns about user presence if the host hands it the System
+// capability, so check the stored frame rather than the recorder in isolation.
+func TestRecordingStoresSystemInputIdle(t *testing.T) {
+	store := openTestStore(t, t.TempDir(), true)
+	system := fake.NewSystem()
+	system.SetInputIdle(platform.InputIdle{Duration: 754 * time.Second})
+	b := NewBackend(system, store)
+	b.setCapture(fake.NewCapture())
+	b.setEventEmitter(&recordingEmitter{})
+	b.setStatusUpdater(func(platform.StatusItemState) error { return nil })
+	started := time.Now()
+	if err := b.SetRecording(true); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = b.SetRecording(false) }()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		frames, err := store.Analysis().UnbatchedFrames(t.Context(), started.Add(-time.Minute), started.Add(time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(frames) > 0 {
+			if got := frames[0].IdleSeconds; got == nil || *got != 754 {
+				t.Fatalf("stored idle seconds = %v, want 754", got)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no frame committed")
+		}
+	}
+}

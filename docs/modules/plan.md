@@ -30,7 +30,7 @@
 | 前端 | `api/plan.ts`、`stores/plan.ts`（当日 + 周视图各日，订阅 `plan:updated` / `timeline:updated` / `goal:updated`，周请求按周与日版本隔离，迟到响应不覆盖较新事件；隐藏窗口时合并同日失效，恢复只补读受影响日期）、`PlanPanel.vue` / `PlanBlockForm.vue` / `PlanBlockPopover.vue`、`planLayout.ts`（`planLanes` 分道、`planPhase` 阶段，夹具 `frontend/tests/plan.test.ts`）、九语言 `timeline.plan` / `native.plan` | 前端夹具；用户确认。11-21 隐藏期合并只有匿名 Wails 夹具 |
 | macOS 状态栏 | 12-02 起状态栏面板最多显示三条今日计划并可勾选；写入在同一 SQL 更新中核对计划所属逻辑日与原状态；已完成项按实际完成时间倒序，折叠入口定位时间线计划区 | 见 [recording](recording.md#当前状态与证据) 状态栏行，经 12-16 用户确认 |
 
-**已知局限**：派生分钟与分心提醒依赖已分析卡片，上游空闲采样与模型识别误差不由聚合夹具消除（AUD-01 / 08）。
+**已知局限**：派生分钟与分心提醒依赖已分析卡片，上游空闲判定（仅 macOS 有信号）与模型识别误差不由聚合夹具消除（AUD-01 / 08）。
 
 ## 能力与跨层职责
 

@@ -62,6 +62,7 @@
 | [跨平台应用身份解析与 ABI](decisions/recording-application-picker.md) | 有限实现 | `.app` / `.exe` 选择器、独立 Go 端口、ABI 2.1 图标与平台 ID 回查 |
 | [屏幕截屏（Windows）：DXGI/WGC 实现与限制](decisions/recording-screen-capture-windows.md) | 已实现并确认验收 | DXGI/WGC、应用身份、系统事件 / 通知区、安装升级与证据边界 |
 | [屏幕截屏（Linux）：候选与决策进度](decisions/recording-screen-capture-linux.md) | 决策进行中 | X11 vs Wayland、离散截图约束、分发形态与 LC 门禁 |
+| [空闲采样](decisions/recording-idle-sampling.md) | macOS 已决定并实现 | HID 空闲时长 + 显示器唤醒标志，拿不准时记未知；Windows / Linux 待定 |
 | [开机自启](decisions/recording-launch-at-login.md) | 已决定并实现 | macOS `SMAppService`、Windows Run 键与配置意图边界 |
 | [图片存储流水线](decisions/recording-image-storage.md) | 公共边界保留 | 像素 / SQLite 边界与整段清理；staging 方案已由分段方案取代 |
 | [HEVC 帧分段](decisions/recording-frame-segments-hevc.md) | 已决定并有限实现 | macOS 直接追加、帧解码、迁移、按段清理与验收边界 |

@@ -73,7 +73,10 @@ type Config struct {
 	Directory   string
 	JPEGQuality int
 	Clock       Clock
-	OnEvent     func(Event)
+	// InputIdle samples user presence for each frame. Nil means the platform
+	// cannot tell, and every frame records an unknown idle time.
+	InputIdle func() (platform.InputIdle, error)
+	OnEvent   func(Event)
 }
 
 type Recorder struct {
@@ -717,6 +720,7 @@ func (r *Recorder) capture(ctx context.Context) (captureErr error) {
 			ShowsCursor:           true,
 			BlockedApplicationIDs: current.BlockedApplicationIDs,
 		}
+		idle := r.idleSeconds()
 		result, err := r.cfg.Capture.Capture(ctx, req)
 		if err != nil {
 			var capErr *platform.CaptureError
@@ -734,7 +738,7 @@ func (r *Recorder) capture(ctx context.Context) (captureErr error) {
 
 		redacted := result.Outcome == platform.CaptureBlocked
 		finishBegin := perf.Start(ctx, "db_begin")
-		id, err := r.cfg.Store.Begin(ctx, result.SegmentPath, result.FrameIndex, result.CapturedAt, nil, result.Width, result.Height, redacted)
+		id, err := r.cfg.Store.Begin(ctx, result.SegmentPath, result.FrameIndex, result.CapturedAt, idle, result.Width, result.Height, redacted)
 		finishBegin(err == nil)
 		if err != nil {
 			return err
@@ -773,6 +777,22 @@ func (r *Recorder) capture(ctx context.Context) (captureErr error) {
 	return r.captureLegacy(ctx, now, current)
 }
 
+// idleSeconds returns the idle time to store with a frame, or nil when it is
+// unknown. Without input the user may still be watching: while an app keeps the
+// display awake (video, call, slides) the reading does not mean "away", so it
+// is recorded as unknown and analysis keeps looking at the frames.
+func (r *Recorder) idleSeconds() *int {
+	if r.cfg.InputIdle == nil {
+		return nil
+	}
+	idle, err := r.cfg.InputIdle()
+	if err != nil || idle.DisplayHeldAwake || idle.Duration < 0 {
+		return nil
+	}
+	seconds := int(idle.Duration / time.Second)
+	return &seconds
+}
+
 func (r *Recorder) captureLegacy(ctx context.Context, now time.Time, current settings.Snapshot) error {
 	name := now.UTC().Format("20060102-150405.000000000") + ".jpg"
 	// Persist slash-separated segment paths on every OS. Convert to the host
@@ -782,7 +802,7 @@ func (r *Recorder) captureLegacy(ctx context.Context, now time.Time, current set
 	if err := os.MkdirAll(filepath.Dir(abs), 0700); err != nil {
 		return err
 	}
-	id, err := r.cfg.Store.Begin(ctx, rel, 0, now, nil, current.CaptureHeightPixels*16/9, current.CaptureHeightPixels, false)
+	id, err := r.cfg.Store.Begin(ctx, rel, 0, now, r.idleSeconds(), current.CaptureHeightPixels*16/9, current.CaptureHeightPixels, false)
 	if err != nil {
 		return err
 	}

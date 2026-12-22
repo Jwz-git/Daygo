@@ -139,6 +139,15 @@ type Display struct {
 	Primary bool
 }
 
+// InputIdle is one reading of user presence.
+type InputIdle struct {
+	// Duration is the time since the last hardware input event.
+	Duration time.Duration
+	// DisplayHeldAwake reports that some process currently keeps the display
+	// from sleeping, as video players, calls and slide shows do.
+	DisplayHeldAwake bool
+}
+
 type AppInfo struct {
 	ID   string
 	Name string

@@ -34,7 +34,7 @@ Go 能做完这个产品的绝大部分：分批、调度、解析、存储、�
 | 8 | 从分段解出单帧为 JPEG | 缩略图、帧条 | `Media.DecodeFrame(s)` | macOS / Windows 原生解码已实现；legacy JPEG 兼容 |
 | 9 | 把多帧合成为 mp4 | timelapse | `Media.EncodeVideo` | 未实现；录制帧段追加不等于 timelapse 合成 |
 | 10 | 探测分段的帧数与尺寸、可读性 | 崩溃恢复 | `Media.ProbeSegment` | macOS / Windows 已实现 |
-| 11 | 读取系统空闲秒数 | 空闲判定 | 端口待决定 | 未实现，录制行该字段为 NULL |
+| 11 | 读取系统空闲秒数 | 空闲判定 | `System` 可选 `InputIdleReporter` | macOS 已实现；Windows / Linux 未接入，该字段为 NULL，见 [空闲采样决策](decisions/recording-idle-sampling.md) |
 | 12 | 解析调用时的系统主显示器 | 捕获目标 | `Capture.Capture`（内部） | macOS / Windows 已实现 |
 | 13 | 最前方可见应用标识 | 隐私屏蔽判定 | `Capture` 内部 / `System.FrontmostApplication` | Capture 内部已实现；公共 System 查询两平台均返回不可用 |
 | 14 | 已安装应用列表 | 隐私名单选择器 | `System.InstalledApplications` / 可选 `ApplicationLister` | macOS / Windows 经 System 实现；Linux 经 `ApplicationLister` 读取 XDG desktop entry；Windows 从当前用户/机器、32/64 位 App Paths 与 Uninstall 注册表枚举，去重规则见 [应用身份解析](decisions/recording-application-picker.md) |
@@ -157,7 +157,7 @@ macOS 是当前主线，Windows 与 Linux 是已排期的一等发布目标。�
 | 显示器枚举（第 4 项） | System 返回 ErrCapabilityUnavailable | 已实现 | Capture 内部选主屏不依赖公共枚举 |
 | 自启（第 17 项） | SMAppService 已实现 | Run 键已实现 | DB 保存用户意图，OS 应用为尽力执行，失败不回滚保存 |
 | 激活策略（第 18 项） | AppKit 同步应用并确认 | 保存请求策略，窗口由 app 管理 | Dock 偏好与窗口可见性分别建模 |
-| 空闲采样（第 11 项） | 未实现 | 未实现 | recorder 两条路径均写 NULL，生产空闲短路不生效；端口须先决策 |
+| 空闲采样（第 11 项） | HID 空闲时长与显示器唤醒标志（System ABI 1.10） | 未接入，写 NULL | macOS 有匿名原生 smoke 与 Go 夹具，真实离席未验证；Windows 缺可确认的显示器唤醒信号，空闲短路不生效 |
 | 通知（第 20 项） | UNUserNotificationCenter 投递 / 排程 / 取消已实现 | C++/WinRT toast 身份 / 排程 / 取消已实现 | 两平台于 10-13 用户确认已验收（未附逐项记录）；能力与授权分别查询，点击唤回未实现 |
 
 **Linux（2026-12-03）**：只适用 GNOME Shell 46 用户会话，细节见 [Linux 截图决策 §7–§8](decisions/recording-screen-capture-linux.md#7-决策gnome-46-wayland-配套扩展离散截图试点)。

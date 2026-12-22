@@ -99,6 +99,14 @@ type NotificationAvailability interface {
 	NotificationsAvailable() bool
 }
 
+// InputIdleReporter is an optional System capability that reports how long the
+// user has left the keyboard and pointer alone. It is called once per captured
+// frame off the main thread, so it must be quick and must not prompt. The
+// adapter reports both facts and draws no conclusion from them.
+type InputIdleReporter interface {
+	InputIdle() (InputIdle, error)
+}
+
 // Relauncher is an optional System capability: it re-launches the app after the
 // current process has exited. A System adapter opts in by implementing it; the
 // app layer type-asserts and degrades to a plain quit when it is absent.

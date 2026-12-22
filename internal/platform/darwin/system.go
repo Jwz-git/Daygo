@@ -25,6 +25,15 @@ func (*System) LoginItemLaunch() ([]string, bool) { return loginItemLaunch() }
 
 func (*System) NotificationsAvailable() bool { return notificationsAvailable() }
 
+// InputIdle implements platform.InputIdleReporter.
+func (*System) InputIdle() (platform.InputIdle, error) {
+	seconds, held, err := queryInputIdle()
+	if err != nil {
+		return platform.InputIdle{}, err
+	}
+	return platform.InputIdle{Duration: time.Duration(seconds * float64(time.Second)), DisplayHeldAwake: held}, nil
+}
+
 func NewSystem() *System {
 	s := &System{events: make(chan platform.SystemEvent, 32)}
 	_ = s.start()

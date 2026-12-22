@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import CoreGraphics
+import IOKit.pwr_mgt
 import ServiceManagement
 import WebKit
 
@@ -233,6 +234,28 @@ func dg_activation_policy_set(_ policy: UInt32) -> Int32 {
     }
     if Thread.isMainThread { return MainActor.assumeIsolated { apply() } }
     return DispatchQueue.main.sync { MainActor.assumeIsolated { apply() } }
+}
+
+@_cdecl("dg_input_idle_query")
+func dg_input_idle_query(
+    _ outIdleSeconds: UnsafeMutablePointer<Double>?,
+    _ outDisplayHeldAwake: UnsafeMutablePointer<UInt32>?
+) -> Int32 {
+    guard let outIdleSeconds, let outDisplayHeldAwake,
+          // kCGAnyInputEventType, which Swift does not import.
+          let anyInput = CGEventType(rawValue: ~0) else { return -1 }
+    // The HID state sees only hardware input; the combined session state would
+    // also count events other software posts.
+    let idle = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: anyInput)
+    guard idle.isFinite, idle >= 0 else { return -2 }
+    var status: Unmanaged<CFDictionary>?
+    guard IOPMCopyAssertionsStatus(&status) == kIOReturnSuccess,
+          let levels = status?.takeRetainedValue() as? [String: Int],
+          // The aggregate also covers the legacy NoDisplaySleepAssertion type.
+          let displayLevel = levels[kIOPMAssertPreventUserIdleDisplaySleep] else { return -3 }
+    outIdleSeconds.pointee = idle
+    outDisplayHeldAwake.pointee = displayLevel > 0 ? 1 : 0
+    return 0
 }
 
 @_cdecl("dg_screen_recording_permission_query")

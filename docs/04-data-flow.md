@@ -84,13 +84,12 @@ DXGI 为主路径。无论哪条原生路径，Go 侧都只接收一个 `Capture
 
 这与"UI 层的无操作提示"是两套无关机制，不要混用同一份数据。
 
-系统 API：**待定设计**。
-当前未接入真实空闲采样，`idle_seconds_at_capture` 为 NULL；空闲短路夹具通过不表示实际录制已产生空闲信号。
+macOS 由 `System` 的可选能力 `InputIdleReporter` 提供两个信号：距上次硬件输入的时长，以及是否有进程
+正在阻止显示器休眠。后者为真时（看视频、开会、放映）没有输入不代表离席，同样写 NULL；读取失败也写 NULL。
+Windows 与 Linux 尚未接入，仍写 NULL，纯空闲批次照常走分析。候选、判错代价与边界见
+[空闲采样决策](decisions/recording-idle-sampling.md)。
 
-2026-10-13 复核：recorder 的分段与 legacy 路径均向 `CaptureStore.Begin` 传 nil；
-`DetectIdle` 的样本可用率检查因此返回 false，生产纯空闲批次仍走常规分析。
-离席后的调用量与统计误差未量化，不能用上述目标流程图证明已经节省 token。
-后续采样须先决策端口，再验证离席、阅读、视频及不可用信号，见
+离席后的实际调用量与统计误差未量化，不能用上述目标流程图证明已经节省 token，见
 [09 AUD-01](09-roadmap.md#912-当前不足与改进清单)。
 
 ### 4.1.5 睡眠 / 唤醒 / 锁屏

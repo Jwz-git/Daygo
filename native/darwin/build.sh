@@ -38,6 +38,7 @@ for arch in arm64 x86_64; do
     -framework VideoToolbox \
     -framework WebKit \
     -framework SwiftUI \
+    -framework IOKit \
     "${SOURCES[@]}" \
     -o "$archive"
   ARCHIVES+=("$archive")

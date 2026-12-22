@@ -31,6 +31,20 @@ type System struct {
 	cancelErr        error
 	statusPanel      platform.StatusPanelSnapshot
 	statusPanelCalls int
+	inputIdle        platform.InputIdle
+}
+
+// SetInputIdle scripts the next InputIdle readings.
+func (s *System) SetInputIdle(idle platform.InputIdle) {
+	s.mu.Lock()
+	s.inputIdle = idle
+	s.mu.Unlock()
+}
+
+func (s *System) InputIdle() (platform.InputIdle, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.inputIdle, nil
 }
 
 func (*System) NotificationsAvailable() bool { return true }

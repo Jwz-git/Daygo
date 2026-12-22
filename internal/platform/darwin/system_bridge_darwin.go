@@ -4,7 +4,7 @@ package darwin
 
 /*
 #cgo CFLAGS: -I${SRCDIR}/../../../native/include
-#cgo LDFLAGS: -L${SRCDIR}/../../../build/native/darwin/universal -ldaygo_capture -framework Foundation -framework AppKit -framework ServiceManagement -framework WebKit -framework SwiftUI
+#cgo LDFLAGS: -L${SRCDIR}/../../../build/native/darwin/universal -ldaygo_capture -framework Foundation -framework AppKit -framework ServiceManagement -framework WebKit -framework SwiftUI -framework IOKit
 #include <stdlib.h>
 #include "daygo_system.h"
 #include "daygo_status_item.h"
@@ -60,6 +60,15 @@ func loginItemLaunch() ([]string, bool) {
 	return strings.Fields(C.GoString(p)), true
 }
 func systemStop() { C.dg_system_stop() }
+
+func queryInputIdle() (seconds float64, displayHeldAwake bool, err error) {
+	var idle C.double
+	var held C.uint32_t
+	if code := C.dg_input_idle_query(&idle, &held); code != 0 {
+		return 0, false, fmt.Errorf("input idle ABI failed: %d", int32(code))
+	}
+	return float64(idle), held != 0, nil
+}
 
 func relaunch() error {
 	if code := C.dg_relaunch(); code != 0 {

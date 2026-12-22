@@ -22,13 +22,15 @@ type testStore struct {
 	next, commits, blocked int
 	abandons               int
 	relativePaths          []string
+	idleSeconds            []*int
 	segmentSizes           map[string]int64
 }
 
-func (s *testStore) Begin(_ context.Context, relativePath string, _ int, _ time.Time, _ *int, _, _ int, _ bool) (int64, error) {
+func (s *testStore) Begin(_ context.Context, relativePath string, _ int, _ time.Time, idle *int, _, _ int, _ bool) (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.next++
+	s.idleSeconds = append(s.idleSeconds, idle)
 	s.relativePaths = append(s.relativePaths, relativePath)
 	return int64(s.next), nil
 }
@@ -485,6 +487,63 @@ func TestRecorderAccountsForFinalizedRolloverSize(t *testing.T) {
 	if got := store.segmentSizes[rolled]; got != 97 {
 		t.Fatalf("accounted %d bytes for finalized 97-byte segment", got)
 	}
+}
+
+// A frame stores idle seconds only when they say something about the user being
+// away. NULL ("unknown") and 0 ("just active") must stay distinct, on both the
+// segment and the single-image path.
+func TestRecorderStoresIdleSample(t *testing.T) {
+	seconds := func(n int) *int { return &n }
+	sample := func(idle platform.InputIdle, err error) func() (platform.InputIdle, error) {
+		return func() (platform.InputIdle, error) { return idle, err }
+	}
+	for _, tc := range []struct {
+		name string
+		read func() (platform.InputIdle, error)
+		want *int
+	}{
+		{"away", sample(platform.InputIdle{Duration: 754*time.Second + 900*time.Millisecond}, nil), seconds(754)},
+		{"active", sample(platform.InputIdle{Duration: 300 * time.Millisecond}, nil), seconds(0)},
+		{"watching video", sample(platform.InputIdle{Duration: 754 * time.Second, DisplayHeldAwake: true}, nil), nil},
+		{"active during video", sample(platform.InputIdle{Duration: time.Second, DisplayHeldAwake: true}, nil), nil},
+		{"query failed", sample(platform.InputIdle{Duration: 754 * time.Second}, errors.New("fixture: unavailable")), nil},
+		{"negative reading", sample(platform.InputIdle{Duration: -time.Second}, nil), nil},
+		{"no platform support", nil, nil},
+	} {
+		for _, path := range []struct {
+			name    string
+			capture platform.Capture
+		}{{"segment", fake.NewSegmentCapture()}, {"single image", fake.NewCapture()}} {
+			t.Run(tc.name+"/"+path.name, func(t *testing.T) {
+				store := &testStore{}
+				r, err := New(Config{
+					Capture: path.capture, Store: store, Directory: t.TempDir(), InputIdle: tc.read,
+					Settings: settings.Snapshot{CaptureIntervalSeconds: 10, CaptureHeightPixels: 18},
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				r.state = StateCapturing
+				if err := r.capture(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+				if len(store.idleSeconds) != 1 {
+					t.Fatalf("stored %d frames, want 1", len(store.idleSeconds))
+				}
+				got := store.idleSeconds[0]
+				if (got == nil) != (tc.want == nil) || got != nil && *got != *tc.want {
+					t.Fatalf("idle seconds = %v, want %v", deref(got), deref(tc.want))
+				}
+			})
+		}
+	}
+}
+
+func deref(n *int) any {
+	if n == nil {
+		return "NULL"
+	}
+	return *n
 }
 
 // flakyAccounting fails AmortizeSegment for one segment a fixed number of times.

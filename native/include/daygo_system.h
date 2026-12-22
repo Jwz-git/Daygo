@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 #define DG_SYSTEM_ABI_MAJOR 1u
-#define DG_SYSTEM_ABI_MINOR 9u
+#define DG_SYSTEM_ABI_MINOR 10u
 typedef void (*dg_system_event_callback_v1)(uint32_t kind, int64_t at_unix_ns, void *user_data);
 enum { DG_SYSTEM_SLEEP=1, DG_SYSTEM_WAKE=2, DG_SYSTEM_SCREEN_LOCKED=3, DG_SYSTEM_SCREEN_UNLOCKED=4, DG_SYSTEM_SCREENSAVER_START=5, DG_SYSTEM_SCREENSAVER_STOP=6, DG_SYSTEM_DISPLAYS_CHANGED=7, DG_SYSTEM_APPLICATION_ACTIVATED=8, DG_SYSTEM_APPLICATION_HIDDEN=9, DG_SYSTEM_APPLICATION_UNHIDDEN=10, DG_SYSTEM_SHUTDOWN=11 };
 /* macOS main window's red close button, distinct from Hide and Quit. */
@@ -52,6 +52,11 @@ void dg_main_window_attach(void *window);
 /* Called on the app thread right before closing a reclaimed NSWindow so
    native mouse-event retains and WebKit handlers cannot leak the window. */
 void dg_main_window_prepare_release(void *window);
+/* Seconds since the last hardware keyboard, pointer or tablet event (synthetic
+   events do not count), and whether any process holds a display-sleep assertion
+   (1) or not (0). Callable from any thread; never prompts. Returns 0, or
+   negative with both outputs untouched. */
+int32_t dg_input_idle_query(double *out_idle_seconds, uint32_t *out_display_held_awake);
 #endif
 /* Registers (enabled != 0) or unregisters (enabled == 0) the app as a login
    item. Returns 0 on success, negative on failure (e.g. unsigned bundle), and

@@ -16,6 +16,7 @@
 [图片存储流水线](../decisions/recording-image-storage.md)、
 [HEVC 分段](../decisions/recording-frame-segments-hevc.md)、
 [开机自启方案](../decisions/recording-launch-at-login.md)、
+[空闲采样](../decisions/recording-idle-sampling.md)、
 [生命周期退出模型](../decisions/lifecycle-quit-model.md)、
 [07 §7.2](../07-privacy-security.md#72-捕获侧的两层保护)。
 实机矩阵：[08 §8.6.2 MC](../08-testing-strategy.md#862-mc真实-macos-捕获矩阵)、
@@ -39,6 +40,7 @@
 | Linux 关窗恢复 | 关窗隐藏窗口、录制继续；Wails SystemTray 提供图标、「打开 Daygo」与退出，文案沿用九语言状态栏资源，见 [Linux 决策 §8](../decisions/recording-screen-capture-linux.md#8-决策linux-关窗恢复入口wails-systemtray)。GNOME 需 AppIndicator 扩展，否则关窗后无恢复入口 | 菜单夹具 `TestResidentTrayLocaleUpdateKeepsRecoveryItems`（需 `daygo_desktop,server` 标签，不在 `gate.sh` 内）12-03 在 macOS 通过；真实托盘关窗重开、语言切换与退出收尾经 12-16 用户确认 |
 | 捕获服务不可用 | 平台权限查询失败（如 Linux 扩展未启用）时，`GetRecordingState` 仍返回 recorder 状态与所有权，`permission=unknown` 并附脱敏 `reason`；前端录制控件显示「服务不可用」，点击弹出说明与「重新检查」，`capture_unsupported` 时附 GNOME 扩展启用提示；store 拒绝开始 / 恢复，重新查询成功后恢复。与缺帧告警同时出现时以服务不可用为准，缺帧告警暂不显示 | Go 绑定夹具与前端 store / SSR 组件夹具（含两者同时出现的优先级）；真实 Wails 呈现未验证 |
 | recorder 状态机 | `idle → starting → capturing`，`paused` 可自动恢复。单图先写 pending，暂停时放弃在途单图。分段帧在追加成功后登记并幂等提交，入库有独立 10 秒预算。Windows 同步追加成功时保留与停止请求重叠的帧。连续失败保持 `capturing` 并按间隔重试，`GetRecordingState.reason` 只含稳定错误码 / 类别。系统暂停与在途追加串行收尾，收尾失败保留活跃路径、阻止自动恢复、手动 Resume 可重试；停止时收尾失败，再次开始会先重试收尾，成功才启动。滚动关闭的旧分段记账失败不影响捕获、停止与再次启动，在下一帧或收尾时重试。唤醒 5 秒、解锁 0.5 秒恢复 | 原状态机经用户确认。停止后重试收尾与滚动记账重试只有匿名 Go 夹具，未做真实数据库或磁盘故障注入。停止时入库有普通帧、脱敏帧与 SQLite 夹具，Windows 实测见下。未验证长时间磁盘阻塞或 WC-8 长时观察 |
+| 空闲采样（AUD-01） | macOS 每帧截图前经 `InputIdleReporter` 取距上次硬件输入的时长，分段与单图路径都写入 `idle_seconds_at_capture`；显示器被其他应用保持唤醒、读取失败或平台不支持时写 NULL。判定规则在 [04 §4.4](../04-data-flow.md#44-空闲判定)，取舍与误判边界见 [决策](../decisions/recording-idle-sampling.md) | Go 夹具覆盖取值、判定与 LLM 调用次数，macOS 匿名原生 smoke 覆盖两项信号。真实离席 12 分钟以上、真实播放器与会议软件未验证；Windows / Linux 仍写 NULL |
 | 缺帧看门狗（AUD-02） | 独立监控 `capturing`；以进入该状态或帧提交的较晚时间为起点，超过当前间隔 5 倍后发一次 `recording:warning`，`GetRecordingState.warning` 可读；帧提交或离开该状态清除，状态栏与 macOS 面板复用现有警告样式；WebView 订阅 `recording:warning` 并在带 `lastFrameAtTs` 的状态事件时重读清除，侧栏录制控件与时间线今日视图展示分钟级缺帧告警与「查看诊断」跳转 | 匿名阻塞 Capture / 虚拟时钟、Go 绑定 / 原生呈现入口与前端 store / 边界解析夹具；真实故障注入、连续一天的睡眠 / 锁屏 / 暂停 / 隐私占位回归与真实 Wails WebView 呈现经 12-16 用户确认 |
 | 启动与恢复 | 启动时 `Captures().Reconcile` 先于分析流水线运行：提交已落盘 intent、丢弃缺文件或缺 moov 的残段；`maybeAutoStartRecording` 需捕获所有权、屏幕授权、路由主 Provider 三者齐备；手动停止不跨重启保存（AUD-04，用户决定保持） | 用户确认 |
 | macOS 宿主 | 红叉隐藏窗口与 Dock 运行标记、捕获继续；Dock「退出」、Cmd+Q、状态栏退出走同一收尾后终止；普通退出遇收尾失败默认保留应用，关机 / 注销独立放行且不触发授权自重启；状态栏不可用时保留 Dock 恢复入口；激活策略以主线程读回值判断成功；登录启动推迟首次建窗，红叉隐藏 120 秒后按请求与前端可恢复状态回收窗口（包括可恢复的空闲设置分区，编辑中保留原窗口），确认可回收后清除 Wails 鼠标引用、解除窗口键盘焦点，再拆除 `WKWebView`（System ABI 1.9），请求关闭后清空 Go 缩略图与 favicon 成功缓存，旧请求不可回填内存（并发夹具验证）；页面暂不能回收时上报封闭原因供诊断显示（见 [preferences](preferences.md)）；隐藏期间健康帧不唤醒窗口 | 11-08 关窗 / 退出与 11-20 Wails v3.1.0 宿主有匿名真实宿主回归（见下）；时间线、设置页与焦点回收有匿名宿主测量（见下）。均经 12-16 用户确认；正式安装身份下的真实鼠标关窗、旧 WebContent 退出与持续捕获未验证 |
@@ -47,7 +49,7 @@
 | 测试专用绑定 | `production` 且无 `daygo_test_tools` 时 `CaptureTest`、`OpenCaptureTestFolder`、`ClearHistoryData` 返回 `permission_denied`，`PollSystemEvents` 返回空列表；`VITE_DAYGO_TEST_TOOLS=1` 构建保留测试页 | 三种构建标签下 `internal/app` 测试通过；Windows 构建脚本断言未在 Windows 主机运行，未在已安装正式包上实测 |
 | Windows 录制目录迁移 | 停写、分段收尾后复制到空目录，状态与有效目录持久化，重启续做复制或旧目录清理；recorder 以 `storage_migration` 停止并按原状态恢复，`GetRecordingState.stopCause` 仅在 `idle` 时提供；持写锁宿主按设置代次缓存已校验的媒体根 | 用户确认；11-21 媒体根缓存只有 Go 夹具 |
 
-**未实现**：真实空闲采样（分段与 legacy 路径都写 NULL，AUD-01）；Linux System（nil：系统事件、通知、自启、
+**未实现**：Windows / Linux 空闲采样（写 NULL，AUD-01）；Linux System（nil：系统事件、通知、自启、
 显示器枚举）、Linux 画面级应用排除、GNOME 46 以外的 Linux 捕获（X11、其它 GNOME 版本与桌面）；
 darwin `System.Displays` / `FrontmostApplication` 返回 `ErrCapabilityUnavailable`（无业务消费者）。
 
@@ -82,7 +84,8 @@ internal/storage。recording 协调 System 公共端口，daily 自行交付通�
 
 ## 实现切片与集成
 
-1. 空闲采样：先在 `System` 或 `Capture` 端口落定采样决策（09 §9.8），再按 AUD-01 的输入验证。
+1. 空闲采样：macOS 先做真实离席、静态阅读与视频播放验收；Windows 先在真机确认显示器唤醒信号，
+   再按 [决策](../decisions/recording-idle-sampling.md) 接入（AUD-01）。
 2. 缺帧看门狗：后端、原生状态栏与 WebView 告警呈现已接入，待实机故障注入与连续一天回归验收（AUD-02）。
 3. Linux：GNOME 46 试点先做真实桌面 G-host 验收（关窗十分钟、托盘重开、锁屏 / 睡眠、多屏）；
    System 与其它桌面按 [Linux 截图决策](../decisions/recording-screen-capture-linux.md) 逐项推进。

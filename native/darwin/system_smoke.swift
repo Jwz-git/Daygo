@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import IOKit.pwr_mgt
 import WebKit
 
 private final class ObservedEvents: @unchecked Sendable {
@@ -85,6 +86,33 @@ private final class WorkerCompletion: @unchecked Sendable {
   }
 }
 
+// Holds an anonymous assertion of `type` while reading the display flag.
+private func displayHeldAwake(during type: String) -> UInt32 {
+  var assertion = IOPMAssertionID(0)
+  precondition(IOPMAssertionCreateWithName(type as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
+    "Anonymous idle fixture" as CFString, &assertion) == kIOReturnSuccess)
+  defer { IOPMAssertionRelease(assertion) }
+  var idle = -1.0
+  var held: UInt32 = 99
+  precondition(dg_input_idle_query(&idle, &held) == 0 && idle >= 0 && idle.isFinite)
+  return held
+}
+
+private func smokeInputIdle() {
+  var idle = -1.0
+  var held: UInt32 = 99
+  precondition(dg_input_idle_query(nil, &held) < 0 && dg_input_idle_query(&idle, nil) < 0)
+  precondition(idle == -1 && held == 99, "a rejected query must leave its outputs alone")
+  precondition(dg_input_idle_query(&idle, &held) == 0 && idle >= 0 && idle.isFinite && held <= 1)
+  // Video players use the current type, older ones the legacy type.
+  precondition(displayHeldAwake(during: "PreventUserIdleDisplaySleep") == 1)
+  precondition(displayHeldAwake(during: "NoDisplaySleepAssertion") == 1)
+  // Keeping only the machine awake (downloads, audio) says nothing about the
+  // screen. Compare with the current state: another app may hold the display.
+  precondition(dg_input_idle_query(&idle, &held) == 0)
+  precondition(displayHeldAwake(during: "PreventUserIdleSystemSleep") == held)
+}
+
 @main
 struct SystemSmoke {
   @MainActor static func main() {
@@ -94,6 +122,7 @@ struct SystemSmoke {
     precondition(!isLoginLaunch(nil) && !isLoginLaunch(event))
     event.setParam(NSAppleEventDescriptor(enumCode: OSType(keyAELaunchedAsLogInItem)), forKeyword: AEKeyword(keyAEPropData))
     precondition(isLoginLaunch(event))
+    smokeInputIdle()
     let app = NSApplication.shared
     app.finishLaunching()
     precondition(dg_activation_policy_set(UInt32(DG_ACTIVATION_REGULAR)) == 0)
