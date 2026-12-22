@@ -24,6 +24,6 @@ Secret Service 命令行客户端与 FFmpeg（Linux 分段编码 / 读取，见[
 [CI run 47000275883](https://github.com/Jwz-git/Daygo/actions/runs/47000275883)（`8f75d38`）
 已在 amd64 / arm64 分别完成真实构建、校验和检查、系统安装、动态依赖检查和卸载。
 [新包名 CI](https://github.com/Jwz-git/Daygo/actions/runs/47036264794)（`56198b3`）在两种 Ubuntu 24.04 架构上打包并验证 SHA-256、安装、动态依赖与卸载。
-[`v1.0.0` 发布任务](https://github.com/Jwz-git/Daygo/actions/runs/47297939243)已上传两种架构的 `.deb` 和校验文件。仅上传 `.deb` 的流程通过匿名夹具，待下一次真实 Release 验证。
+仅上传 `.deb` 的流程通过匿名夹具，并在真实 Release 中执行成功：[v1.0.0](https://github.com/Jwz-git/Daygo/actions/runs/47352952525)、[v1.0.1](https://github.com/Jwz-git/Daygo/actions/runs/49706790491)、[v1.0.2](https://github.com/Jwz-git/Daygo/actions/runs/49795579074) 的附件都只含两种架构的 `.deb`，没有校验文件。
 这些检查不覆盖真实桌面启动、捕获、常驻生命周期、钥环或跨版本升级；仍须 G-host / G-native 验收。
 回退时移除 Linux job 与打包入口即可，其他平台发布链和用户数据格式不变。
