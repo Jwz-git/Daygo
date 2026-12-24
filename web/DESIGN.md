@@ -78,6 +78,7 @@ src/interaction.js coalesced chart tooltip updates and content reuse
 src/app.js        timeline window + feature components
 src/charts.js     treemap + sankey geometry (ported)
 src/i18n.js       zh / en copy and formatters
+src/downloads.js  latest GitHub Release asset links
 src/app.css       Daygo tokens + component styles
 src/data.js       anonymous sample day / week
 src/styles.css    site styles

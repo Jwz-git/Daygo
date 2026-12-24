@@ -22,7 +22,7 @@ Entry points outside standard `go test` / `npm test` runs live here, organized b
 | `dev.ps1` | Windows `wails3 dev` launcher; prepares native artifacts and runs `npm install`. | Local Windows development |
 | `dev-linux.sh` | Linux `wails3 dev` launcher; detects GTK4/WebKitGTK 6.0 (or legacy `gtk3`) via `webkit_tag`. | Local Linux development |
 | `build-desktop.sh` | Compiles the macOS / Linux desktop host with `daygo_desktop` (plus `production` and `-ldflags '-s -w'` unless `DAYGO_DEV=1`) after building native prerequisites. `VITE_DAYGO_TEST_TOOLS=1` adds the `daygo_test_tools` tag so an opt-in QA build keeps the Go test-only bindings. A set `DAYGO_VERSION` (plain `[0-9A-Za-z.+-]` only) is stamped into `GetCapabilities.appVersion` via `-X github.com/Jwz-git/Daygo/internal/app.appVersion=…`; unset builds report `0.0.0`. | `Taskfile.yml`, `package-macos.sh` |
-| `build.ps1` | Reproducible `windows/amd64` build (`npm ci`); verifies `Daygo.exe` and `daygo_windows_native.dll`. Pass `-RunSmoke` to run native smoke tests. | `Taskfile.yml`, Windows packaging |
+| `build.ps1` | Reproducible Windows build (`npm ci`; `amd64` by default, `-Arch arm64` on ARM64 hosts); verifies `Daygo.exe` and `daygo_windows_native.dll`. Pass `-RunSmoke` to run native smoke tests. | `Taskfile.yml`, Windows packaging |
 | `build-linux.sh` | Production Linux `wails3 build` wrapper using `npm ci` and `webkit_tag`. | Linux production builds, `package-linux.sh` |
 | `install-gnome-capture.sh` | Packs and installs the GNOME Shell 46 capture extension for the current user and enables it when Shell already knows it; refuses other Shell versions. Never called by builds or packaging. | Manual, Linux ([details](#gnome-46-discrete-capture-extension-experimental)) |
 | `install-linux-desktop.py` | Registers a locally built executable as `io.github.jwz-git.Daygo.desktop` with an absolute-path icon under `${XDG_DATA_HOME:-~/.local/share}`. | Manual, Linux ([details](#linux-application-icon)) |
@@ -33,7 +33,7 @@ Entry points outside standard `go test` / `npm test` runs live here, organized b
 |---|---|---|
 | `package-macos.sh` | macOS packager: bootstrap → `build-desktop.sh` → `Info.plist` metadata → `codesign` → `create-dmg` → optional notarize + staple. Defaults to ad-hoc locally; supports `DAYGO_DEV_SIGN_IDENTITY` (stable self-signed) or `DAYGO_SIGN_IDENTITY` / `DAYGO_NOTARY_PROFILE` (Developer ID). | macOS release packaging |
 | `dev-cert-macos.sh` | Creates a reusable local self-signed code-signing certificate with optional password-protected PKCS#12 export outside the repo. Does not notarize or publish. | Local TCC-stable signing / CI cert setup |
-| `package-windows.ps1` | Windows packager: bootstrap → build EXE + DLLs → sign payloads → compile NSIS (`windows-installer/project.nsi`) → sign installer → write `dist/windows-package.json` SHA-256 manifest. Supports `-InstallScope machine\|user` and `-RunSmoke`. | Windows release packaging |
+| `package-windows.ps1` | Windows packager: bootstrap → build EXE + DLLs → sign payloads → compile NSIS (`windows-installer/project.nsi`) → sign installer → write the SHA-256 manifest (`dist/windows-package.json`, or `dist/windows-package-arm64.json` for ARM64). Supports `-InstallScope machine\|user` and `-RunSmoke`. | Windows release packaging |
 | `windows-installer/project.nsi` | Modern UI 2 NSIS installer (9 languages, optional desktop shortcut, WebView2 & in-use-file guards). Installs `Daygo.exe`, `daygo_windows_native.dll`, and `WinSparkle.dll`; uninstall preserves user data. | `package-windows.ps1` |
 | `package-linux.sh` | Ubuntu 24.04 amd64 / arm64 `.deb` packager: `build-linux.sh` with the release version, then binary, desktop entry, icon and license → `dpkg-deb`. Linux host only; never enables the GNOME extension or starts Daygo. | Release workflow, [Linux package check](../.github/workflows/linux-package-check.yml) ([details](#linux-debian-packages)) |
 | `generate-appcast.py` | Generates dual-platform RSS `appcast.xml` from pre-signed macOS/Windows assets without touching the Ed25519 private key. | Protected GitHub `release` job |
@@ -218,10 +218,10 @@ Run release-candidate packaging on a Windows host with MinGW-w64, Visual Studio 
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-windows.ps1 `
-  -Version 0.1.0 -InstallScope machine -RunSmoke
+  -Version X.Y.Z -InstallScope machine -RunSmoke
 ```
 
-- **Signing**: Optional locally (`DAYGO_WIN_CERT_FILE` / `DAYGO_WIN_CERT_PASSWORD` or `DAYGO_WIN_CERT_THUMBPRINT`). When configured, `Daygo.exe`, `daygo_windows_native.dll`, and `WinSparkle.dll` are signed before NSIS packaging, then the installer is signed and `dist/windows-package.json` records SHA-256 digests.
+- **Signing**: Optional locally (`DAYGO_WIN_CERT_FILE` / `DAYGO_WIN_CERT_PASSWORD` or `DAYGO_WIN_CERT_THUMBPRINT`). When configured, `Daygo.exe`, `daygo_windows_native.dll`, and `WinSparkle.dll` are signed before NSIS packaging, then the installer is signed and the manifest records SHA-256 digests.
 - **Installer behavior**: Follows Windows UI language across the 9 supported locales (`windows-installer/languages.nsh`, fallback English). Desktop shortcuts are opt-in on new installs and preserved on upgrade; `/S` creates only the Start menu shortcut. Machine-scope installs never launch Daygo from an elevated token.
 - **Silent exit codes & `/DAYGO_UPDATE`**: `10` (required files in use/inaccessible), `20` (WebView2 unavailable after bootstrap), `30` (missing update target), `64`/`65` (Wails OS/arch checks). Setup never force-kills the resident agent; `/DAYGO_UPDATE` waits up to 30 seconds for EXE/DLL release and resolves existing install location (via trailing `/D=` or registry `InstallLocation` / legacy `DisplayIcon`). Launch/UAC failures restore previously active recording.
 - **Fixture checks without a full release build**:
@@ -255,7 +255,7 @@ Run `python3 scripts/test-linux-package.py` for anonymous package-layout checks 
    | `DAYGO_DEV_CERT_P12_PASSWORD` | macOS packaging | Nonempty password for that P12. |
    | `SPARKLE_ED25519_PRIVATE_KEY` | Stable-release appcast | Existing signing key matching the public key embedded in the applications. |
 
-3. Publish a GitHub Release with a tag such as `v0.7.0` (exactly `vX.Y.Z`). Saving a draft or only pushing a tag does not match this workflow's `release: published` trigger. A prerelease uses the same numeric tag format and skips appcast generation.
+3. Publish a GitHub Release whose tag is exactly `vX.Y.Z`. Saving a draft or only pushing a tag does not match this workflow's `release: published` trigger. A prerelease uses the same numeric tag format and skips appcast generation.
 4. Inspect **Actions → Build release installers**. If the `release` environment requires approval, approve its pending jobs. Current tags upload `Daygo-X.Y.Z-universal.dmg`, `Daygo-X.Y.Z-amd64-installer.exe`, `Daygo-X.Y.Z-arm64-installer.exe`, and both `Daygo-X.Y.Z-ubuntu-24.04-<arch>.deb` packages. The Linux job checks package metadata, installation, dynamic dependencies and removal before upload. An older tag uses its original target architectures and filenames.
 5. For a stable release, verify that `appcast.xml` is also attached. The shared feed references the Universal DMG and selects the Windows payload by process architecture. Verify upgrades from shipped macOS Apple Silicon and Windows x64 installers, and from the first Windows ARM64 release to a later build.
 
@@ -269,4 +269,4 @@ To recover a failed build, cover a missed release event or promote a prerelease,
 
 - **Prefixes**: `dev-*` runs `wails3 dev`; `build-*` builds a desktop binary; `package-*` produces signed/distributable installers (`*.sh` on Unix/macOS, `*.ps1` on Windows).
 - **Strict mode & CWD independence**: Bash scripts use `set -euo pipefail` and anchor at `cd "$(dirname "$0")/.."`; PowerShell scripts use `Set-StrictMode -Version Latest`, `$ErrorActionPreference = 'Stop'`, and `$PSScriptRoot`. Python scripts stay stdlib-only.
-- **Placement**: Keep one-off scripts in `.tmp/` or system temp (never commit them). Reusable diagnostics belong in `scripts/probe/<topic>.{go,sh}`, not at `scripts/` root. Add a script only when orchestrating multiple tools in a fixed order, shared across callers, or encapsulating host checks.
+- **Placement**: Keep one-off scripts in `.tmp/` or system temp (never commit them). Reusable diagnostics such as `sample-memory.py` live here and need a row in the inventory above. Add a script only when orchestrating multiple tools in a fixed order, shared across callers, or encapsulating host checks.
