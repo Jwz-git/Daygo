@@ -3,8 +3,7 @@
 > **状态：已决定并实现。** 捕获是 Go 驱动的离散单次截图，不使用持续录屏流。macOS 用
 > ScreenCaptureKit `SCScreenshotManager.captureImage`（本文 §6）；Windows 见
 > [Windows 截图实现与限制](recording-screen-capture-windows.md)；Linux 的 GNOME 46 试点见
-> [Linux 决策](recording-screen-capture-linux.md)。本文合并了原「单次调用契约与原生 ABI」和
-> 「v2：macOS 实现与上层调用」两份记录。
+> [Linux 决策](recording-screen-capture-linux.md)。
 >
 > C ABI 的布局、常量与导出符号以 [`native/include/daygo_capture.h`](../../native/include/daygo_capture.h)
 > 为准；Go 端口与请求校验以 [`internal/platform`](../../internal/platform) 为准，语义见
@@ -32,8 +31,8 @@ Go recorder
 | 调度 | Go 拥有 timer / worker | 间隔、暂停、恢复和重试是产品逻辑 |
 | Go 端口 | `Capture(ctx, request) (result, error)` | 与“一次调用、一帧”一致 |
 | 截图目标 | 每次调用时的系统主显示器 | 没有显示器枚举、选择、光标跟随或跨屏状态 |
-| ABI | 同步 C 函数，无 handle、回调、poll、ack 或原生状态机 | 崩溃与重启后由 Go 重新下发即可恢复 |
-| 像素交接 | 原生层写入调用方给定的录制目录或输出路径 | 捕获路径上像素不进入 Go / cgo |
+| 原生 ABI | macOS / Windows 截图使用同步 C 函数，Go 控制定时与生命周期 | 截图原语不维护持续采集会话，编码器可跨调用持有活跃段 |
+| 像素交接 | macOS / Windows 原生层直接写文件。Linux 的 GNOME 扩展经 D-Bus 返回 PNG，Go 适配器负责缩放与写段 | 隔离平台细节，业务层只接收引用与元数据 |
 | 交付：分段模式 | 生产 recorder 在 Capture 实现 `SegmentCloser` 时使用：追加到活跃分段，按 `(segment_rel_path, frame_index)` 寻址；编码器由平台按能力选择 | 见 [HEVC 帧段](recording-frame-segments-hevc.md)、[Windows](recording-windows-segment-codec.md) / [Linux](recording-linux-segment-codec.md) 编码决策 |
 | 交付：单图模式 | `CaptureTest` 与不支持分段的实现：原子发布一张 JPEG，质量由请求给出 | 保留为联调与回退路径 |
 | 崩溃恢复 | Go 的 pending 记录与分段 / staging 对账 | 可靠性归 SQLite 唯一写入方，原生层不复制日志 |
@@ -88,7 +87,7 @@ API 生成可能泄漏的图片。Go 侧的前台观察只能用于 UI 和调度
 端口签名与请求 / 结果结构体见 `internal/platform`。每次调用前，上层准备一份完整、不可变的
 请求快照：
 
-- 单图模式：`OutputPath` 是 Go storage 分配的绝对 `.jpg` / `.jpeg` 路径，父目录已存在、目标尚不存在；
+- 单图模式：`OutputPath` 是 Go recorder 分配的绝对 `.jpg` / `.jpeg` 路径，父目录已存在、目标尚不存在；
   分段模式：`SegmentDirectory` 是绝对录制根目录。平台层不拼接业务目录；
 - `ImageFormat` 只允许 `CaptureImageJPEG`；原生层不根据路径后缀猜格式；
 - `BlockedApplicationIDs` 是本次所需的完整不透明 ID 集合（macOS 为 bundle identifier）；
@@ -99,20 +98,19 @@ API 生成可能泄漏的图片。Go 侧的前台观察只能用于 UI 和调度
 | `Outcome` | error | 单图模式 | 分段模式 | 上层动作 |
 |---|---:|---|---|---|
 | `written` | `nil` | 完整 JPEG 已在 `OutputPath` | 返回 `SegmentPath` / `FrameIndex` | 校验元数据，幂等入库 |
-| `blocked` | `nil` | 无文件 | 已追加脱敏占位帧 | 记录脱敏诊断；不计为原生失败，不绕过屏蔽重试 |
+| `blocked` | `nil` | 无文件 | 应追加脱敏占位帧，macOS 复查命中有例外（§6.2） | 记录脱敏诊断；不计为原生失败，不绕过屏蔽重试 |
 
 ### 3.1 调用不变量
 
 1. 同一个调用只对应一个请求；`written` 的单图结果就是请求路径，且是完整、可解码的 JPEG；
-2. 单图模式 `blocked` 时最终路径和临时文件都不存在；
-3. error 非 nil 时单图最终路径不存在，原生层尽力删除本次临时文件；
-4. 原生层从不覆盖已有最终文件，路径已存在映射为 `io`；
-5. 调用期间输入为借用内存，函数返回后原生层不保留任何 Go 指针；
-6. 同一个 recorder 最多一个在途调用；不同调用之间没有会话状态；
-7. 截图成功后 Go 再次检查 recorder generation；调用期间发生暂停或关闭时，过期结果不写入业务数据；
+2. 单图模式返回 `blocked` 时，适配器不创建文件。旧 recorder 随后自行写入占位图；
+3. 出错时尽力清理本次未完成的文件，不破坏原有文件；
+4. 原生层不覆盖已有目标，路径已存在映射为 `io`；
+5. 原生层只在调用期间借用输入，返回后不保留 Go 指针；
+6. 同一个 recorder 最多一个在途调用，单次截图不维护持续捕获会话；
+7. 旧单图返回时若 recorder 已暂停则移除结果并放弃意图。分段已返回的帧引用继续入库；
 8. 图片内容、窗口标题、应用标题、路径和屏蔽 ID 不得进入错误、日志或指标；
-9. `CapturedAt` 是采集时间；平台不给时间戳时取系统截图调用开始与完成墙钟的中点，不用 Go 收到
-   返回值的时间。
+9. 分段路径使用适配器返回的 `CapturedAt`，旧单图登记使用调用前的 recorder 时间。
 
 分段模式的追加、入库预算与收尾语义见 [05 §5.7.3](../05-interface-contract.md#573-截图文件交付与恢复)。
 
@@ -124,8 +122,8 @@ C ABI 是同步调用，不能持有 Go `context.Context`。Go wrapper 按以下
 2. 有 deadline 时传剩余毫秒作 `timeout_ms`，无 deadline 默认 10 秒，原生最长接受 60 秒；
 3. 超时时原生层原子撤销本次发布权限、取消平台任务，只删除确由本次调用发布的文件；已提交给系统的
    异步回调可能短暂排空，但只持有复制后的值，不能在 ABI 返回后发布文件或写调用方输出指针；
-4. 进入 cgo 后的显式取消不能中断同步调用；wrapper 等原生返回后优先返回 `ctx.Err()`，单图结果已
-   发布时删除它；
+4. 进入 cgo 后显式取消不能中断同步调用。单图按取消路径清理，分段追加后的取消处理有平台差异，
+   见 [05 §5.7.3](../05-interface-contract.md#573-截图文件交付与恢复)；
 5. recorder 不把 cgo 调用放进失去所有者的 goroutine。
 
 ### 3.3 错误分类
@@ -161,21 +159,16 @@ C ABI 是同步调用，不能持有 Go `context.Context`。Go wrapper 按以下
 
 ### 4.2 Go 侧事务边界与恢复
 
-截图文件与 SQLite 不能共用一个原子事务，上层用 pending 状态协调：
+旧单图路径见 [`captureLegacy`](../../internal/recorder/recorder.go)。捕获所有者先分配 staging 路径，
+在数据库登记 `pending` 后调用 Capture，文件写入和 SQLite 提交分开执行。
 
-```text
-1. recorder 确认本实例持有捕获所有者锁
-2. storage 创建 pending 记录并分配唯一绝对 OutputPath（staging 目录）
-3. recorder 读取本次完整设置快照并调用 Capture
-4a. written：校验文件与结果 → 幂等写 screenshots → 清除 pending
-4b. blocked：不期待文件 → 记录安全诊断 → 清除 pending
-4c. error：确认没有可接受结果 → 保留或标记 pending，按错误分类恢复 / 重试
-5. 启动时只对账 storage 已登记的 pending 路径，不扫描和接纳未知文件
-```
+- `written` 时读取最终文件大小并提交。若返回时已暂停，则删除结果并放弃意图。
+- `blocked` 时由 recorder 写占位 JPEG，再调用 `MarkBlocked` 和 `Commit`。旧路径 Begin 传入
+  `redacted=false`，`MarkBlocked` 只改状态。占位图和数据库脱敏标记的一致性须单独验证。
+- 捕获报错时尝试 `Abandon`。成功提交后，意图转为 `committed`，截图按路径与帧号去重。
 
-启动对账：pending + 完整最终文件则验证后补交；pending + `.partial` 则删除临时文件；pending + 无文件
-则标记未完成；无 pending 的孤儿文件隔离或删除，不猜测采集时间；已提交的行按 capture ID / 路径
-幂等，不重复插入。分段模式的缺文件 / 缺 moov 对账见 05 §5.7.3。
+启动对账只从已登记的 `pending` 意图补交非空最终文件，不把 `.partial` 当成结果，也不推测未知文件的采集时间。
+`blocked` 中断窗口、分段追加后的登记顺序及清理保护见 [04 §4.1.6](../04-data-flow.md#416-崩溃恢复)。
 
 ## 5. C ABI
 
@@ -210,17 +203,25 @@ C ABI 是同步调用，不能持有 Go `context.Context`。Go wrapper 按以下
 
 ### 6.2 隐私双保护
 
-屏蔽名单为空时不查询前台应用。名单非空时：
+屏蔽名单为空时不查询前台应用。名单非空时，单图和分段共用的截图函数执行以下检查。
 
 1. 截图内容枚举前检查一次最前方可见应用；
 2. `SCShareableContent` 返回后、创建 filter 前再检查一次；
 3. 任一次命中都返回 `blocked`，不调用截图 API；
 4. 未命中时把名单对应的 `SCRunningApplication` 放进 `SCContentFilter(excludingApplications:)`。
 
-前台识别使用 WindowServer 的有序可见窗口列表取得 PID，再用 Security framework 读取签名 identifier，
-不依赖 AppKit MainActor，因此 CLI smoke 与 Wails 宿主都能调用；无法取得可靠标识时返回
-`privacy_unsupported`。这缩小但不能消除“最终检查后切换前台”的竞态，因此真机矩阵必须覆盖快速切换、
-后台窗口、多空间、多屏和系统窗口。
+[前台识别](../../native/darwin/Sources/Screenshot.swift)按 WindowServer 顺序遍历可见的普通窗口（layer 0），
+用第一个能解析出非空 `bundleIdentifier` 的应用与名单比较，身份规则见[应用身份解析](recording-application-picker.md)。
+一个窗口缺 PID 或标识时会继续向后查找，全部找不到才返回 `privacy_unsupported`。
+因此真机验证应包含最前窗口标识不可用、快速切换前台、后台窗口、多空间、多屏与系统窗口。
+最后一次检查后仍有切换前台的竞态。
+
+**分段路径的占位帧缺口。** [`dg_frame_append`](../../native/darwin/Sources/CaptureABI.swift) 在进入上述函数前还检查一次前台。
+此时命中会直接追加占位帧。若此时未命中，进入截图函数后才命中，Swift 经 `writeFailure(.blocked)` 返回
+`DG_CAPTURE_BLOCKED`，没有追加帧或填充结果。[Go 桥](../../internal/platform/darwin/bridge_darwin.go)仍按 `CaptureBlocked`
+返回，空路径和零尺寸会被 [`CaptureRepo.Begin`](../../internal/storage/captures.go) 拒绝。该路径不会采集被屏蔽画面，
+但不能满足每次命中都有占位帧的要求。以上为代码核对，尚无真机复现记录。复核 MC-8 时应在进入分段调用后切换前台，
+逐次比对返回码、段内帧号和数据库中的 `redacted` 标记。
 
 ### 6.3 权限与身份
 
@@ -232,7 +233,7 @@ C ABI 是同步调用，不能持有 Go `context.Context`。Go wrapper 按以下
 ### 6.4 构建与装配
 
 `native/darwin/build.sh` 分别编译 arm64 与 x86_64，再用 `lipo` 生成
-`build/native/darwin/universal/libdaygo_capture.a`；Wails 构建经 Darwin `preBuildHooks` 调用该脚本。
+`build/native/darwin/universal/libdaygo_capture.a`，由 `scripts/build-desktop.sh` 自动调用。
 `internal/platform/darwin/bridge_darwin.go` 是 include 头文件并链接静态库与系统框架的 cgo 入口；
 `unavailable_darwin.go` 只服务 `darwin && !cgo`，返回 `unsupported`，使
 `CGO_ENABLED=0 go build ./...` 与 Linux 交叉构建不依赖 macOS 框架。生产调用方向保持

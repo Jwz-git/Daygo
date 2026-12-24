@@ -13,7 +13,6 @@
 [06](../06-native-integration.md)、[屏幕截屏决策](../decisions/recording-screen-capture.md)、
 [Windows 截图实现与限制](../decisions/recording-screen-capture-windows.md)、
 [Linux 截图决策](../decisions/recording-screen-capture-linux.md)、
-[图片存储流水线](../decisions/recording-image-storage.md)、
 [HEVC 分段](../decisions/recording-frame-segments-hevc.md)、
 [开机自启方案](../decisions/recording-launch-at-login.md)、
 [空闲采样](../decisions/recording-idle-sampling.md)、
@@ -24,38 +23,37 @@
 
 ## 当前状态与证据
 
-实现进度：**部分实现**。下表“验证”列中，“用户确认”指截至 2026-12-16 的用户确认验收
-（无逐项记录，见 [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)）。
+实现进度：**部分实现**。除注明外，下表能力均在 [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界) 的用户确认范围内
+（无逐项记录）；第三列只写自动化证据的边界与仍未验证的部分。
 
-| 能力 | 当前实现 | 验证与未验证边界 |
+| 能力 | 当前实现 | 证据边界与未验证 |
 |---|---|---|
-| macOS 捕获与分段 | ScreenCaptureKit 离散单帧截主显示器；`SegmentWriter` 经 VideoToolbox / `AVAssetWriter` 直接追加 HEVC（质量 0.55、关键帧间隔 30、600 帧 / 600 秒或分辨率变化时滚动）；屏蔽应用在前台时写脱敏占位帧；writer 创建 / 滚动 / 收尾在完整 autoreleasepool 内，收尾等待上限 10 秒 | 用户确认；匿名原生内存门禁见下方验证记录。未注入编码器卡死 / 收尾超时 |
-| macOS 读取 | `SegmentReader` 用 `AVAssetReader` 按 `(segment_path, frame_index)` 随机访问，LRU 段缓存、`maxPixelSize` 缩略图，每次读取后 `cancelReading()`；保留 legacy JPEG 直读；AVAsset 载入在缓存锁外 | 用户确认；11-21 锁外载入只有匿名合成媒体夹具 |
-| Windows 捕获与分段 | DXGI / WGC；Media Foundation HEVC → H.264 → 单帧 JPEG 降级，视频按系统能力允许硬编，建流或首帧拒绝时先重试同格式默认配置，Source Reader 按帧读取，单帧命中后停止读取；build 26100+ 用 WGC `SetWindowExclusionList` 排除屏蔽窗口，更旧系统返回 `privacy_unsupported`；无旋转 / 缩放时复用 BGRA；不合成鼠标指针 | 硬编选择与回读见下方 Windows 证据；11-21 BGRA 复用有替身夹具，真实桌面旋转与延迟未验证 |
-| Windows 关窗回收 | 自绘关闭按钮与 Alt+F4 走同一隐藏流程；满 120 秒后，如通知区图标最近更新成功且页面确认可恢复，则关闭 WebView2。可恢复页面含时间线 / 日报 / 周报与空闲设置分区（规则同 macOS，录制目录选择与迁移进行中保留）。托盘打开时按内存快照重建；提前重开取消回收，编辑中保留窗口 | Windows x64 合成帧与隔离库真实桌面实测见下（仅时间线）；设置分区回收只有 Go / 前端夹具与 macOS 宿主短测，未在 Windows 宿主运行；真实安装身份、手动托盘重开及多设备长期使用经 12-16 用户确认 |
-| Windows 系统能力 | 睡眠 / 唤醒 / 锁屏 / 解锁 / 屏保、`WM_DISPLAYCHANGE`、通知区；隐私应用从 App Paths 与 Uninstall 注册表枚举，图标经 `IShellItemImageFactory` 取 96px，DLL 图标缓存上限 256 条 / 8 MiB；`LockFileEx` 实例锁；`SetActivationPolicy` 为幂等等价语义 | 用户确认；图标缓存上限仅匿名 C++ 夹具，真实提取耗时未测 |
-| Linux 捕获（GNOME 46 试点） | GNOME 扩展按需返回主屏 PNG；Go 最近邻缩放，同尺寸 RGBA 借用原缓冲；探测阶段按 VAAPI HEVC → VAAPI H.264 → libx264 选择，缺依赖 / 无可用编码器 / 奇数尺寸回退 JPEG；运行中失败保留错误，需要重建适配器。追加时检查 600 帧 / 600 秒、尺寸或目录变化；关闭输入后等待进程退出预算 10 秒，不是收尾总耗时上限；`Media` 按帧解码并兼容旧 JPEG。隐私拒绝策略不变，命中屏蔽名单写脱敏帧；见 [Linux 编码决策](../decisions/recording-linux-segment-codec.md) | Linux amd64 匿名 Go 夹具及真实 FFmpeg 6.1.1 / libx264 往返、帧号像素对应、缩略图、滚动、脱敏、取消 / 超时回收、SQLite 闭环及 race 检查通过；`gate.sh` 退出 0（12 项 NSIS 夹具因缺 `makensis` 跳过，FFmpeg 夹具另行显式运行）；60 张相同 640×360 合成图由 JPEG 997,680 B 降至 MP4 98,569 B（非同画质、非真实桌面对照）；原点为零的 1080p RGBA 同尺寸缩放约 8.3 MB/op → 0 B/op，不代表总 RSS。Linux 分段经 12-16 用户确认；VAAPI、长时 CPU / 总 RSS 与真实压缩率无测量值；Linux System 仍为 nil；缺工具夹具覆盖不足、批量读取成本与进程生命周期补验见 [验证矩阵](../08-testing-strategy.md#linux-分段优化验证) |
-| 显式性能诊断 | 启动时设置 `DAYGO_PERF_OUTPUT` 才启用本地 JSONL，文件独占创建 / 0600 / 16 MiB 上限；Linux 记录桥接、PNG 解码、缩放、数据库 Begin/Commit、落库帧与捕获尝试，JPEG 降级路径另有编码、Sync、发布阶段；FFmpeg 子进程的 CPU / RSS 不在 Go 堆统计内；附进程级分配 / 堆 / GC 计数，不含像素、标题、媒体路径或错误原文；默认关闭，不开放网络或 pprof 端点。容量耗尽 / 写入失败不改变录制结果，退出提示诊断不完整 | 匿名计时输出与捕获回环夹具；真实桌面观测扰动、阶段耗时和函数级分配热点未验证；累计分配属于整个进程，不能归因于单个阶段。独立 Monitor 可按时间窗口生成场景对照 |
-| Linux 应用列表 | `linux.ApplicationInspector` 按 `XDG_DATA_HOME` → `XDG_DATA_DIRS`（默认 `~/.local/share`、`/usr/local/share:/usr/share`）读取 desktop entry，ID 为带 `.desktop` 后缀的 desktop-file ID（用户目录优先）；过滤 `Hidden` / `NoDisplay` / `OnlyShowIn` / `NotShowIn` / 缺失的 `TryExec`，名称按请求语言本地化，从不执行 `Exec`；作为可选 `ApplicationLister` 提供列表，不依赖 System；手动选择只接受已注册的 `.desktop`；图标为空，由 UI 回退 | 匿名目录夹具；真实 Wails 页面、手动选择对话框与隐私配置重启读回未验证 |
-| Linux 关窗恢复 | 关窗隐藏窗口、录制继续；Wails SystemTray 提供图标、「打开 Daygo」与退出，文案沿用九语言状态栏资源，见 [Linux 决策 §8](../decisions/recording-screen-capture-linux.md#8-决策linux-关窗恢复入口wails-systemtray)。GNOME 需 AppIndicator 扩展，否则关窗后无恢复入口 | 菜单夹具 `TestResidentTrayLocaleUpdateKeepsRecoveryItems`（需 `daygo_desktop,server` 标签，不在 `gate.sh` 内）12-03 在 macOS 通过；真实托盘关窗重开、语言切换与退出收尾经 12-16 用户确认 |
-| 捕获服务不可用 | 平台权限查询失败（如 Linux 扩展未启用）时，`GetRecordingState` 仍返回 recorder 状态与所有权，`permission=unknown` 并附脱敏 `reason`；前端录制控件显示「服务不可用」，点击弹出说明与「重新检查」，`capture_unsupported` 时附 GNOME 扩展启用提示；store 拒绝开始 / 恢复，重新查询成功后恢复。与缺帧告警同时出现时以服务不可用为准，缺帧告警暂不显示 | Go 绑定夹具与前端 store / SSR 组件夹具（含两者同时出现的优先级）；真实 Wails 呈现未验证 |
-| recorder 状态机 | `idle → starting → capturing`，`paused` 可自动恢复。单图先写 pending，暂停时放弃在途单图。分段帧在追加成功后登记并幂等提交，入库有独立 10 秒预算。Windows 同步追加成功时保留与停止请求重叠的帧。连续失败保持 `capturing` 并按间隔重试，`GetRecordingState.reason` 只含稳定错误码 / 类别。系统暂停与在途追加串行收尾，收尾失败保留活跃路径、阻止自动恢复、手动 Resume 可重试；停止时收尾失败，再次开始会先重试收尾，成功才启动。滚动关闭的旧分段记账失败不影响捕获、停止与再次启动，在下一帧或收尾时重试。唤醒 5 秒、解锁 0.5 秒恢复 | 原状态机经用户确认。停止后重试收尾与滚动记账重试只有匿名 Go 夹具，未做真实数据库或磁盘故障注入。停止时入库有普通帧、脱敏帧与 SQLite 夹具，Windows 实测见下。未验证长时间磁盘阻塞或 WC-8 长时观察 |
-| 空闲采样（AUD-01） | macOS 每帧截图前经 `InputIdleReporter` 取距上次硬件输入的时长，分段与单图路径都写入 `idle_seconds_at_capture`；显示器被其他应用保持唤醒、读取失败或平台不支持时写 NULL。判定规则在 [04 §4.4](../04-data-flow.md#44-空闲判定)，取舍与误判边界见 [决策](../decisions/recording-idle-sampling.md) | Go 夹具覆盖取值、判定与 LLM 调用次数，macOS 匿名原生 smoke 覆盖两项信号。真实离席 12 分钟以上、真实播放器与会议软件未验证；Windows / Linux 仍写 NULL |
-| 缺帧看门狗（AUD-02） | 独立监控 `capturing`；以进入该状态或帧提交的较晚时间为起点，超过当前间隔 5 倍后发一次 `recording:warning`，`GetRecordingState.warning` 可读；帧提交或离开该状态清除，状态栏与 macOS 面板复用现有警告样式；WebView 订阅 `recording:warning` 并在带 `lastFrameAtTs` 的状态事件时重读清除，侧栏录制控件与时间线今日视图展示分钟级缺帧告警与「查看诊断」跳转 | 匿名阻塞 Capture / 虚拟时钟、Go 绑定 / 原生呈现入口与前端 store / 边界解析夹具；真实故障注入、连续一天的睡眠 / 锁屏 / 暂停 / 隐私占位回归与真实 Wails WebView 呈现经 12-16 用户确认 |
-| 启动与恢复 | 启动时 `Captures().Reconcile` 先于分析流水线运行：提交已落盘 intent、丢弃缺文件或缺 moov 的残段；`maybeAutoStartRecording` 需捕获所有权、屏幕授权、路由主 Provider 三者齐备；手动停止不跨重启保存（AUD-04，用户决定保持） | 用户确认 |
-| macOS 宿主 | 红叉隐藏窗口与 Dock 运行标记、捕获继续；Dock「退出」、Cmd+Q、状态栏退出走同一收尾后终止；普通退出遇收尾失败默认保留应用，关机 / 注销独立放行且不触发授权自重启；状态栏不可用时保留 Dock 恢复入口；激活策略以主线程读回值判断成功；登录启动推迟首次建窗，红叉隐藏 120 秒后按请求与前端可恢复状态回收窗口（包括可恢复的空闲设置分区，编辑中保留原窗口），确认可回收后清除 Wails 鼠标引用、解除窗口键盘焦点，再拆除 `WKWebView`（System ABI 1.9），请求关闭后清空 Go 缩略图与 favicon 成功缓存，旧请求不可回填内存（并发夹具验证）；页面暂不能回收时上报封闭原因供诊断显示（见 [preferences](preferences.md)）；隐藏期间健康帧不唤醒窗口 | 11-08 关窗 / 退出与 11-20 Wails v3.1.0 宿主有匿名真实宿主回归（见下）；时间线、设置页与焦点回收有匿名宿主测量（见下）。均经 12-16 用户确认；正式安装身份下的真实鼠标关窗、旧 WebContent 退出与持续捕获未验证 |
-| macOS 状态栏 | 状态首行与五类图标（启动 / 录制 / 暂停 / 空闲 / 警告），只读 / 不可用禁用操作，相同快照不重建菜单；12-02 起左键打开 264 pt SwiftUI `NSPanel`（录制状态、四档暂停、今日目标或已记录时长、最多三条计划可勾选），右键 / Ctrl+左键打开原生菜单；面板按凌晨 4 点逻辑日取数，关闭期间不查 SQLite，打开 / 语言更新 / 勾选串行刷新，计划写入核对逻辑日、原状态与写入所有权 | 菜单部分用户确认。12-02 面板有 race 定向测试、匿名原生 smoke 与匿名 Wails 夹具，经 12-16 用户确认；实际宿主的外部点击收起、完整退出收尾、浅深色视觉与已安装版本重启读回未验证 |
-| 原生文案 | `SetNativeUiLabels` 下发应用选择器标题 / 过滤器名、更新拒绝说明；菜单与状态栏文案九语言 | 用户确认 |
+| macOS 捕获与分段 | ScreenCaptureKit 离散单帧截主显示器；`SegmentWriter` 经 VideoToolbox / `AVAssetWriter` 直接追加 HEVC（质量 0.55、关键帧间隔 30，600 帧 / 600 秒或分辨率变化时滚动）；分段入口命中前台屏蔽应用时写脱敏占位帧；收尾等待上限 10 秒 | 匿名原生内存门禁见下方验证记录；未注入编码器卡死 / 收尾超时。入口通过后[复查命中](../decisions/recording-screen-capture.md#62-隐私双保护)可能缺占位帧，待真机验证 |
+| macOS 读取 | `SegmentReader` 用 `AVAssetReader` 按 `(segment_path, frame_index)` 随机访问，缓存至多四组资源与视频轨道，每帧单建 reader，支持 `maxPixelSize` 缩略图；兼容 legacy JPEG 直读；AVAsset 载入在缓存锁外 | 锁外载入只有匿名合成媒体夹具 |
+| Windows 捕获与分段 | DXGI / WGC；Media Foundation HEVC → H.264 → 单帧 JPEG 降级，按系统能力允许硬编，建流或首帧被拒时先重试同格式默认配置；非空屏蔽名单在 build 26100+ 用 WGC `SetWindowExclusionList` 排除屏蔽窗口，更旧系统或缺少 helper 返回 `privacy_unsupported`；不合成鼠标指针 | 硬编选择与回读见下方验证记录；BGRA 复用只有替身夹具，真实桌面旋转与延迟未验证 |
+| Windows 关窗回收 | 自绘关闭按钮与 Alt+F4 走同一隐藏流程；满 120 秒后，若通知区图标可用且页面确认可恢复，则关闭 WebView2，托盘打开时按内存快照重建。可恢复页面含时间线 / 日报 / 周报与空闲设置分区；提前重开取消回收，编辑中或录制目录迁移中保留窗口 | 真实桌面实测仅覆盖时间线页（见下）；设置分区回收只有 Go / 前端夹具与 macOS 宿主短测，未在 Windows 宿主运行 |
+| Windows 系统能力 | 睡眠 / 唤醒 / 锁屏 / 解锁 / 屏保、`WM_DISPLAYCHANGE`、通知区；隐私应用从 App Paths 与 Uninstall 注册表枚举，图标缓存上限 256 条 / 8 MiB；`LockFileEx` 实例锁；`SetActivationPolicy` 为幂等等价语义 | 图标缓存上限仅匿名 C++ 夹具，真实提取耗时未测 |
+| Linux 捕获（GNOME 46 试点） | GNOME 扩展按需返回主屏 PNG；FFmpeg 按 VAAPI HEVC → VAAPI H.264 → libx264 探测，缺依赖 / 无可用编码器 / 奇数尺寸回退 JPEG；运行中失败保留错误，需重建适配器；滚动条件同 macOS；命中屏蔽名单写脱敏帧，其余隐私拒绝策略不变。见 [Linux 编码决策](../decisions/recording-linux-segment-codec.md) | 匿名 Go 夹具与真实 FFmpeg 6.1.1 / libx264 往返、滚动、脱敏、取消回收、SQLite 闭环及 race 检查通过；VAAPI、长时 CPU / 总 RSS 与真实压缩率无测量值，补验项见 [验证矩阵](../08-testing-strategy.md#linux-分段优化验证) |
+| 显式性能诊断 | 设置 `DAYGO_PERF_OUTPUT` 才启用本地 JSONL（独占创建 / 0600 / 16 MiB 上限），记录捕获各阶段耗时与进程级分配 / 堆 / GC 计数；不含像素、标题、媒体路径或错误原文，不开放网络或 pprof 端点；写入失败不影响录制 | 匿名计时与捕获回环夹具；真实桌面观测扰动与阶段耗时未验证。累计分配属于整个进程，不能归因于单个阶段，也不含 FFmpeg 子进程 |
+| Linux 应用列表 | `linux.ApplicationInspector` 按 XDG 数据目录读取 desktop entry（用户目录优先），ID 带 `.desktop` 后缀；过滤 `Hidden` / `NoDisplay` / `OnlyShowIn` / `NotShowIn` / 缺失的 `TryExec`，名称本地化，从不执行 `Exec`；手动选择只接受已注册的 `.desktop`；图标由 UI 回退 | 匿名目录夹具；真实 Wails 页面、手动选择对话框与隐私配置重启读回未验证 |
+| Linux 关窗恢复 | 关窗隐藏窗口、录制继续；Wails SystemTray 提供图标、「打开 Daygo」与退出，见 [Linux 决策 §8](../decisions/recording-screen-capture-linux.md#8-决策linux-关窗恢复入口wails-systemtray)。GNOME 需 AppIndicator 扩展，否则关窗后无恢复入口 | 菜单夹具 `TestResidentTrayLocaleUpdateKeepsRecoveryItems` 需 `daygo_desktop,server` 标签，不在 `gate.sh` 内，曾在 macOS 通过。真实托盘重开、语言切换与退出收尾有用户确认，无逐项记录 |
+| 捕获服务不可用 | 平台权限查询失败（如 Linux 扩展未启用）时，`GetRecordingState` 仍返回状态与所有权，`permission=unknown` 并附脱敏 `reason`；前端显示「服务不可用」、说明与「重新检查」并拒绝开始 / 恢复；与缺帧告警同时出现时以服务不可用为准 | Go 绑定及前端 store / SSR 夹具覆盖告警优先级，真实 Wails 呈现未验证 |
+| recorder 状态机 | `idle → starting → capturing`，`paused` 可自动恢复；唤醒 5 秒、解锁 0.5 秒恢复。单图先写 pending，分段接口成功返回帧引用后登记并幂等提交，入库有独立 10 秒预算；Windows 保留与停止请求重叠的成功追加结果。macOS 的[取消处理](../05-interface-contract.md#573-截图文件交付与恢复)不同，仍待真机验证。连续失败保持 `capturing` 并按间隔重试，`reason` 只含稳定错误码 / 类别。收尾失败保留活跃路径并阻止自动恢复，手动恢复或再次开始会先重试收尾；滚动关闭的旧分段记账失败不影响捕获，稍后重试 | 停止后重试收尾与滚动记账重试**未经用户确认**，只有匿名 Go 夹具，未做真实数据库或磁盘故障注入；长时间磁盘阻塞与 WC-8 未验证 |
+| 空闲采样（AUD-01） | macOS 每帧截图前经 `InputIdleReporter` 取距上次硬件输入的时长写入 `idle_seconds_at_capture`；显示器被其他应用保持唤醒、读取失败或平台不支持时写 NULL。判定见 [04 §4.4](../04-data-flow.md#44-空闲判定)，取舍见 [决策](../decisions/recording-idle-sampling.md) | **未经用户确认**：Go 夹具与 macOS 匿名原生 smoke；真实离席 12 分钟以上、真实播放器与会议软件未验证 |
+| 缺帧看门狗（AUD-02） | `capturing` 中距上次帧提交超过间隔 5 倍时发一次 `recording:warning`，帧提交或离开该状态时清除；状态栏、macOS 面板、侧栏录制控件与时间线今日视图展示告警，可跳转诊断 | 匿名阻塞 Capture / 虚拟时钟、Go 绑定与前端 store 夹具；真实故障注入、连续一天的睡眠 / 锁屏 / 暂停 / 占位回归及真实 WebView 呈现有用户确认，无逐项记录 |
+| 启动与恢复 | 持写入锁及捕获锁、目录可用时在分析前执行[对账](../04-data-flow.md#416-崩溃恢复)。自动开始录制还需授权和路由主 Provider。手动停止不跨重启保存（AUD-04，用户决定） | 缺 `moov` 有夹具。`blocked` 登记后提交前中断的恢复待验证 |
+| macOS 宿主 | 红叉隐藏窗口与 Dock 运行标记、捕获继续；Dock「退出」、Cmd+Q、状态栏退出走同一收尾后终止；普通退出遇收尾失败默认保留应用，关机 / 注销独立放行；状态栏不可用时保留 Dock 恢复入口；登录启动推迟首次建窗。红叉隐藏 120 秒后，页面确认可恢复时拆除 `WKWebView` 并清空缩略图与 favicon 缓存，不可回收时上报封闭原因供诊断显示 | 匿名宿主回归与测量见下；正式安装身份下的真实鼠标关窗、旧 WebContent 退出与持续捕获未验证 |
+| macOS 状态栏 | 状态首行与五类图标，只读 / 不可用时禁用操作；左键打开 SwiftUI `NSPanel`（录制状态、四档暂停、今日目标或已记录时长、最多三条可勾选计划），右键 / Ctrl+左键打开原生菜单；面板按 4 点逻辑日取数，关闭期间不查 SQLite，计划写入核对逻辑日、原状态与写入所有权 | race 定向测试、匿名原生 smoke 与 Wails 夹具；外部点击收起、完整退出收尾、浅深色与已安装版本重启读回未验证 |
+| 原生文案 | `SetNativeUiLabels` 下发应用选择器标题 / 过滤器名、更新拒绝说明；菜单与状态栏文案九语言 | — |
 | 测试专用绑定 | `production` 且无 `daygo_test_tools` 时 `CaptureTest`、`OpenCaptureTestFolder`、`ClearHistoryData` 返回 `permission_denied`，`PollSystemEvents` 返回空列表；`VITE_DAYGO_TEST_TOOLS=1` 构建保留测试页 | 三种构建标签下 `internal/app` 测试通过；Windows 构建脚本断言未在 Windows 主机运行，未在已安装正式包上实测 |
-| Windows 录制目录迁移 | 停写、分段收尾后复制到空目录，状态与有效目录持久化，重启续做复制或旧目录清理；recorder 以 `storage_migration` 停止并按原状态恢复，`GetRecordingState.stopCause` 仅在 `idle` 时提供；持写锁宿主按设置代次缓存已校验的媒体根 | 用户确认；11-21 媒体根缓存只有 Go 夹具 |
+| Windows 录制目录迁移 | 停写、分段收尾后复制到空目录，状态与有效目录持久化，重启续做复制或旧目录清理；recorder 以 `storage_migration` 停止并按原状态恢复 | 媒体根缓存只有 Go 夹具 |
 
 **未实现**：Windows / Linux 空闲采样（写 NULL，AUD-01）；Linux System（nil：系统事件、通知、自启、
 显示器枚举）、Linux 画面级应用排除、GNOME 46 以外的 Linux 捕获（X11、其它 GNOME 版本与桌面）；
 darwin `System.Displays` / `FrontmostApplication` 返回 `ErrCapabilityUnavailable`（无业务消费者）。
 
-**已知未解决问题**：2026-10-01 用户报告“红叉关窗 → Dock 软退出 → 重开 → 切到其他应用 →
-在调度台选中窗口”时窗口闪现回后台。当时修正了策略恢复失败后重复 Show 的分支，但用户反馈
-**并未修复**；根因与真实 Wails 操作序列仍待确认。
+**历史未解决报告**。旧版“红叉关窗 → Dock 软退出 → 重开 → 切到其他应用 → 在调度台选中窗口”曾出现窗口闪现后回到后台。
+修正重复 Show 后用户仍能复现。现行 Dock 退出会终止进程，旧序列不能直接复用。隐藏、重开后切换空间的表现仍待真机复核。
 
 ## 能力与跨层职责
 
@@ -84,12 +82,10 @@ internal/storage。recording 协调 System 公共端口，daily 自行交付通�
 
 ## 实现切片与集成
 
-1. 空闲采样：macOS 先做真实离席、静态阅读与视频播放验收；Windows 先在真机确认显示器唤醒信号，
-   再按 [决策](../decisions/recording-idle-sampling.md) 接入（AUD-01）。
-2. 缺帧看门狗：后端、原生状态栏与 WebView 告警呈现已接入，待实机故障注入与连续一天回归验收（AUD-02）。
-3. Linux：GNOME 46 试点先做真实桌面 G-host 验收（关窗十分钟、托盘重开、锁屏 / 睡眠、多屏）；
-   System 与其它桌面按 [Linux 截图决策](../decisions/recording-screen-capture-linux.md) 逐项推进。
-4. 状态栏正式形态：补 09 §9.8 #5 决策记录，并对 12-02 面板做真实宿主回归。
+1. 空闲采样：macOS 先做真实离席、静态阅读与视频播放验收；Windows 先在真机确认显示器唤醒信号再接入（AUD-01）。
+2. 缺帧看门狗：补写入方静默失败的检查与诊断计数（AUD-02）。
+3. Linux：System 与其它桌面按 [Linux 截图决策](../decisions/recording-screen-capture-linux.md) 逐项推进。
+4. 状态栏正式形态：补 [09 §9.8](../09-roadmap.md#98-待定设计清单) #5 决策记录。
 
 ## 验收、阻塞与回退
 
@@ -104,18 +100,25 @@ G-host / G-native 失败限制原生接入与大规模 UI；核心状态机、fi
 
 ## 验证记录
 
-只保留仍有效的关键证据；单次运行的命令输出见对应提交说明。
+下列记录区分测试条件与验收范围，原生实验只适用于所列环境。
 
 - **原生内存门禁（macOS）**：`native/darwin/build.sh` 后运行
   `DAYGO_NATIVE_MEMORY=1 go test -a ./internal/platform/darwin -run '^TestNative|^TestScaledDecode' -count=1 -v`。
-  合成 1080p 分段：256 / 720 px 解码峰值中位数须低于同次原尺寸（一次测得原尺寸 15.59、256 px 13.78、720 px 14.36 MiB）；
-  300→600 次解码 footprint 增量 ≤5 MiB；8→16 段后残留 writer ≤1、增量 ≤8 MiB（10-20 修复前 298→600 MiB，修复后 ≤0.6 MiB）。
-  只证明匿名合成帧下无原生保留，不是整个应用的内存预算。
-- **macOS 宿主**：11-08 匿名 Wails 包验证红叉存活、Dock 运行标记与三种退出入口；11-20（`c07a0cc`）Wails v3.1.0
-  宿主关窗 600 秒内提交 60 帧、最大间隔 10 秒，状态栏重开、退出收尾与收尾故障注入保留进程均通过。
-- **窗口回收（macOS）**：隔离宿主每 5 秒写合成 1080p 帧。时间线页隐藏约 10 分钟 212.4 MiB、回收后 71.6 MiB，
-  重开就绪 P95 257 ms；空闲设置页关窗后第 100–119 秒 206.1、第 129–139 秒 123.9 MiB；焦点修复后周报页第 190–209 秒
-  155.8 → 70.1 MiB。`bash native/darwin/system-smoke.sh` 覆盖回收前解除键盘焦点。
+  合成 1080p 分段解码峰值中位数要求 256 / 720 px 均低于原尺寸。`a89c6dd` 的隔离进程测得原尺寸 15.59、
+  256 px 13.78、720 px 14.36 MiB。300→600 次解码 footprint 增量须 ≤5 MiB。
+  8→16 段后残留 writer 须 ≤1、增量 ≤8 MiB。`eb40373` 修复前分别残留 8 / 16 个 writer，测得 298.3 / 600.0 MiB。
+  修复后三次均无残留，增量 0.2–0.6 MiB。以上只衡量匿名测试进程。
+- **macOS 宿主（IT-14）**。`c07a0cc` 为 Wails v2 对照版本，v3.1.0 测试使用基于该提交的迁移工作树。
+  [原始记录](https://github.com/Jwz-git/Daygo/blob/bc616cf/docs/modules/recording.md)使用 macOS 26.0.1 arm64、
+  Go 1.26.10、独立身份和匿名 SQLite，真实 ScreenCaptureKit 只取生成的测试窗口。
+  - 首轮关窗 600 秒进程仍存活，却只有 37 帧，最大间隔 110 秒。调整跨空间可见性和捕获过滤后连续捕获通过。
+    两轮重开仅恢复激活策略，窗口仍不可见。单独追加 Show 仍复现，显式 Focus 后重测。
+  - 完整 Vue 宿主关窗 600 秒提交 60 帧，最大间隔 10 秒。状态栏重开后同一进程恢复 regular 且窗口可见，
+    从状态栏退出后分段收尾、清理 socket 并终止，退出准备与清理各一次。
+  - Dock 标记、Cmd+H、Dock 退出及 Cmd+Q 另做短测。注入收尾失败时默认保留进程，明确继续退出后仅清理一次。
+- **窗口回收（macOS）**。隔离宿主每 5 秒写合成 1080p 帧。时间线页隐藏约 10 分钟 212.4 MiB、回收后 71.6 MiB，
+  重开就绪 P95 257 ms。空闲设置页关窗后第 100–119 秒 206.1 MiB、第 129–139 秒 123.9 MiB。
+  周报页第 190–209 秒在焦点修复前后为 155.8 → 70.1 MiB。`bash native/darwin/system-smoke.sh` 覆盖回收前解除键盘焦点。
 - **状态栏面板**：`CGO_ENABLED=1 go test -race -count=1 ./internal/app -run TestStatusPanel` 与 `native/darwin/system-smoke.sh`
   覆盖 4 点换日、取消与过期写入、串行刷新、面板对齐与勾选回调。
 - **Linux**：`internal/platform/linux` 的 Go 测试只能在 Linux 主机运行；协作者 Ubuntu 24.04 amd64 的试点记录见

@@ -1,10 +1,10 @@
 # providers 单供应商多模型：JSON 列 + 路由「供应商 + 模型」对
 
-> **状态：已决定（本轮实现范围内）。** 本文记录把「一个供应商恰好一个模型」放宽为
-> 「一个供应商可配置多个模型、并在回退链里分别排序」的取舍；公共规范
-> （[03 §3.3.5](../03-data-model.md#335-设置与-provider)、
-> [05 §Provider](../05-interface-contract.md#provider)、
-> [providers 回退链](providers-fallback-chain.md)）在实现同批 commit 内同步。
+> **状态：已决定并实现。** 本文记录把「一个供应商恰好一个模型」放宽为
+> 「一个供应商可配置多个模型、并在回退链里分别排序」的取舍；公共规范见
+> [03 §3.3.5](../03-data-model.md#335-设置与-provider)、
+> [05 §Provider](../05-interface-contract.md#provider) 与
+> [providers 回退链](providers-fallback-chain.md)。
 
 ## 1. 决定
 
@@ -21,8 +21,7 @@
 - **`ai.Chain` 计数用复合键** `providerID + "\x1f" + model`：同一供应商两个模型是链上两环，
   必须独立计数，否则降级游标会互相干扰。钥匙串与 `llm_calls.provider_id` 仍用**裸供应商
   ID**，只有链计数键复合（见 [providers 回退链](providers-fallback-chain.md)）。
-- **`TestProvider(id, model)` 增 model 参数**：供应商多模型后，卡片按模型逐个测试；空
-  model 回退到首个模型，保持旧探针行为。
+- **试用按模型进行**：`TryProvider` 接受具体模型，见 [05 §Provider](../05-interface-contract.md#provider)。
 - **`max_images` 保持 per-provider**（与具体模型无关），不引入模型级图片上限。
 
 ## 2. 候选与取舍
@@ -55,9 +54,8 @@
 
 ## 4. 边界与已知空白
 
-- chat 会话的模型选择 UI（下拉列出所选供应商的多模型）**不在本轮范围**：chat 侧只改共享的
-  链构建以消费新路由形状，`chat_conversations.model` 覆盖字符串保持可用，会话默认仍跟随
-  供应商的首个模型（`models[0]`）。
+- chat 会话的模型下拉只提供「跟随」和供应商的首个模型（`models[0]`），列出全部模型**未实现**；
+  `chat_conversations.model` 本身可保存任意模型名。
 - 单元分隔符 `\x1f` 作为复合键连接符：它不会出现在 v4 形状的 provider id（hex）或模型名里，
   因此可安全拆分。若未来模型名允许任意字节，改用结构化键而非字符串拼接。
 

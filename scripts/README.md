@@ -2,7 +2,7 @@
 
 Entry points outside standard `go test` / `npm test` runs live here, organized by **role** rather than language: platform dev launchers, desktop builders, release packagers, headless commit gates, shared bootstrap helpers, and diagnostic/regression tools.
 
-> Daygo runs on **Wails v3.1.0** with **Go 1.26.10**. Root [`Taskfile.yml`](../Taskfile.yml) and [`build/config.yml`](../build/config.yml) coordinate `wails3 dev` / task dispatch, while native libraries are built explicitly by the scripts below (no v2 `preBuildHooks`, and v2 flags like `-platform`, `-nsis`, `-s` are not forwarded). See the [Wails v3 GA migration record](../docs/decisions/wails-v3-migration.md).
+> Daygo runs on **Wails v3.1.0** with **Go 1.26.10**. Root [`Taskfile.yml`](../Taskfile.yml) and [`build/config.yml`](../build/config.yml) coordinate `wails3 dev` / task dispatch, while native libraries are built explicitly by the scripts below rather than by Wails hooks.
 
 ## Script inventory
 
@@ -11,7 +11,7 @@ Entry points outside standard `go test` / `npm test` runs live here, organized b
 | Script | Purpose | Typical caller |
 |---|---|---|
 | `bootstrap-frontend.sh` | Standalone: placeholder `dist` → Wails TS bindings (`-ts -i -names` with `-tags=daygo_desktop,server`) → frontend build. Sourced: exports `ROOT_DIR`, `WAILS_VERSION`, `require_tool`, `webkit_tag`, `run_wails`, `daygo_bootstrap`. | `dev*.sh`, `build-*.sh`, `gate.sh`, `package-macos.sh` |
-| `windows-common.ps1` | Shared Windows tool checks, native-before-bindings bootstrap, `Build-DaygoWindowsDesktop`, PE import guard against unbundled MinGW DLLs, and Go 1.25 DWARF-5 debug workaround. | `dev.ps1`, `build.ps1`, `package-windows.ps1` |
+| `windows-common.ps1` | Shared Windows tool checks, native-before-bindings bootstrap, `Build-DaygoWindowsDesktop`, and a PE import guard against unbundled MinGW DLLs. Its Go 1.25 DWARF-5 workaround is dormant now that `go.mod` requires 1.26. | `dev.ps1`, `build.ps1`, `package-windows.ps1` |
 | `bootstrap-updaters.sh` | Downloads Sparkle 2.10.0 into ignored `build/deps`, verifies pinned SHA-256, and exposes the framework and signing tools. | macOS release build / appcast job |
 
 ### Local development & desktop builds
@@ -19,7 +19,7 @@ Entry points outside standard `go test` / `npm test` runs live here, organized b
 | Script | Purpose | Typical caller |
 |---|---|---|
 | `dev.sh` | macOS `wails3 dev` launcher; checks `clang`, stops leftover Daygo processes running this checkout’s development binary, recreates `build/bin/Daygo.app` (preventing stale Dock icon cache), then runs Wails dev. | Local macOS development |
-| `dev.ps1` | Windows `wails3 dev` launcher; prepares native artifacts + `npm install` and applies the DWARF-5 debug workaround when needed. | Local Windows development |
+| `dev.ps1` | Windows `wails3 dev` launcher; prepares native artifacts and runs `npm install`. | Local Windows development |
 | `dev-linux.sh` | Linux `wails3 dev` launcher; detects GTK4/WebKitGTK 6.0 (or legacy `gtk3`) via `webkit_tag`. | Local Linux development |
 | `build-desktop.sh` | Compiles the macOS / Linux desktop host with `daygo_desktop` (plus `production` and `-ldflags '-s -w'` unless `DAYGO_DEV=1`) after building native prerequisites. `VITE_DAYGO_TEST_TOOLS=1` adds the `daygo_test_tools` tag so an opt-in QA build keeps the Go test-only bindings. A set `DAYGO_VERSION` (plain `[0-9A-Za-z.+-]` only) is stamped into `GetCapabilities.appVersion` via `-X github.com/Jwz-git/Daygo/internal/app.appVersion=…`; unset builds report `0.0.0`. | `Taskfile.yml`, `package-macos.sh` |
 | `build.ps1` | Reproducible `windows/amd64` build (`npm ci`); verifies `Daygo.exe` and `daygo_windows_native.dll`. Pass `-RunSmoke` to run native smoke tests. | `Taskfile.yml`, Windows packaging |
@@ -62,7 +62,6 @@ Entry points outside standard `go test` / `npm test` runs live here, organized b
 - **`bootstrap-frontend.sh`** is the single source of truth for `WAILS_VERSION` (`v3.1.0`), `require_tool`, `webkit_tag`, and `run_wails`. Note that binding generation uses `-tags=daygo_desktop,server` purely for Go type analysis without requiring native SDKs — Daygo does not ship a server-mode product.
 - **`run_wails`** passes the selected `DAYGO_WAILS_TAG` to `go run` before the Wails CLI package name, because the CLI itself compiles a cgo WebKit probe; `build-desktop.sh` selects the application's GTK tag independently.
 - **`webkit_tag`** auto-detects GTK4 + WebKitGTK 6.0 via `pkg-config` (falling back to GTK3 + WebKit2GTK 4.1) and honors `DAYGO_LINUX_WEBKIT_TAG=gtk3` for legacy hosts.
-- **`windows-common.ps1`** centralizes Windows tool discovery, native-before-bindings ordering, `npm install` (dev) vs `npm ci` (production), and PE runtime import checks.
 
 ---
 
@@ -259,10 +258,9 @@ Run `python3 scripts/test-linux-package.py` for anonymous package-layout checks 
 4. Inspect **Actions → Build release installers**. If the `release` environment requires approval, approve its pending jobs. Current tags upload `Daygo-X.Y.Z-universal.dmg`, `Daygo-X.Y.Z-amd64-installer.exe`, `Daygo-X.Y.Z-arm64-installer.exe`, and both `Daygo-X.Y.Z-ubuntu-24.04-<arch>.deb` packages. The Linux job checks package metadata, installation, dynamic dependencies and removal before upload. An older tag uses its original target architectures and filenames.
 5. For a stable release, verify that `appcast.xml` is also attached. The shared feed references the Universal DMG and selects the Windows payload by process architecture. Verify upgrades from shipped macOS Apple Silicon and Windows x64 installers, and from the first Windows ARM64 release to a later build.
 
-To recover a failed build, use **Run workflow** with the existing published Release tag, or rerun the failed jobs. Manual dispatch checks for existing installer filenames and rebuilds only missing installers; it does not replace an existing installer with changed source. Windows packaging currently runs without Authenticode secrets; the macOS workflow requires the pinned self-signed identity, not Developer ID notarization.
+To recover a failed build, cover a missed release event or promote a prerelease, use **Run workflow** with the existing published Release tag (or rerun the failed jobs), then confirm that `appcast.xml` is attached for a stable release. Manual dispatch checks for existing installer filenames and rebuilds only missing installers; it does not replace an existing installer with changed source. Windows packaging currently runs without Authenticode secrets; the macOS workflow requires the pinned self-signed identity, not Developer ID notarization.
 
 - `SPARKLE_ED25519_PRIVATE_KEY` authenticates update archives for Sparkle / WinSparkle only — it does **not** grant Apple Developer ID / Gatekeeper trust or Windows Authenticode / SmartScreen reputation.
-- When promoting a prerelease or recovering a missed release event, manually dispatch `publish-release.yml` with the `tag` input and confirm `appcast.xml` is uploaded (existing installers are reused).
 
 ---
 
@@ -271,10 +269,3 @@ To recover a failed build, use **Run workflow** with the existing published Rele
 - **Prefixes**: `dev-*` runs `wails3 dev`; `build-*` builds a desktop binary; `package-*` produces signed/distributable installers (`*.sh` on Unix/macOS, `*.ps1` on Windows).
 - **Strict mode & CWD independence**: Bash scripts use `set -euo pipefail` and anchor at `cd "$(dirname "$0")/.."`; PowerShell scripts use `Set-StrictMode -Version Latest`, `$ErrorActionPreference = 'Stop'`, and `$PSScriptRoot`. Python scripts stay stdlib-only.
 - **Placement**: Keep one-off scripts in `.tmp/` or system temp (never commit them). Reusable diagnostics belong in `scripts/probe/<topic>.{go,sh}`, not at `scripts/` root. Add a script only when orchestrating multiple tools in a fixed order, shared across callers, or encapsulating host checks.
-
----
-
-## Retired diagnostics
-
-- **2026-10-07**: Removed legacy `probe/analysis.go` and `internal/analysis/probe.go` (read deprecated staging files directly, rejected nonzero frame indices, and opened the DB read-write via `storage.Open`). Also removed machine-specific `internal/analysis/local_probe_test.go` (hardcoded Windows `APPDATA` path and local endpoint; historical observations remain in [providers verification records](../docs/modules/providers.md#验证记录)).
-- **2026-10-13**: Audited all tracked scripts against CI, Wails hooks, npm scripts, and documented manual checks. Removed untracked/ignored local snippets (`build/diagnostics/readme-locales/render.py` and `/tmp/daygo-*` probes); no tracked entry point was removed.

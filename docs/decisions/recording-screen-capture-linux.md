@@ -10,11 +10,10 @@
 > [05 §5.7](../05-interface-contract.md#57-b4platform-端口契约) 为准；跨平台单次调用规格与 macOS 实现见
 > [屏幕截屏决策](recording-screen-capture.md)，Windows 实现见 [Windows](recording-screen-capture-windows.md)。
 
-> **2026-09-26 验收边界**：用户确认仅覆盖已实现能力；Linux Capture / System 与本页候选
-> 方案仍未实现 / 未决定，不因本轮确认改标为已支持。统一范围见
+> 用户验收只覆盖已实现能力，不使 Linux System 或本页候选变为已支持；范围见
 > [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)。
 
-## 1. 当前事实（不是规划，2026-12-03 按代码核对）
+## 1. 当前事实
 
 - Linux 桌面壳为 Wails v3.1.0，默认 GTK4 + WebKitGTK 6.0（`DAYGO_LINUX_WEBKIT_TAG=gtk3` 可选旧栈）；
   Go Core 与 SQLite 在 Linux 上与 macOS 等价。
@@ -88,21 +87,14 @@
 
 分发身份（自启、密钥钥环、更新）与 [delivery](../modules/delivery.md) 协调，受 G-native 约束。
 
-## 4. 推荐方向（待实验确认，非最终结论）
+## 4. 其它路径的推荐方向（待实验确认，非最终结论）
 
-> 本节写于 GNOME 扩展试点之前。§7 接入后，X11 与其它 Wayland 桌面的方向仍按本节推进；
-> §4.2 的 AppImage 探针被 [Linux Release 安装包决策](delivery-linux-packaging.md) 的 `.deb`
-> 首条路径取代，AppImage / Flatpak / rpm 候选仍保留。
+§7 的 GNOME 扩展只覆盖 GNOME 46；X11 与其它 Wayland 桌面仍按以下方向推进：
 
-1. **优先落地 X11 离散抓取**作为第一条可发布路径（`XShmGetImage`），因为它天然满足 §2.1；
-   Wayland 作为**独立后续决策**，在 LC-b 给出「有无合规无指示器路径」结论前，Wayland 会话
-   按失败关闭处理，不降级到带常亮指示器的流式捕获。
-2. **分发先做 AppImage 的有限探针**（无自更新），验证纯 Go Core + GTK 壳的启动与钥环行为，
-   再决定 Flatpak / deb / rpm。
-3. 隐私屏蔽在 Linux 若无可靠的画面级排除，**失败关闭**（返回 `privacy_unsupported`），
-   与 Windows 旧系统同规则，**不得**降级为「只查前台」。
-
-以上均需 §5 的实验证据支撑后方可在本文改标「已决定」。
+1. **X11 离散抓取**（`XShmGetImage`）天然满足 §2.1，优先验证；其它 Wayland 会话在 LC-b 给出「有无合规无指示器路径」结论前
+   失败关闭，不降级到带常亮指示器的流式捕获。
+2. 隐私屏蔽若无可靠的画面级排除则**失败关闭**（`privacy_unsupported`），不降级为「只查前台」。
+3. 首条分发路径已由 [Linux 安装包决策](delivery-linux-packaging.md)定为 `.deb`；AppImage / Flatpak / rpm 候选仍保留。
 
 ## 5. 门禁与验证
 
@@ -122,9 +114,8 @@
 
 ## 7. 决策：GNOME 46 Wayland 配套扩展离散截图（试点）
 
-**来源与范围。** 实现于 2026-12-01–02 完成，2026-12-03 由用户合入 `test`（`f24dfc0`）并要求按现状
-更新文档，本节据此记为已接入的试点路径。范围仅限 GNOME Shell 46 用户会话；X11、Portal、
-其它 GNOME 版本、KDE 等桌面不受本决策约束，候选保留。
+**来源与范围。** 2026-12-03 由用户合入 `test`（`f24dfc0`）。范围仅限 GNOME Shell 46 用户会话；X11、Portal、
+其它 GNOME 版本与 KDE 等桌面不受本决策约束，候选保留。
 
 **桥接协议（扩展 ↔ Go，内部 ABI，不进前端 DTO）。**
 

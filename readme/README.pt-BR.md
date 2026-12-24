@@ -91,7 +91,7 @@ Baixe o instalador da sua plataforma na [última versão oficial no GitHub](http
 | Windows | Windows 11 24H2+ (build 26100+), `amd64` / `arm64` | `Daygo-<versão>-amd64-installer.exe` / `Daygo-<versão>-arm64-installer.exe` |
 | Linux | Ubuntu 24.04, `amd64` / `arm64` | `Daygo-<versão>-ubuntu-24.04-amd64.deb` / `Daygo-<versão>-ubuntu-24.04-arm64.deb` |
 
-O fluxo de publicação gera os pacotes abaixo. Versões já publicadas podem ter nomes de arquivo anteriores ou oferecer menos arquiteturas. O código-fonte pode estar à frente da versão publicada — veja a [tabela de módulos](../docs/09-roadmap.md#91-模块总表) e [instalação e atualizações](../docs/modules/delivery.md).
+O código-fonte pode estar à frente da versão publicada — veja a [tabela de módulos](../docs/09-roadmap.md#91-模块总表) e [instalação e atualizações](../docs/modules/delivery.md).
 
 ---
 
@@ -109,8 +109,9 @@ O fluxo de publicação gera os pacotes abaixo. Versões já publicadas podem te
 ## Privacidade e segurança
 
 - **Armazenamento local**: segmentos de capturas, linha do tempo, diário, planos, configurações e banco SQLite permanecem no seu dispositivo. Não há backend próprio, conta nem sincronização na nuvem.
-- **Você escolhe o destino**: dados de tela só saem do dispositivo para o provedor de IA que você configurar explicitamente. Com um modelo local compatível, toda a análise ocorre localmente; serviços de terceiros seguem suas próprias políticas de privacidade.
-- **Proteção dupla por aplicativo**: apps bloqueados são excluídos das capturas e, quando um app bloqueado está em primeiro plano, o Daygo grava apenas um quadro substituto anonimizado. As duas camadas permanecem ativas juntas.
+- **Análise com IA.** O Daygo só envia o conteúdo da tela aos serviços de IA que você configura explicitamente. Um modelo local compatível pode fazer a análise no próprio dispositivo. Quando o segmento atende aos requisitos, o Gemini pode receber o MP4 original completo (até 8 MiB por solicitação). Caso contrário, o Daygo envia capturas de tela. Cada serviço externo segue sua própria política de privacidade.
+- **Ícones de sites.** Mesmo com um modelo local, ao carregar os ícones da linha do tempo, o Daygo pode enviar o nome do host ao próprio site, ao Google S2 e ao icon.horse. Essas solicitações não incluem capturas de tela nem os caminhos das páginas visitadas.
+- **Aplicativos bloqueados.** Quando o sistema permite excluir janelas, o Daygo oculta os aplicativos bloqueados e salva apenas uma imagem neutra se um deles estiver em primeiro plano. Se houver aplicativos na lista de bloqueio, a captura é recusada no Windows em builds anteriores à 26100 ou quando falta o componente auxiliar. No Linux (GNOME 46), o Daygo salva uma imagem neutra se o aplicativo em primeiro plano estiver na lista e recusa a captura nos demais casos.
 - **Credenciais do sistema somente escrita**: API Keys e credenciais OAuth do ChatGPT ficam exclusivamente no cofre do sistema (Chaves do macOS / Gerenciador de Credenciais do Windows / Linux Secret Service). A interface nunca lê segredos em texto puro, que também não entram no SQLite, `localStorage` ou mensagens de erro.
 
 A gravação utiliza **capturas discretas** em vez de um fluxo contínuo de gravação de tela. Telemetria e relatórios de falha ficam desativados por padrão (os consumidores de envio ainda não foram implementados). A desinstalação preserva seus dados e credenciais. Veja todos os limites em [Privacidade e segurança](../docs/07-privacy-security.md).

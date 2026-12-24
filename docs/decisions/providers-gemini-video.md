@@ -17,8 +17,8 @@ Gemini 使用 Developer API 的 `generateContent`、`models` 和 API Key，默�
 批次开始时当前路由为图片服务的，用全批截图采样。备用 Gemini 接手该批也沿用这组截图；
 后续以 Gemini 为当前路由的批次可发送符合条件的原始视频。
 文本阶段不带视频。视频每个播放秒对应一个截图索引，输出仍由索引映射到真实采集时间。
-现有录制分段方式不变。macOS HEVC 与 Windows HEVC / H.264 能否由目标 Gemini 接口解码
-要分别验证；Linux 现有截图路径无原始视频分段。
+macOS、Windows 与 Linux 均实现 `ReadAnalysisSegment`。Linux 的 [FFmpeg 分段](recording-linux-segment-codec.md)
+也可作为候选，单帧 JPEG 走图片路径。目标 Gemini 接口对各平台 HEVC / H.264 实际产物的解码能力须分别验证。
 
 验收使用匿名 HTTP 夹具验证模型列表和视频请求，使用匿名 Go 夹具验证主备媒体选择、
 索引映射、样本覆盖和路径约束，并用 macOS 原生匿名分段验证上传候选字节与录制文件一致。

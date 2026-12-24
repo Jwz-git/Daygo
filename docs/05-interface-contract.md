@@ -1,26 +1,14 @@
 # 05 接口契约
 
-> **状态：规范草案。** 本文把 [02 §2.1](02-architecture.md#21-模块图) 的模块边界收敛为可实现、
-> 可测试的契约：方法目录、DTO 语义、错误码、事件语义、版本与兼容性规则。方法签名与 DTO 的字段名、
-> 类型、可空性以 `internal/app` 代码和生成的 `frontend/bindings` 为准，本文不逐项抄写。
->
-> 本文把正式绑定、临时联调绑定和端口形状分开描述。**实现与验证的当前状态以
-> [09 §9.1](09-roadmap.md#91-模块总表) 的模块总表为唯一权威**，本文不维护状态快照，
-> 只在必要处标注「规划中」以区分已交付契约与目标契约。
-> 平台适配边界（§5.8）仍为 **待定设计**：只定义任何实现都必须满足的要求，不定义协议本身。
+> 本文是接口语义的唯一出处：方法目录、DTO 语义、错误码、事件、版本与兼容性规则。
+> 方法签名与 DTO 的字段名、类型、可空性以 `internal/app` 代码和生成的 `frontend/bindings` 为准，本文不逐项抄写。
+> 实现与验证状态以 [09 §9.1](09-roadmap.md#91-模块总表) 为准，本文只在必要处标注「规划中」。
+> 若契约与代码事实冲突，以当前代码和可复现实验为准，并在同一个 commit 内修正本文。
 
 ## 5.1 本文的定位
 
-| 文档 | 回答的问题 | 与本文的关系 |
-|------|-----------|-------------|
-| [02](02-architecture.md) | 有哪些模块、依赖方向、目录结构 | 本文的接口必须落在这些边界上 |
-| [03](03-data-model.md) | 数据长什么样 | DTO 与列的对应以 03 为准 |
-| [04](04-data-flow.md) | 行为规则与常量 | 本文只定义*形状*，行为以 04 为准 |
-| [08](08-testing-strategy.md) | 如何证明行为正确 | 本文每条契约都指向 §5.10 的测试门禁 |
-| **本文** | **方法目录、DTO 语义、错误、事件、版本** | 接口语义的唯一出处；签名与字段形状以代码与生成绑定为准 |
-
-规则同 [AGENTS.md](../AGENTS.md)：若实现发现契约与代码事实冲突，**以可复现实验和当前代码
-为准，并在同一个 commit 内修正本文**。不要让文档和绑定层各自漂移。
+模块边界见 [02](02-architecture.md)，数据结构见 [03](03-data-model.md)，行为规则与常量见
+[04](04-data-flow.md)，验证方式见 [08](08-testing-strategy.md)。本文只定义跨界的*形状*与语义。
 
 ## 5.2 边界总览
 
@@ -30,14 +18,14 @@ flowchart TD
     B1["B1 绑定 API · 事件 · 资源 URL"]
     APPL["internal/app"]
     B2["B2 消费者侧服务接口"]
-    SVC["services: analysis / ai / insight"]
+    SVC["services: analysis / ai / insight / chat / recorder"]
     B3["B3 storage · settings 接口"]
     FOUND["foundation: storage / settings / domain / timeutil"]
     B4["B4 platform 端口"]
-    ADAPT["平台适配层（形态待定设计）"]
-    B5["B5 适配边界（待定设计）"]
-    OS["宿主系统能力（macOS 主线 · Windows/Linux 排期中）"]
-    B6["B6 对外接口：CLI / agent.sock / MCP（推迟）"]
+    ADAPT["平台适配层：darwin / windows / linux / fake"]
+    B5["B5 适配边界"]
+    OS["宿主系统能力"]
+    B6["B6 对外接口：CLI / agent.sock / MCP"]
     EXT["外部 agent · 用户脚本"]
 
     VUE --> B1 --> APPL
@@ -49,14 +37,14 @@ flowchart TD
     EXT --> B6 --> APPL
 ```
 
-| 边界 | 参与方 | 形态 | 状态 | 规范位置 |
-|------|--------|------|------|----------|
-| B1 | Vue ↔ `internal/app` | 生成的 Wails 绑定 + 事件 + HTTP 资源 | 形态已定，方法随功能能力接入 | §5.5 |
-| B2 | `app` ↔ services | Go 方法调用，接口定义在消费者侧 | 已定 | §5.6 |
-| B3 | services ↔ foundation | Go 接口，纯值语义 | 已定 | §5.6 |
-| B4 | Go ↔ `platform` | Go 接口 + channel | 已定 | §5.7 |
-| B5 | 适配层 ↔ 系统能力 | — | **待定设计** | §5.8 |
-| B6 | 外部 ↔ Daygo | CLI JSON / NDJSON socket / MCP 工具面 | 已定，部分实现 | §5.9 |
+| 边界 | 参与方 | 形态 | 规范位置 |
+|------|--------|------|----------|
+| B1 | Vue ↔ `internal/app` | 生成的 Wails 绑定 + 事件 + HTTP 资源 | §5.5 |
+| B2 | `app` ↔ services | Go 方法调用，接口定义在消费者侧 | §5.6 |
+| B3 | services ↔ foundation | Go 接口，纯值语义 | §5.6 |
+| B4 | Go ↔ `platform` | Go 接口 + channel | §5.7 |
+| B5 | 适配层 ↔ 系统能力 | macOS / Windows 用 cgo，Linux 截屏经 D-Bus 调用扩展。独立常驻适配进程的协议待定 | §5.8 |
+| B6 | 外部 ↔ Daygo | CLI JSON / NDJSON socket / MCP 工具面 | §5.9 |
 
 ## 5.3 通用约定
 
@@ -108,10 +96,10 @@ flowchart TD
   | 枚举 | 取值 |
   |------|------|
   | `RecordingState` | `idle` `starting` `capturing` `paused` |
-  | `PermissionState` | `granted` `denied` `not_determined` |
+  | `PermissionState` | `granted` `denied` `not_determined`；`GetRecordingState` 查询失败时另给出 `unknown` |
   | `BatchStatus` | `pending` `processing` `succeeded` `failed` `failed_empty` `skipped_short` |
   | `JournalStatus` | `draft` `intentions_set` `complete` |
-  | `ProviderProtocol` | `openai`（Chat Completions） `openai_responses` `anthropic`（Messages） `gemini`（Google Gemini） |
+  | `ProviderProtocol` | `openai`（Chat Completions） `openai_responses` `anthropic`（Messages） `gemini` `chatgpt`（订阅登录） |
   | `AppTheme` | `system` `light` `dark` |
 
 - 集合方法必须有**确定的排序**和**明确的上限**，否则黄金测试无法比较：
@@ -120,9 +108,9 @@ flowchart TD
   |------|------|------|
   | 时间线卡片 | `startTs ASC, id ASC` | 一个逻辑日 |
   | 分类 | `sortOrder ASC, name ASC` | 无（用户量级） |
-  | Provider | `sortOrder ASC` | 无 |
-  | 搜索结果 | `startTs DESC, id DESC` | 默认 50，最大 200 |
-  | 卡片帧引用（`GetCardMedia`） | `capturedAtTs ASC` | 最大 600 |
+  | Provider | `display_name ASC, id ASC` | 无 |
+  | 搜索结果 | `startTs DESC, id DESC` | 默认 20，最大 50 |
+  | 卡片帧引用（`GetCardMedia`） | `capturedAt ASC, id ASC` | 最大 600 |
   | 帧条（`GetFrameStrip`，规划中） | `capturedAtTs ASC` | 最大 240 |
 
 ### 5.3.4 粒度与副作用
@@ -210,12 +198,8 @@ Chat 方法见 §5.12。绑定随具体能力接入，不等待所属模块全�
 [09 §9.3](09-roadmap.md#93-能力接入表)，实现与验收状态见 [09 §9.1](09-roadmap.md#91-模块总表)。
 “负责模块”只表示协调归属，不是新的 `CapabilitiesDTO.features` 值。
 
-> **绑定对象上的导出方法就是前端 API。** Wails 绑定会导出绑定对象的**每一个**导出方法，
-> 因此“顺手导出一个装配用的 helper”等于无声地改了契约。这已经发生过一次：
-> `SetEventEmitter` 与 `Store` 曾因为导出而进入生成的 `Backend.d.ts`，后者还把
-> `storage.Store` 拉进了生成的 `models.ts`——把一个前端永远不该持有的数据库句柄
-> 变成了它的类型。两者已改为非导出，并由 `internal/app/bindings_test.go` 用反射断言
-> `*Backend` 的导出方法集合恰好等于本目录（含 §5.12），改动契约必须同时改文档和那份清单。
+> **绑定对象上的导出方法就是前端 API。** Wails 会导出绑定对象的**每一个**导出方法，
+> 因此“顺手导出一个装配用的 helper”等于无声地改了契约。改动契约必须同时改本目录和那份清单。
 
 **未实现的方法不要先放一个返回假数据的桩。** 前端据 `CapabilitiesDTO.features` 决定渲染什么，
 而不是靠调用失败试探；测试 fake 不进入正式绑定，fake 的覆盖以 §5.7.4 为准。
@@ -227,9 +211,7 @@ Chat 方法见 §5.12。绑定随具体能力接入，不等待所属模块全�
 绑定仍注册在 Wails 上，因此 Go 侧另设构建门：带 `production` 且不带 `daygo_test_tools` 标签的
 正式构建中，`CaptureTest`、`OpenCaptureTestFolder` 与 `ClearHistoryData` 在执行任何操作前返回
 `permission_denied`，`PollSystemEvents` 返回空列表；开发 / 测试构建及 `VITE_DAYGO_TEST_TOOLS=1`
-的 QA 构建（构建脚本同时加 `daygo_test_tools`）保持可用。录制联调面板与设置页共用正式绑定
-`PickApplication` 打开原生应用选择器；Windows 联调面板另通过正式 recording 绑定驱动共享 recorder，
-以验证文件与数据库提交闭环。
+的 QA 构建保持可用。
 
 #### 会话与能力
 
@@ -244,8 +226,8 @@ Chat 方法见 §5.12。绑定随具体能力接入，不等待所属模块全�
 | `TakeStatusPanelPlanDay` | plan | 一次性读取内存中的逻辑日，无待办跳转时返回空串 | `ui:show-status-panel-plans` | — |
 | `GetDiagnostics` | data | 读 | — | `database_error` |
 
-`day` 传空串表示"当前逻辑日"。其余所有接受 `day` 的方法**必须**收到合法 `yyyy-MM-dd`，
-否则返回 `invalid_argument`——`"today"` 这类别名只在 `GetDayContext` 和 CLI 存在。
+`GetDayContext` 的返回语义见 §5.3.2。非空参数必须为合法的 `yyyy-MM-dd`，包括 `"today"` 在内的别名
+都会返回 `invalid_argument`。CLI 等入口自行处理支持的日期别名，见 §5.9。
 
 #### 时间线
 
@@ -266,7 +248,7 @@ Chat 方法见 §5.12。绑定随具体能力接入，不等待所属模块全�
 | `DeleteBatches` | timeline | 写·幂等（软删除） | `timeline:updated` | `not_found` `invalid_argument` |
 | `DeleteDayFailures` | timeline | 写·幂等（软删除） | `timeline:updated` | `invalid_argument` `not_capture_owner` `database_error` |
 | `ReprocessDay` | timeline | 写·非幂等（终态批次重置回 pending） | `timeline:updated` `batch:failed`（`batch:progress` 规划中） | `invalid_argument` `conflict` |
-| `ReprocessCard` | timeline | 写·非幂等（重写该卡片自己的时间窗） | `timeline:updated` | `invalid_argument` `conflict` `provider_failed` `provider_not_configured` `not_found` |
+| `ReprocessCard` | timeline | 写·非幂等（短卡折叠时一并替换前驱） | `timeline:updated` | `invalid_argument` `conflict` `provider_failed` `provider_not_configured` `not_found` |
 | `GetCardVerdict` | timeline | 读 | — | `invalid_argument` `database_error` |
 | `SaveCardReview` | timeline | 写·幂等 | — | `invalid_argument` `not_capture_owner` |
 | `ClearCardReview` | timeline | 写·幂等 | — | `invalid_argument` `not_capture_owner` |
@@ -296,9 +278,9 @@ Chat 方法见 §5.12。绑定随具体能力接入，不等待所属模块全�
   跳过它、失败面板不再宣称「将自动重试」。批次保持失败终态且可见，之后 `RetryBatches`
   仍能重置计数覆盖本操作，因此停止可逆。与 `RetryBatches` 同样要求所有 id 均为失败终态，
   否则返回 `invalid_argument` 且不落任何改动。
-- `ReprocessCard` **同步**执行且**只重写这张卡片自己的时间窗**（[04 §4.3.5](04-data-flow.md#435-单卡重写)）：
-  它复用该窗内已存的 observations 重跑一次 LLM，在 `[card.start, card.end)` 内重建卡片，
-  两侧相邻卡片不受影响，也不产生 `batch:progress`。调用方必须按长任务设置超时
+- `ReprocessCard` 同步复用所选窗口的 observations 生成卡片。右边界固定，满足[短卡折叠规则](04-data-flow.md#435-单卡重写)
+  且前驱跨度无在途批次时，左边界可扩展至前驱起点，跨分类替换前驱。显式替换不启用自动分析的人工区间保护。
+  不产生 `batch:progress`。调用方须按长任务设置超时
   （绑定层 5 分钟）。卡片没有来源批次、或该窗内没有 observations 时返回 `invalid_argument`；
   该窗仍有批次在 `pending` / `processing` 时返回 `conflict`；模型三次都给不出合法输出、
   或 provider 调用失败时返回 `provider_failed` 且**不写入任何改动**。
@@ -322,7 +304,7 @@ Chat 方法见 §5.12。绑定随具体能力接入，不等待所属模块全�
 | `GetFrameStrip`（规划中） | timeline | 读 | — | `invalid_argument` |
 
 `GetCardMedia` 返回**引用**而非像素：卡片时间窗内的帧列表（`CardMediaFrameDTO`：数字
-`screenshotID` + `capturedAtTs`），按时间升序，上限 600（与 storage 层一致）。像素在浏览器
+`id` + `capturedAt`），按时间升序，上限 600（与 storage 层一致）。像素在浏览器
 按预览或原帧资源请求时才解码（§5.5.4）；无帧的卡片返回空列表而不是错误，播放器
 渲染占位。规划中的 `GetFrameStrip` 是按时间窗（而非卡片）取帧引用的泛化形式，`count`
 上限 240，超出即 `invalid_argument`。
@@ -337,9 +319,6 @@ Chat 方法见 §5.12。绑定随具体能力接入，不等待所属模块全�
 | `PickRecordingDirectory` | recording | 用户交互（仅 Windows） | — | `native_unavailable` |
 | `MoveRecordingDirectory` | recording / data | 写·非幂等（仅 Windows；要求写入与捕获锁，迁移全部历史录制） | `settings:changed` | `not_capture_owner` `invalid_argument` `conflict` `canceled` |
 | `CancelRecordingDirectoryMove` | recording / data | 写·幂等（仅 Windows；取消进行中的复制） | — | — |
-
-Windows 的有效录制目录由 `app_settings.storage.recordingsDirectory` 决定，空值回退到默认目录；迁移状态由 `storage.recordingsMigration` 保存。macOS 不提供迁移入口，继续使用默认目录。流程见[决策](decisions/recording-directory-windows.md)。
-`RecordingDirectoryMigrationDTO` 返回 `source`、`target`、`phase` 和 `available`；`available=false` 表示自定义录制目录当前不可访问。`phase=copying` 可继续复制，`phase=committed` 表示新目录已生效但旧文件清理待重试。
 | `CaptureTest` | recording（联调） | 写·测试 | — | `invalid_argument` `permission_denied`（含正式构建拒绝） `native_unavailable` |
 | `OpenCaptureTestFolder` | recording（联调） | 写·测试 | — | `permission_denied`（正式构建） `invalid_argument` `not_found` `native_unavailable` |
 | `PollSystemEvents` | recording（联调） | 读·排空（正式构建返回空列表） | — | — |
@@ -353,6 +332,10 @@ Windows 的有效录制目录由 `app_settings.storage.recordingsDirectory` 决�
 | `ResumeRecording` | recording | 写·幂等 | `recording:state` | 同上 |
 | `SetStatusItemLabels` | recording | 写·幂等 | — | `invalid_argument` |
 | `SetNativeUiLabels` | recording / delivery | 写·幂等 | — | — |
+
+Windows 的有效录制目录由 `app_settings.storage.recordingsDirectory` 决定，空值回退到默认目录；迁移状态由
+`storage.recordingsMigration` 保存（[决策](decisions/recording-directory-windows.md)）。其他平台不提供迁移入口。
+`RecordingDirectoryMigrationDTO` 返回 `source`、`target`、`phase` 和 `available`；`available=false` 表示自定义录制目录当前不可访问。`phase=copying` 可继续复制，`phase=committed` 表示新目录已生效但旧文件清理待重试。
 
 `PauseRecording` 的 `minutes` 取值 `15` `30` `60`，`0` 表示无限期暂停，其余值返回
 `invalid_argument`。取正值时 recorder 在时长结束后自动恢复（守卫同系统事件恢复：其间的
@@ -450,10 +433,7 @@ vue-i18n 保留该字面 token，再由 Go 替换为本地 `HH:mm`。`GetRecordi
   每个词都需匹配。依次返回标题完全匹配、标题前缀匹配、仅标题匹配和依赖说明或关键词的条目，
   同级按目录顺序。空白、仅标点或无命中返回 `[]`。搜索过程中不读取设置值或记录查询。
 
-- `SaveCategories`（时间线组）：整体覆盖，重命名在
-  同一事务内同步改写已有卡片的 `category` 字符串并按触及日期触发 `timeline:updated`。
-  分类列表本身随 `GetTimelineDay` / `GetDayContext` 返回，不再单设 `GetCategories`。
-
+- 分类列表随 `GetTimelineDay` 返回。`GetDayContext` 只提供日期和时区上下文，没有单独的 `GetCategories`。
 - `GetAgentConnection` 只报告连接信息，不读设置：`executablePath` 是当前进程可执行文件的绝对路径
   （解析符号链接；系统无法给出时为空，前端回退为 `daygo`），`socketActive` 表示本实例正在监听
   `agent.sock`。只有读写实例启动 socket，只读第二实例恒为 false。
@@ -482,7 +462,6 @@ ChatGPT 订阅实现与安全边界见 [接入决策](decisions/providers-chatgp
 `visibility` 形状。订阅 token 不经 `ProviderInputDTO.Secret`；API Key CRUD 拒绝创建或
 改写订阅，清密钥入口也拒绝它。删除已连接订阅返回 `conflict`，须先断开并显示远端撤销结果。
 
-
 | 方法 | 负责模块 | 类型 | 事件 | 主要错误码 |
 |------|----------|------|------|-----------|
 | `ListProviders` | providers | 读 | — | — |
@@ -502,26 +481,21 @@ ChatGPT 订阅实现与安全边界见 [接入决策](decisions/providers-chatgp
 | `ListProviderModels` | providers | 读·有网络副作用 | — | `invalid_argument`（无密钥）`native_unavailable` |
 | `TryProvider` | providers | 写 attempt 元数据·有网络副作用（仅持锁读写实例） | — | `invalid_argument` `not_found` `not_capture_owner` `native_unavailable` `database_error`；网络失败在结果中分类 |
 
-旧的固定探针绑定 `TestProvider` / `TestProviderConnection` 自 2026-09-27 起已无产品入口，
-与同样无调用方的 `SetProviderSecret` 一起于 2026-10-02 移除；用户测试统一走 `TryProvider`，
-密钥随 `AddProvider` / `UpdateProvider` 的 `secret` 字段写入钥匙串。
-
 **密钥只写不读。** 没有任何绑定方法返回密钥内容；前端只能通过 `ProviderDTO.hasSecret`
 知道是否已配置。`TryProvider` / `ListProviderModels` 的返回里也不得回显密钥或完整请求体。
 
-2026-09-27 默认输入增量：进入模型测试与试用页时，预填随包内置的 Daygo 软件图标 PNG 和当前界面的本地化描述提示词（简体中文为「请描述这张图片的内容」）。图标以打包内联 data URL 同时用于预览和请求字节，无需联网加载；用户可移除或替换图片、编辑文字。仅点击发送才调用模型，重新进入页面恢复默认值；切换语言不覆盖正在编辑的文字。
+**模型测试与试用**统一走 `TryProvider`，没有固定探针。页面 `#/model-tests` 可用 `providerId` / `model`
+查询参数预选已保存模型；参数须属于当前配置，不能指定任意 endpoint 或传入密钥。
 
-**可视化模型测试与试用（2026-09-27 统一入口）**：产品测试全部使用 `TryProvider`，不再执行固定探针。
-设置中的「模型测试与试用」进入 `#/model-tests`，可通过 `providerId` / `model` 查询参数预选已保存模型；
-参数须属于当前配置，不能指定任意 endpoint 或传入密钥。输入为用户主动选择的一张 PNG/JPEG
-（原始字节最多 5 MiB、最多 2000 万像素；校验 base64、图片头与声明 MIME 一致性）和 / 或文字
-（最多 16000 个 Unicode 字符，空白文本不单独构成请求）。图片以纯 base64 跨界，不接受路径 / URL。
-固定模型单次调用，不附带聊天历史、不重试、不回退、不强制 JSON Schema；
-操作 context 最长 30 秒，输出上限 2048 tokens；非流式返回。`ok` 仅表示收到非空文本，不代表质量合格。
-只有读写且拥有捕获锁的实例允许调用，`llm_calls` 沿用 attempt 元数据记录，不保存输入 / 回复 / 图片。
-回复正文只返回试用页面，由 Vue 转义为纯文本，不执行 HTML、远程图片或工具；防止供应商直接回显
-当前密钥的过滤发生在 attempt 观察器之前。网络失败只返回错误分类，不返回供应商错误正文。
-页面卸载清空输入 / 结果并丢弃迟到响应，不声称取消在途请求；在途请求由超时或宿主 context 取消终止。
+- 输入为一张 PNG/JPEG（原始字节最多 5 MiB、最多 2000 万像素；校验 base64、图片头与声明 MIME 一致）和 / 或文字
+  （最多 16000 个 Unicode 字符，空白文本不单独构成请求）。图片以纯 base64 跨界，不接受路径 / URL。
+  页面默认预填内置软件图标与本地化提示词，仅点击发送才调用模型。
+- 固定模型单次调用：不附带聊天历史、不重试、不回退、不强制 JSON Schema、非流式；context 最长 30 秒，输出上限
+  2048 tokens。`ok` 仅表示收到非空文本，不代表质量合格。
+- 只有读写且拥有捕获锁的实例允许调用；`llm_calls` 只记 attempt 元数据，不保存输入 / 回复 / 图片。
+- 回复由 Vue 转义为纯文本，不执行 HTML、远程图片或工具；供应商直接回显当前密钥时在 attempt 观察器之前过滤。
+  网络失败只返回错误分类，不返回供应商错误正文。
+- 页面卸载清空输入 / 结果并丢弃迟到响应；在途请求由超时或宿主 context 终止。
 
 **`ProviderPlaygroundRequestDTO`**
 
@@ -534,10 +508,8 @@ ChatGPT 订阅实现与安全边界见 [接入决策](decisions/providers-chatgp
 - `model`：实际模型；供应商省略时使用请求模型
 - `errorCode`：沿用 ai 错误分类；失败时无 Text
 
-`ProviderInputDTO.secret` 为空串时表示"保持不变"，不是"清空"。清空只能经
-`DeleteProviderSecret`。
-
-Provider 密钥随新增 / 更新经 Secrets 端口写入系统凭据存储；`ListProviderModels` 每次单独请求，不缓存。
+密钥随 `AddProvider` / `UpdateProvider` 的 `secret` 字段经 Secrets 端口写入系统凭据存储；空串表示"保持不变"，
+清空只能经 `DeleteProviderSecret`。`ListProviderModels` 每次单独请求，不缓存。
 
 #### 洞察
 
@@ -573,9 +545,6 @@ Provider 密钥随新增 / 更新经 Secrets 端口写入系统凭据存储；`L
 - **无 provider 时静默等待**：`provider_not_configured` 中止本轮，等下一轮；连续失败达阈值也中止本轮。
 - **刷新语义**：每(重)生成一天发一次 `recap:updated` 失效事件；前端仍只从 `GetDailyRecap` 渲染，
   当前打开的日被更新时靠该事件重拉（§5.5.5），补生成本身不推送日报内容。
-
-该触发是后台行为，不新增绑定方法：它复用 `GenerateDailyRecap` 的生成与写入路径，
-错误码集合一致。
 
 `GenerateDailyRecap` 走分析 Provider 生成并覆盖重写；日报站会即当日 AI 摘要，日记不单独存 AI summary。
 `GetTokenUsage` 统计全部已记录的模型尝试：逻辑日按小时、周按逻辑日分桶，统一缓存口径并提示未报告用量的尝试数。
@@ -614,32 +583,21 @@ Linux 没有 System：`GetPermissionState` 只在 Capture 的权限报告成功�
 `SetNativeUiLabels` 下发（§5.5.1），适配器经 `UpdateCopySink` 接收；Sparkle 与 WinSparkle
 自己的对话框文案不由本应用提供，跟随系统语言。
 
-macOS 检查、下载、解压、等待更新选择或稍后安装期间继续录制，不设置更新录制闸门。
-只有真正请求安装重启前才重新检查所有权并收尾，收尾失败拒绝该次重启；后台等待退出安装
-仍由宿主真退出协议收尾。回调时机依赖固定 Sparkle 版本，见
+检查与下载更新期间继续录制，真正请求安装重启前才复查所有权并收尾，见
 [macOS 更新决策](decisions/delivery-auto-update.md#4-生命周期更新重启前的收尾硬约束)。
 
-Token 用量只读绑定：`GetTokenUsage(period, day)`，period 为 `day` 或 `week`；
-day 必须为 yyyy-MM-dd，week 还须周一，否则 `invalid_argument`。读库失败为 `database_error`。
-返回 `TokenUsageDTO { period, timeZone, buckets }`；timeZone 经 `timeutil.ZoneName` 输出
-浏览器可接受的 IANA 标识（不返回 Go 的 Local）；前端仍经 `safeTimeZone` 校验，
-无法识别时用桌面运行环境本地时区。buckets 按时间递增且为空时补零，
-每项 `TokenUsageBucketDTO { startTs, endTs, inputTokens, outputTokens, calls, unknownCalls }`，
-数值均为整数。day 按凌晨 4 点逻辑日分实际小时（DST 可为 23/25 桶），
-week 为周一 4 点至下周一 4 点，分七个逻辑日。前端不推导边界。
-按 `llm_calls.started_at` 的左闭右开范围读取全部已记录尝试（包括失败、重试、测试），
-不限定目的或当前报告生成任务。输入统一含缓存：Anthropic 加缓存读/写，
-OpenAI 输入已含缓存不再加；输出独立相加。NULL 不伪造估算，
-任一 input/output 未报告的调用计入 unknownCalls；合计仅含已知部分。
-这不是价格或账单接口。不暴露 provider 密钥、请求、屏幕或文件路径。
-日报 / 周报页面最末尾的卡片共用此绑定，默认折线，可切柱状/扇形；
-卡片是否渲染由 `llm.showTokenUsage` 决定（默认关，见 §5.5.2，开关在设置「AI 服务」分区）；
-关闭只影响渲染，绑定本身始终可调用。
-扇形展示输入/输出占比。折线 / 柱状在绘图区悬停时按横向时间槽选中一桶，
-显示 1px 竖线、完整起止时间（含时区）与输入 / 输出 / 合计 / 调用次数 / 未报告提示；
-坐标经 SVG 屏幕变换映射，离开绘图区、切换图表或数据重拉时清除悬停。
-每分钟在组件存活期间重拉，卸载取消计时；
-失败仅影响用量卡片，不影响报告。
+**Token 用量** `GetTokenUsage(period, day)`：period 为 `day` 或 `week`；day 必须为 yyyy-MM-dd，week 还须为周一，
+否则 `invalid_argument`。返回 `TokenUsageDTO { period, timeZone, buckets }`：
+
+- `timeZone` 经 `timeutil.ZoneName` 输出 IANA 标识（不返回 Go 的 Local）；前端仍经 `safeTimeZone` 校验，无法识别时用本地时区。
+- buckets 按时间递增，为空时补零。day 按凌晨 4 点逻辑日分实际小时（DST 可为 23/25 桶），week 为周一 4 点至下周一
+  4 点的七个逻辑日；前端不推导边界。
+- 按 `llm_calls.started_at` 的左闭右开范围读取全部已记录尝试（包括失败、重试、测试），不限定目的。
+- 输入统一含缓存：Anthropic 加缓存读 / 写，OpenAI 输入已含缓存不再加。NULL 不伪造估算，任一 input / output
+  未报告的调用计入 `unknownCalls`，合计仅含已知部分。这不是价格或账单接口。
+
+日报与周报末尾的用量卡片共用此绑定，是否渲染由 `llm.showTokenUsage` 决定（默认关）；关闭只影响渲染，
+绑定始终可调用。卡片失败不影响报告。
 
 ### 5.5.2 DTO 目录
 
@@ -656,11 +614,9 @@ OpenAI 输入已含缓存不再加；输出独立相加。NULL 不伪造估算�
 - `weekStart`：周一 yyyy-MM-dd（周报导航起点，前端不自算）
 - `dayStartTs`：逻辑日窗口 [start, end)
 - `timeZone`：IANA 标识符
-- `dayBoundaryHour`：恒为 4；显式暴露以便 UI 文案与测试断言
+- `dayBoundaryHour`：恒为 4
 
 **`CapabilitiesDTO`**
-
-CapabilitiesDTO 让 UI 由数据驱动，而不是由构建期开关驱动。
 
 - `canWrite`：是否持有写入锁
 - `isCaptureOwner`：是否持有捕获所有者锁
@@ -674,14 +630,14 @@ UI 无能力时禁用日记 / 计划提醒，已有偏好保留；授权状态�
 
 **`DiagnosticsDTO`**
 
-- `recordingsBytes`：逐行 file_size 求和，见 03 §3.4
+- `recordingsBytes` 为有效帧的 `file_size` 之和，见 [03 §3.4](03-data-model.md#34-帧与分段)。
 - `nativeState`："ok" | "restarting" | "unavailable"
-- `skippedCardsToday`：时钟串解析失败计数，见 03 §3.5
+- `skippedCardsToday` 沿用既有字段名，实际为进程启动以来解析失败或跨度无效的跳过总数，重启清零，不随逻辑日切换。
 - `storageHealth`：无计数 observer 时为 null
 - `dbStatus`："ok" | "read_only" | "unavailable"
 - `unavailable`：字段名 → 不可用原因
 - `recoveredFromBackup`：损坏恢复后写回被还原的备份文件名，未恢复时为空。
-- `windowReleaseHold`：最近一次隐藏窗口未能回收的原因；完成回收后为 null。仅本进程内存。；{reason, atTs}
+- `windowReleaseHold`：最近一次隐藏窗口未能回收的 `{reason, atTs}`；完成回收后为 null，仅存本进程内存
 
 `StorageHealthDTO` 为 `{slowQueries, queryErrors, busyErrors, maintenanceErrors}` 四个整数。
 由同一个 store observer 累计本进程的慢查询（≥250ms）、查询失败、SQLite 争用失败与
@@ -689,13 +645,9 @@ checkpoint / backup / cleanup 失败；计数可重叠，不能相加为失败�
 操作 / 错误文本、SQL 参数或 breadcrumb 内容，不持久化、不上传；进程重启清零。
 没有数据库或 observer 不提供快照时 `storageHealth = null`，不可显示为四个零。
 Wails 将 Go 指针生成成可选字段，`api/diagnostics` 统一将缺失值转为 `null`。
-设置页首屏拉取；诊断详情默认折叠，展开后支持显式刷新，失败保留上次结果且提示过期。
-备份恢复警示与刷新失败提示不随详情折叠隐藏。
-`DBStatus` 与 `Unavailable` 的存在理由：`RecordingsBytes`、`PendingBatches`、`FailedBatches`
-与 `LastCaptureAtTs` 的数据源分属 recording 与 timeline，在其表落盘前这些字段只能是 0。
-裸零会被读作"没有活动"，与实际含义"数据源尚不存在"相反。`Unavailable` 显式列出后者及其
-原因，前端据此区分空态与不可用态。`DBStatus` 让只读降级与"数据库未打开"在界面上可辨
-（`07 §7.5` 的连接层只读要求需要一个可观察的出口）。
+
+`dbStatus` 让只读降级与“数据库未打开”在界面上可辨（[07 §7.5](07-privacy-security.md)）。
+`unavailable` 列出取不到数据源的字段及原因：裸零会被读作“没有活动”，前端据此区分空态与不可用态。
 
 #### 时间线
 
@@ -756,9 +708,7 @@ timeline_cards.metadata 而来，该列的存储形状是**表侧的契约**：�
                     空列表存 []（不是 null：消费端会读 .length）
   activityPoints    {time, description} 对象数组                 同形状
 
-映射前的形状一旦漏进 metadata，绑定层就解不开：parseCardMetadata 逐字段解码，
-解不开的字段被丢弃（不会连坐兄弟字段，也不会拿猜测值顶替）。2026-09-16 与
-2026-09-20 两次「时间线完全没有图标」都是这条缝上的漂移，见 docs/modules/timeline.md。
+parseCardMetadata 逐字段解码，解不开的字段被丢弃：不会连坐兄弟字段，也不会拿猜测值顶替。
 ```
 
 **`TimelineFailureDTO`**
@@ -781,7 +731,7 @@ CardMediaDTO 是一张卡片时间窗内的可回放帧引用，像素经 /media
 
 **`CardMediaDTO`**
 
-- `frames`：capturedAtTs 升序，上限 600
+- `frames` 按 `capturedAt` 升序排列，上限 600。
 
 **`CardMediaFrameDTO`**
 
@@ -843,16 +793,13 @@ Name 与 IconDataURL 是展示数据，不是产品状态：设置只持久化 I
 
 **`LLMSettingsDTO`**
 
-LLMSettingsDTO：卡片 / 摘要与 chat 回复的语言跟随 AppearanceSettingsDTO.Language，
-没有独立设置（llm.outputLanguage 已于 2026-10-03 移除）。
-ShowTokenUsage 决定日报 / 周报末尾的 Token 用量卡片是否渲染（默认 false）：
-只影响呈现，GetTokenUsage 始终可调用。
+卡片 / 摘要与 chat 回复的语言跟随 `AppearanceSettingsDTO.language`，没有独立设置。
+`showTokenUsage` 决定日报 / 周报末尾的 Token 用量卡片是否渲染（默认 false）。
 
 **`ChatSettingsDTO`**
 
-ChatSettingsDTO.ChatMemory 是全局聊天记忆（decisions/chat-session-model）：
-用户自定义自由文本（类似 CLAUDE.md），非空时注入每个会话系统提示尾部。
-editMode 随 agent 工具循环切片加入。
+`chatMemory` 是全局聊天记忆（[决策](decisions/chat-session-model.md)）：用户自定义自由文本，
+非空时注入每个会话系统提示尾部。
 
 **`SystemSettingsDTO`**
 
@@ -985,8 +932,7 @@ ListProviderModels 的返回。失败是结果而不是 error（与探针同惯�
 
 **`WeeklyDashboardDTO`**
 
-Days / Insights 供周报明细图表（2026-09-15 纳入范围）：按日聚合 + 原始卡片
-时段（分钟粒度足够，不做更细的分桶）+ 派生周洞察。应用关系与流向图仍待定。
+`days` / `insights` 供周报明细图表：按日聚合 + 原始卡片时段（不做更细的分桶）+ 派生周洞察。
 
 - `weekStart`：yyyy-MM-dd
 - `trackedMinutes`：不含 "System"
@@ -1022,12 +968,14 @@ segments 含 Idle，System 全部排除。时段数量上限由批次生成节�
 
 - `peakHour`：本地时钟小时 0..23
 
-#### 权限与更新
+#### 权限、失败分类与更新
 
 **`PermissionDTO`**
 
 - `screenRecording`：granted|denied|not_determined
 - `canRequest`：denied 时只能跳系统设置
+
+**失败分类（`TimelineFailureDTO.kind`）**
 
 失败时段仅在 `kind` 相同且 `retryable` 相同时按 60 秒容差合并，避免相邻的 Provider 超时与
 Daygo 内部错误被合成一条“供应商问题”。`auth`、`rate_limited`、`network`、`timeout`、
@@ -1040,6 +988,8 @@ Daygo 内部错误被合成一条“供应商问题”。`auth`、`rate_limited`
 不得归因于服务商。模型连续输出不合法卡片时归 `invalid_output`；卡片存储所有权冲突仍归 `internal`。
 `invalid_output` 的详情使用内容生成失败标题，说明响应不完整或不符合卡片要求，并建议重试、
 持续失败时尝试其它模型；不套用检查密钥的建议。连接测试成功不证明卡片结构与时间校验通过。
+
+**`UpdaterStateDTO`**
 
 `availableVersion == nil` 表示未发现更新；非空字符串表示已发现且知道版本号；空字符串表示已发现但平台回调未提供版本号（Windows WinSparkle）。前端在空字符串时显示不含版本号的本地化提示。
 Windows 的错误、取消与关闭更新弹窗回调均清除 `checking`。安装器启动失败解除录制闸门并
@@ -1059,7 +1009,7 @@ Windows 的错误、取消与关闭更新弹窗回调均清除 `checking`。安�
 | 事件名 | 类别 | 负载 | 触发时机 |
 |--------|------|------|----------|
 | `timeline:updated` | 失效 | `{day: string}` | 卡片写入、删除、重处理完成 |
-| `journal:updated` | 失效 | `{day: string}` | 日记保存或 AI 摘要生成 |
+| `journal:updated` | 失效 | `{day: string}` | 日记保存；测试专用的历史清空发送空 `day`，表示全部日期 |
 | `goal:updated` | 失效 | `{day: string}` | 目标保存或外部写入 |
 | `plan:updated` | 失效 | `{day: string}` | 计划块新增 / 编辑 / 标记 / 删除，含 CLI、MCP 与 chat 的外部写入 |
 | `ui:show-status-panel-plans` | 导航唤醒 | — | macOS 状态栏请求定位今日计划，前端经 `TakeStatusPanelPlanDay()` 取出目标 |
@@ -1071,6 +1021,8 @@ Windows 的错误、取消与关闭更新弹窗回调均清除 `checking`。安�
 | `batch:failed` | 状态 | `TimelineFailureDTO` | 批次进入失败终态 |
 | `recording:warning` | 状态 | `{kind: string, sinceTs: number}` | 看门狗置位时发送一次，清除前不重复发送 |
 | `update:available` | 状态 | `UpdaterStateDTO` | 发现新版本 |
+| `ui:visibility-changed` | 状态 | `{visible: boolean}` | 有效可见性改变，见下文「UI 可见性」 |
+| `ui:prepare-window-release` | 回收请求 | 整数 token | 主窗口隐藏满 120 秒且允许回收，见下文「UI 可见性」 |
 
 不设 `capabilities:changed` / `permission:changed`：写入 / 捕获所有者锁只在启动时获取，运行期间能力不变，前端以 `Get*` 返回的 `CapabilitiesDTO` 为准；授权状态由前端在开始录制前经 `GetPermissionState` 主动查询；macOS 新授予的屏幕录制权限要重启进程才生效（`RelaunchForPermission`），会话内没有需要推送的授权变化。`batch:progress` 已定常量但尚无发送方，前端在收到 `timeline:updated` / `batch:failed` 后重新拉取。
 
@@ -1123,12 +1075,12 @@ Linux 设置页、各平台聊天、首次引导和工具窗口沿用隐藏恢�
 像素**不走 JSON**，通过 Wails 资源处理器以普通 HTTP 资源提供，这样浏览器免费获得
 流式传输、缓存和懒加载。
 
-| 资源 | 路径形状 | 内容 | 状态 |
-|------|----------|------|------|
-| 单帧 | `GET /media/frame?id={screenshotID}` | JPEG | 已实现 |
-| 小窗预览 | `GET /media/preview?id={screenshotID}` | 最长边 720 像素以内的等比 JPEG | 已实现 |
-| 缩略图 | `GET /media/thumbnail?id={screenshotID}` | 最长边不超过 256 像素的 JPEG，保持比例 | 已实现 |
-| Timelapse | `/media/timelapse/{cardID}` | mp4 | 规划中 |
+| 资源 | 路径形状 | 内容 |
+|------|----------|------|
+| 单帧 | `GET /media/frame?id={screenshotID}` | JPEG 原帧 |
+| 小窗预览 | `GET /media/preview?id={screenshotID}` | 最长边 720 像素以内的等比 JPEG |
+| 缩略图 | `GET /media/thumbnail?id={screenshotID}` | 最长边不超过 256 像素的等比 JPEG |
+| Timelapse（规划中） | `/media/timelapse/{cardID}` | mp4 |
 
 契约：
 
@@ -1136,13 +1088,12 @@ Linux 设置页、各平台聊天、首次引导和工具窗口沿用隐藏恢�
    前端从 `CardMediaFrameDTO.id` 生成 URL；"ID → 磁盘路径"的映射只存在于 Go 侧，
    帧寻址方式一旦变化只需改后端与这一处约定。
 2. **处理器只接受数字 ID。** 不接受文件路径参数；ID 在数据库中解析为 `segment_path`
-   后由 Media 适配器钉在录制根目录内解析，越界即拒绝。这是目录穿越的唯一防线。
+   后由 Media 适配器钉在录制根目录内解析，越界即拒绝，以此防止目录穿越。
 3. **缓存**：帧写入后不可变（同一 `screenshotID` 永远是同一张图），返回
    `Cache-Control: private, max-age=86400, immutable`。行可以先于文件被清理移除
    （清理按整段异步进行），此时返回 404，前端渲染占位。
-4. **状态码映射**：`404` 行不存在、已软删除或文件已清理（含解码失败——行存在但文件
-   不可读等同缺资源，不区分 5xx）；`400` ID 非法。适配层不可用等同资源缺失（404），
-   因为无录制目录时本来就没有帧。
+4. **状态码映射**：`400` ID 非法或带多余查询参数；`403` 分段路径越出录制根目录；`404` 非 GET、行不存在、
+   已软删除、文件已清理、解码失败或适配层不可用（不区分 5xx）。
 5. 小窗封面和播放使用 720 像素预览，放大查看使用原图，帧条使用 256 像素缩略图。
    预加载限接下来三帧，尺寸跟随当前视图。三个资源共用 ID 校验、目录约束、状态码和 HTTP 缓存策略。
 6. **解码在请求时发生**：`GetCardMedia` 只返回引用；像素在浏览器请求资源时经
@@ -1152,34 +1103,22 @@ Linux 设置页、各平台聊天、首次引导和工具窗口沿用隐藏恢�
 
 ```text
 frontend/
-├── bindings/          ★ wails3 生成产物
-│   └── github.com/Jwz-git/Daygo/internal/app/
-│       ├── backend.ts              绑定方法
-│       └── models.ts               ★ DTO 类型的唯一来源
+├── bindings/          wails3 生成产物（不入库）；models.ts 是 DTO 类型的唯一来源
 └── src/
-    ├── api/
-    │   ├── desktopBridge.ts ★ 原生环境就绪、绑定访问与事件 data 解包
-    │   ├── dto.ts          ★ 生成 DTO 的数据字段派生（枚举 / null 由 wrapper 校验）
-    │   ├── providerTest.ts ★ 已有的薄 wrapper（连接探针）
-    │   ├── client.ts       ☐ 错误解析（§5.4）、超时、重试策略
-    │   ├── events.ts       ☐ 事件订阅与取消订阅，事件名常量
-    │   └── <domain>.ts     ☐ 每个域一个薄 wrapper：DTO → 视图模型
-    ├── router/            ★ vue-router 路由表（hash 模式）
-    ├── i18n/              ★ vue-i18n 实例、locale 解析与规范化
-    ├── locales/           ★ <locale>/<domain>.ts 语言包；zh-CN 默认、en 回退
-    ├── theme/             ★ 主题解析与 <html data-dg-appearance> 写入
-    ├── storage/           ★ 本地偏好适配层，全应用唯一的 localStorage 调用方
-    ├── layout/            ★ AppShell、SideRail 等多页外壳组件
-    ├── components/        ★ 展示组件
-    ├── views/             ★ 每个路由一个目录
-    └── stores/            ★ Pinia：数据获取、轮询、聚合、事件响应
+    ├── api/           每个域一个薄 wrapper：DTO → 视图模型；desktopBridge 负责环境就绪与事件解包
+    ├── stores/        Pinia：数据获取、轮询、聚合、事件响应
+    ├── views/         每个路由一个目录
+    ├── components/    展示组件
+    ├── layout/        AppShell、SideRail 等外壳组件
+    ├── lib/           纯函数及少量 Vue 辅助逻辑（如 hiddenRefresh.ts、windowResume.ts）
+    ├── router/        vue-router 路由表（hash 模式）
+    ├── i18n/ locales/ vue-i18n 实例与九语言包；zh-CN 默认、en 回退
+    ├── theme/ styles/ 主题解析与样式
+    └── storage/       本地偏好适配层，全应用唯一的 localStorage 调用方
 ```
 
-★ 已落盘，☐ 目标状态。生成产物位于 `frontend/bindings/`。
-它与 `frontend/dist/` 都在 `.gitignore` 中，且互为前提（生成绑定要求 Go 树可编译，
-而 `go:embed all:dist` 要求 `dist` 存在）。干净检出必须先跑
-`scripts/bootstrap-frontend.sh`，否则 `vue-tsc` 与 `go build` 都会失败，原因见
-[08 §8.8](08-testing-strategy.md#88-ci-门禁)。
+生成绑定要求 Go 树可编译，而 `go:embed all:dist` 要求 `frontend/dist` 存在，两者互为前提；干净检出必须先跑
+`scripts/bootstrap-frontend.sh`（[08 §8.8](08-testing-strategy.md#88-ci-门禁)）。
 
 1. **组件不得直接 import 生成绑定，也不得订阅事件。** 数据获取与事件响应只发生在 store
    或 `api/` 中；组件只消费 store。
@@ -1189,16 +1128,13 @@ frontend/
    `invalid_binding_payload: <固定字段名>`，不包含返回值内容。原生绑定的方法签名
    通过 `GeneratedBindings` 从生成函数派生，不独立手写。模型列表 UI 的两种请求分支允许
    省略无关字段，wrapper 发送完整 Go DTO，缺失字符串为 Go 零值空串；不读取已存密钥。
-3. **生成产物不入库**（`frontend/bindings/` 已在 `.gitignore` 中），因此 CI 必须先执行
-   绑定生成再跑 `vue-tsc`。
+3. **生成产物不入库**，因此 CI 必须先执行绑定生成再跑 `vue-tsc`。
 4. **禁止 `any` 跨越 Wails 边界。** 需要逃逸时定义显式的 `unknown` + 解析函数。
 5. 所有写操作调用后**不乐观更新**关键数据（卡片、设置、分类），而是等对应事件后重新拉取。
 6. **所有用户可见文案经 `vue-i18n`**（规格见 [02 §2.5.1](02-architecture.md#251-i18n-规格)）。
    错误文案按 §5.4 的错误码映射，不本地化后端 `Message`。
 7. **localStorage 只能经 `storage/`。** 绑定就绪前的本地偏好以带版本信封的记录存放，
-   key 表集中在 `storage/keys.ts`，域名与 `SettingsDTO` 的分组对齐，绑定接管时不必搬 key。
-   **密钥不得进入该层**：provider 密钥经 `AddProvider` / `UpdateProvider` 的 `secret` 字段写入系统钥匙串，在此之前只
-   驻留进程内存，`hasSecret` 由内存派生而不从磁盘读回。
+   key 表集中在 `storage/keys.ts`，分组与 `SettingsDTO` 对齐。**密钥不得进入该层**：提交前只驻留进程内存。
 
 ---
 
@@ -1214,14 +1150,14 @@ frontend/
   |----------|------|
   | 数据库读 | 5 s |
   | 数据库写（含 `ReplaceCardsInRange`） | 10 s |
-  | 平台适配调用（权限、状态、钥匙串） | 3 s |
-  | 帧解码（单帧 / 批量） | 2 s / 10 s |
-  | provider 调用 | 不在绑定层设限，由 `analysis` 的重试与取消策略控制 |
+  | 平台适配调用（权限、状态、更新器） | 3 s |
+  | 应用枚举与图标解析 | 15 s |
+  | 单帧解码 | 5 s |
+  | 设置 / provider 配置 / chat 读写 | 10 s |
+  | 单卡重新生成 / 日报生成 | 5 min / 2 min |
+  | 其它 provider 调用 | 不在绑定层设限，由 `analysis` 的重试与取消策略控制；`TryProvider` 自带 30 s |
 
-  已落盘的取值与此表一致：`storage` 的 `readTimeout` / `writeTimeout` 为 5 s / 10 s，
-  在调用方未给 deadline 时自动套用；`internal/app` 的权限调用 3 s、设置读写 10 s、诊断 5 s。
-  模型测试是例外——`TryProvider` 自带 30 秒上限（§5.6.4 第 6 条），
-  它是用户主动触发的一次网络往返，不受数据库超时约束。
+  `storage` 在调用方未给 deadline 时自动套用上述读 / 写超时。
 
 - 错误一律 `%w` 包装并携带操作与对象上下文；**禁止字符串匹配判断错误类型**。绑定层用
   `errors.Is`/`errors.As` 把内部错误映射到 §5.4.1 的 code，映射表集中在一处，不散落。
@@ -1241,7 +1177,7 @@ frontend/
   - `ReplaceGeneratedCardsInRange`：自动 / 重试 / 整日重分析 / 空闲短路使用。同一事务内保留人工卡 ID、
     内容与范围，扣除受保护区间后插入生成片段；保护含编辑、现存审阅 / 评分与人工删除。
   - 按重叠范围的「读 → 生成 → 改写」串行化由分析调度负责，这两个方法只保证原子性。
-- `ReplaceResult.SkippedCards` 是时钟串无法解析的卡片，事务仍提交可解析的部分（见下方规则 4）。
+- `ReplaceResult.SkippedCards` 包括时钟串解析失败、终点不晚于起点或跨度超过 4 小时的卡片。其余合法项可在事务内提交。
 - `SoftDeleteCard` 返回待清理的 timelapse 路径，文件清理在事务外进行。
 
 七条规则：
@@ -1251,8 +1187,8 @@ frontend/
 2. PRAGMA 组合固定为 `journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5000`。
 3. Schema 演进走版本化迁移链（`PRAGMA user_version` 从 1 起），每次迁移必须有
    "旧库 → 新库"的夹具测试。
-4. **`ReplaceResult.SkippedCards` 必须被调用方消费并计入指标**（`DiagnosticsDTO.SkippedCardsToday`）。
-   静默丢卡是缺陷，不是可接受的默认行为。
+4. **调用方必须处理 `ReplaceResult.SkippedCards`**。存储层在事务成功后按跳过数累加诊断，调用方不再重复计数。
+   常规批次还会报告输出无效，单卡重写与空闲短路目前只检查写入错误。计数字段的实际周期见 §5.5.2。
 5. 错误映射：`SQLITE_BUSY` → `conflict`（可重试）；`SQLITE_CORRUPT` / `SQLITE_NOTADB` →
    `database_error` 并走"打开并恢复"路径；磁盘环境错误不得触发恢复流程（否则会销毁完好文件）。
 6. 慢查询、争用与 breadcrumb 属于**可观测性**，实现在读写封装里，**不出现在 repository
@@ -1271,8 +1207,9 @@ frontend/
 
 ### 5.6.4 ai / analysis
 
-1. `internal/ai` 暴露统一 `Generate(ctx, Request)`：`Request.Parts` 是有序文本 / 内存图片，
-   可附带 JSON Schema；媒体由流水线经 `platform.Media` 准备，provider 不读路径或自行解码。
+1. `internal/ai` 的 `Generate(ctx, Request)` 接受有序的文本、图片或视频 part，可附带 JSON Schema。
+   转录可内联一个 ≤ 8 MiB 的原始 MP4，适用条件与截图回退见 [Gemini 视频决策](decisions/providers-gemini-video.md)。
+   流水线经 `platform.Media` 准备媒体，provider 不读路径或自行解码。
    帧与原始分段读取成功后，底层字节归调用方所有，读取器不得覆盖或循环使用。转录将其移交给
    `ai.Part`，在重试、模型回退及并发读取期间只读。
    目前图片仅接受 JPEG / PNG / WebP，最多 15 张、单张 5 MiB、原始总量 20 MiB。
@@ -1283,7 +1220,7 @@ frontend/
    tokens），0 时不发送该字段；不发送已弃用且不兼容 o 系列的 `max_tokens`。
    兼容端若拒绝该参数，按 `invalid_request` 返回；不猜模型别名、不额外重发或移除输出上限。
    Responses 正数映射 `max_output_tokens`，0 时省略；Anthropic 必须传 `max_tokens`，
-   0 的卡片请求保留 8192，其它 0 请求为 4096。卡片生成 / 纠错采用 0，不替模型猜统一额度，
+   0 的卡片请求用 8192，其它 0 请求为 4096。卡片生成 / 纠错采用 0，不替模型猜统一额度，
    见 [输出预算决策](decisions/timeline-output-budget.md)。
 2. API Key 协议均发送原生 schema：openai（Chat Completions）与 openai_responses 分别使用
    `response_format` 和 `text.format`，anthropic 使用 `output_config.format`；返回后仍须
@@ -1292,39 +1229,27 @@ frontend/
    原始约束仍在本地校验；保留原生结构化输出与受支持的 `minItems: 0/1`。
    SDK 不加载环境 / profile 凭据或自定义请求头，仅使用 Daygo 配置的地址与系统密钥。
    Gemini 使用 `generationConfig.responseMimeType` / `responseJsonSchema`。兼容端明确拒绝
-   结构化参数时可返回 `unsupported_feature`，各协议均不得静默降级为无约束文本。API Key 协议封闭集为 `openai` / `openai_responses` / `anthropic` / `gemini`，
-   由 `internal/ai` 的 `Protocol` 类型与 factory 统一构造。
+   结构化参数时可返回 `unsupported_feature`，各协议均不得静默降级为无约束文本。
    生成响应须先检查完成状态，再提取 / 校验正文：Chat Completions 显式 `finish_reason`
    仅接受 `stop`，拒绝非空 `message.refusal`；Responses 显式顶层 / message `status`
    仅接受 `completed`，拒绝非 null `error` 与 `refusal` 内容块；Anthropic 显式 `stop_reason`
-   仅接受 `end_turn` / `stop_sequence`。截断、失败、拒绝、未完成工具回合、未知非空状态
+   仅接受 `end_turn` / `stop_sequence`；Gemini 的 `finishReason` 仅接受 `STOP`。截断、失败、拒绝、未完成工具回合、未知非空状态
    及空白正文统一为 `invalid_output`，即使正文可通过 Schema 也不能接受。
    Responses 非 null `incomplete_details` 同样不得接受，显式 error 优先；
    `reason=max_output_tokens`、Chat 的 `length`、Anthropic 的 `max_tokens` /
-   `model_context_window_exceeded` 附带类型化 `ai.ErrTokenLimit` 原因与固定说明。
+   `model_context_window_exceeded`、Gemini 的 `MAX_TOKENS` 附带类型化 `ai.ErrTokenLimit` 原因与固定说明。
    不转存未知原因文字，不根据 token 用量是否等于额度猜测。
    兼容端省略状态字段时沿用非空正文 / 本地 Schema 校验；此路径不证明生成完整。
-3. 路由是**有序链** `ai.Chain`（decisions/providers-fallback-chain）：每个条目是一个
-   「供应商 + 模型」对（decisions/providers-multi-model），预先包 `WithRetry`，先按自身策略
-   重试，仍失败才走到链上下一个；环形遍历，一轮最多每条目一次。连续失败 3 次（常量阈值）的
-   条目被降级——后续回合从下一个存活条目开始；任何条目成功即清零计数并把游标指向它。状态仅
-   存内存、按**（provider ID, model）复合键**计数（同一 provider 的两个模型独立降级），取消不
-   计失败；链内编辑（`Rebuild`）按该复合 ID 保留计数。钥匙串与 `llm_calls.provider_id` 仍用裸
-   provider ID。链为空时返回 `ai.ErrNoProvider`，绑定层映射 `provider_not_configured`。
-4. 默认每个 provider 最多 3 次 attempt；500 ms 指数退避、8 秒封顶并带 full jitter，
-   `Retry-After` 等待不超过 30 秒。408 / 429 / 5xx、临时网络错误与超时可重试；认证、404、
-   无效参数、取消与 `ai.ErrTokenLimit` 不重试。token 终止直接交给既有回退链，不续写。
-   其它结构化输出无效的额外重试仍计入该上限；批次级重试策略不变。
-5. 每次真实 HTTP attempt 必须记录 `llm_calls` 脱敏元数据：批次 / purpose、序号、provider、
-   协议、模型、时间 / 耗时、结果 / 错误、HTTP 状态和可选 usage。禁止保存 endpoint、正文、图片、
-   密钥和费用；匿名人工 fixture 才是解析器黄金测试输入。
+3. 路由是**有序链** `ai.Chain`，条目为「供应商 + 模型」对（[多模型决策](decisions/providers-multi-model.md)），
+   切换、降级与计数规则见 [04 §4.3.3](04-data-flow.md#433-重试与回退)。
+   链为空时返回 `ai.ErrNoProvider`，绑定层映射 `provider_not_configured`。
+4. 单条目的尝试上限、退避参数与可重试范围见 04 §4.3.3。`ai.ErrTokenLimit` 不重试也不续写，
+   直接交给回退链。批次级重试独立计算。
+5. 每次真实 HTTP attempt 必须记录 `llm_calls` 脱敏元数据，字段与禁止保存的内容见 04 §4.3.3。
    已解码但无效的生成可在错误旁返回已报告 `Usage` 供 attempt 审计，
    `Text` / `JSON` / 响应 `Model` 必须为空（请求模型另有审计字段）；
    未报告 / null 的用量保留 nil，显式 0 与未知不可混用。
-6. 产品测试只使用上述 `TryProvider`：单次调用、30 秒上限、不重试、不 fallback，以通过协议
-   完成状态检查的非空文字回复为成功标准，不验证结构化输出能力。
-   原固定探针（内嵌匿名 PNG + 严格 JSON Schema 的
-   `ai.TestConnection` 及其 `TestProvider` / `TestProviderConnection` 绑定）已于 2026-10-02 移除。
+6. 产品测试只使用 `TryProvider`（§5.5.1），不验证结构化输出能力。
    HTTP endpoint 允许使用，仅提示明文传输风险，不强制 HTTPS。
 7. 转录可并行，**但卡片的 读取 → 生成 → 改写 序列必须按重叠范围串行化**。
 8. `context` 取消必须中止在途 HTTP 与退避；被取消的批次保持 `processing`，下次启动重新拾取。
@@ -1333,8 +1258,7 @@ frontend/
 
 ## 5.7 B4：platform 端口契约
 
-端口只声明接口。**实现形态待定设计**（§5.8），但下列语义与实现无关，因此现在就可以冻结。
-端口签名、请求 / 结果结构体、封闭集校验与请求边界以 `internal/platform`（`ports.go`、`types.go`、
+端口只声明接口，下列语义与实现形态（§5.8）无关。端口签名、请求 / 结果结构体、封闭集校验与请求边界以 `internal/platform`（`ports.go`、`types.go`、
 `enums.go`、`errors.go`）为准，本节不抄写签名，只记录代码看不出或跨模块的约束。
 
 端口是**跨平台**的：`Capture` 现在有 macOS、Windows 与 Linux（GNOME 46 扩展试点）三个真实实现，共用同一个接口、
@@ -1383,60 +1307,41 @@ frontend/
 | `UpdateInstallCoordinator` / `UpdateRelaunchAuthorizer` | Updater | 安装时保住 recorder 与锁的不变量；Sparkle 自行终止进程时只放行被授权的那一次退出 |
 | `UpdateCopySink` | Updater | 接收前端经 `SetNativeUiLabels` 下发的更新弹窗文案，空串保留上一份；弹窗完全由系统渲染的适配器不实现 |
 
-macOS System ABI 1.5 新增 `application_hidden` / `application_unhidden` 成对事件
-（原生值 9 / 10），与 `application_activated` 独立。观察者随 `dg_system_start` 安装，
-随 `dg_system_stop` 移除；不会将 UI 隐藏解释为 recorder 暂停或停止。
+**macOS System ABI（现为 1.10）与状态栏。** 改动任何原生 ABI 时，Go 桥与对应静态库 / DLL 必须一起重建。
 
-macOS System ABI 1.6 增加 `system_shutdown`（原生值 11），来自 NSWorkspace 的
-`willPowerOffNotification`，覆盖关机 / 注销意图；app 放行真退出并尽力收尾，禁用授权自重启。
-该终态事件在通道满时替换最旧事件，不阻塞 AppKit；其余事件维持现有有界通道行为。
-macOS `dg_activation_policy_set` 同步等待主线程并核对实际策略；已处于目标策略亦返回 0，
-调用后仍与目标不符返回 -2，未知枚举返回 -1。不能把 AppKit 对重复设置返回的 false 当作拒绝。状态栏新增
-`dg_status_item_is_available` 查询，0 为不可用、1 为已安装且可见。重绘 ABI 仍异步。
+- `application_hidden` / `application_unhidden`（原生值 9 / 10）成对，与 `application_activated` 独立，
+  不解释为 recorder 暂停或停止。观察者随 `dg_system_start` / `dg_system_stop` 安装与移除。
+- `system_shutdown`（11）来自 NSWorkspace `willPowerOffNotification`，覆盖关机 / 注销；app 放行真退出、尽力收尾、
+  禁用授权自重启。该终态事件在通道满时替换最旧事件，不阻塞 AppKit。
+- `window_close_requested`（12）在主窗口红叉隐藏应用后上送，Cmd+H 无此事件。
+- `dg_activation_policy_set` 同步等待主线程并核对实际策略：已处于目标策略也返回 0，调用后仍不符返回 -2，
+  未知枚举返回 -1。不能把 AppKit 对重复设置返回的 false 当作拒绝。
+- `dg_status_item_is_available`：0 不可用，1 已安装且可见；重绘仍异步。状态栏 ABI 为 3，图标由显式枚举给出，
+  禁止按文案猜图标。
+- 应用菜单与操作反馈为 JSON 入口：菜单限 8192 字节、恰好 20 项且每项最多 512 字节，`quit` 对应 Cmd+Q；反馈限
+  8192 字节、标题 / 按钮最多 512 字节、正文最多 4096 字节。原生先复制再异步主线程应用；反馈最多一个 modeless
+  提示，不阻塞系统事件泵，System 关闭时移除。收尾失败的退出选择在独立 Wails 退出回调中等待。
+- `dg_login_launch_languages` 只在 AppKit 打开事件带登录项标记时返回首选语言列表（调用方释放）；
+  `dg_main_window_attach` 在主线程借用宿主 NSWindow，为每个新建主窗口接入红叉控制。
+- `dg_main_window_prepare_release` 在回收关闭主窗口前于主线程清除原生关闭按钮关联与事件引用。仅在宿主接受恢复
+  快照后，先经 `makeFirstResponder(nil)` 解除键盘焦点，再拆除 `WKWebView` 消息处理器和视图，避免 AppKit 保留旧
+  焦点视图；单纯隐藏或等待页面确认时不改变焦点。
+- `dg_input_idle_query(double *, uint32_t *)` 返回距上次硬件输入的秒数与显示器唤醒标志；任意线程可调用，失败返回
+  负值且不改写输出。Windows 不提供该入口。
 
-2026-09-26：状态栏 ABI 升为 **3**（结构新增显式 icon 枚举，禁止按文案猜图标），macOS 与
-Windows 的静态库 / DLL 必须与 Go 桥一起重建。System ABI 1.6 另提供应用菜单与操作反馈 JSON
-入口：菜单限 8192 字节、恰好 20 项且每项最多 512 字节；反馈限 8192 字节、标题 / 按钮最多
-512 字节、正文最多 4096 字节。原生先复制再异步主线程应用。反馈最多一个 modeless 提示，
-显示 modeless 提示前显式调用 `NSAlert.layout()`，正文完整换行且只显示配置的一个按钮；
-不阻塞系统事件泵，System 关闭时移除；收尾失败的退出选择仍在独立 Wails 退出回调中等待。
+**状态面板**（`StatusPanelHost`，`daygo_status_panel.h` ABI 1，仅 macOS）：左键点击状态栏打开 SwiftUI `NSPanel`，
+再次点击、点击外部或 Esc 收起，右键及 Ctrl+左键打开原生菜单。快照 JSON 上限 64 KiB，原生只接受当前可见会话的快照；
+Go 在关闭时取消会话查询，串行发布打开、文案更新和写入后的快照。勾选写入复核 04:00 逻辑日、写入所有权及数据库中的
+计划状态。
 
-2026-10-13：前端设置页已移除 Dock 显示开关；以下后台字段与策略保留，继续尊重已有保存值。
-
-2026-12-02：macOS 左键点击状态栏打开无尖角的 SwiftUI `NSPanel`，其左缘与状态栏图标左缘对齐。
-显示空间不足时将面板向左移入可见区域。再次点击、点击外部或按 Esc 收起，右键及 Ctrl+左键打开原生菜单。
-可选端口 `StatusPanelHost` 和 macOS 专用 `daygo_status_panel.h` ABI v1 传递会话可见性、计划动作和快照。
-JSON 上限 64 KiB，原生只接受当前可见会话的快照。Go 在关闭时取消会话查询，串行发布打开、文案更新和写入后的快照。
-勾选写入复核 04:00 逻辑日、写入所有权及数据库中的计划状态。面板目标分类与时间线同口径，
-已完成计划按完成时间倒序，超过三条可从折叠入口定位到主窗口的今日计划。
-
-macOS System ABI 1.10 新增 `dg_input_idle_query(double *, uint32_t *)`，返回距上次硬件输入的秒数与显示器唤醒标志（0 / 1）；
-任意线程可调用，失败返回负值且不改写输出。Windows 不提供该入口。
-
-2026-11-23 macOS System ABI 1.9 新增 `dg_main_window_prepare_release(void *window)`。在回收关闭
-主窗口前于主线程清除原生关闭按钮关联、左键事件保留引用。仅在宿主接受恢复快照后，
-先由窗口通过 `makeFirstResponder(nil)` 解除键盘焦点，再拆除 `WKWebView` 消息处理器和视图，
-避免应用失活后 AppKit 仍保留旧焦点视图。单纯隐藏或等待页面确认时不改变焦点。
-
-2026-11-23 macOS System ABI 1.8 新增 `dg_login_launch_languages` 和 `dg_main_window_attach`。
-前者只在 AppKit 的打开事件带有登录项标记时返回首选语言列表（调用方释放）；后者在主线程借用
-宿主的 NSWindow，为每个新建主窗口接入红叉控制。登录项注册状态仍走原有查询。
-
-2026-11-08：macOS System ABI 1.7 增加红叉事件 `window_close_requested`（原生值 12）。
-主窗口红叉隐藏应用后上送，Cmd+H 无此事件。应用菜单 JSON 中 `quit` 对应 Cmd+Q，
-替代原 `background` 字段。Go 桥和 macOS 静态库随宿主一起重建。
-
-`system.showDockIcon` 在启动及设置持久化后驱动 macOS 激活策略；关闭时窗口仍可显示，但从
-Dock / Cmd+Tab 隐去。红叉隐藏窗口并请求 accessory，重开按已保存偏好恢复策略。
-进入 accessory 前确认状态栏恢复入口可用，否则保留 regular；原生失败不记为已应用，并在
-下一次显式重开重试。重开仍会显示窗口并清除后台恢复标记，不因 Dock 策略失败而在后续
-普通激活时重复显示窗口。设置保存成功而应用失败时提示该区别，不回滚已保存偏好。
-
+**Dock 图标。** `system.showDockIcon` 没有设置页入口，但继续尊重已保存的值：启动及设置持久化后驱动激活策略；关闭时
+窗口仍可显示，但从 Dock / Cmd+Tab 隐去。红叉隐藏窗口并请求 accessory，重开按已保存偏好恢复。进入 accessory 前
+确认状态栏恢复入口可用，否则保留 regular；原生失败不记为已应用，在下一次显式重开时重试。设置保存成功而应用失败时
+提示该区别，不回滚已保存偏好。
 
 ### 5.7.1 调用语义
 
-1. **端口只声明接口，不含实现细节。** 任何服务都不得构造 IPC 消息、拼接路径或直接调用
-   系统 API。
+1. 任何服务都不得构造 IPC 消息、拼接系统路径或直接调用系统 API。
 2. `Capture.Capture` 每次按需捕获主显示器，不拥有 timer、recorder 状态、系统事件流或数据库。
    支持分段的实现可以拥有媒体编码器，并通过 `SegmentCloser` 接受 recorder 的收尾协调。
 3. 请求参数全量传入，适配层**不读设置为自己决策**。`blocked` 是没有 error 的控制结果：
@@ -1461,15 +1366,16 @@ Dock / Cmd+Tab 隐去。红叉隐藏窗口并请求 accessory，重开按已保�
 
 ### 5.7.3 截图文件交付与恢复
 
-1. 当前分段路径由 recorder 传入 `SegmentDirectory`，Capture 追加后返回路径、帧号和元数据；
-   recorder 再执行 `Begin` / `MarkBlocked` / `Commit`。旧单图路径仍先登记 pending 再调用 Capture。
-   Windows 在进入原生追加前检查取消。原生追加已成功时，即使同时收到停止请求，
-   也要返回该帧索引，包括脱敏占位帧。recorder 为已返回的分段帧单独给出 10 秒入库预算，
-   不继承录制循环的取消信号。收尾等待本次入库完成或失败，预算不含原生捕获和容器关闭。
+1. recorder 传入 `SegmentDirectory`。Capture 追加成功并返回路径、帧号和元数据后，recorder 执行 `Begin`，
+   脱敏帧另记 `MarkBlocked`，再执行 `Commit`。旧单图路径仍先登记 pending 再调用 Capture。
+   **成功返回引用的分段帧**有独立的 10 秒入库预算，不继承循环取消信号，预算不含原生捕获和容器关闭。
+   Windows [原生桥](../internal/platform/windows/bridge_windows.go)保留与停止请求重叠的成功追加结果。
+   macOS [原生桥](../internal/platform/darwin/bridge_darwin.go)在追加返回后先检查取消，此时若已取消，可能无法将引用交给 recorder。
+   该竞态仍需真机验证。
 2. SQLite 只存索引和生命周期，不存像素；媒体 I/O 与数据库提交不是同一事务。未收尾 MP4
    不能作为完整媒体发送，崩溃可能损失活跃段；启动按现有缺文件 / 缺 moov 对账规则处理。
 3. 分段路径的 `blocked` 记录脱敏占位帧及 redacted 状态；缺权限或不支持安全排除时返回错误，
-   不以未屏蔽画面补齐。旧单图协议的“blocked 不生成文件”不能替代分段隐私语义。
+   不以未屏蔽画面补齐。旧单图允许不生成文件。macOS 分段入口通过后才命中屏蔽时存在[占位帧缺口](decisions/recording-screen-capture.md#62-隐私双保护)。
 4. recorder 序列化追加与收尾。活跃时的 `FileSize` 只用于暂估增量；滚动 / 收尾后读取实际大小，
    调用 `AmortizeSegment` 均摊。收尾失败保留受保护路径并阻止自动恢复，不提前标记成功。
 5. Linux 使用 FFmpeg 直接追加普通 MP4；探测依次考虑 VAAPI HEVC、VAAPI H.264、软件 H.264，
@@ -1477,8 +1383,8 @@ Dock / Cmd+Tab 隐去。红叉隐藏窗口并请求 accessory，重开按已保�
    600 帧 / 600 秒边界在下一次追加时判断；10 秒仅是关闭输入后等待进程退出的预算。
 6. Linux 像素经扩展的有界 PNG 桥传入，扩展不接收输出路径；`Media` 读取 MP4 并兼容 JPEG。
    读取按帧号从段首筛选，未实现基于关键帧的随机 seek 或段级批量缓存。
-7. 数据库状态与清理所有权属于 Go recorder / storage，平台 Capture 仅追加与收尾媒体段。
-   现行规则与历史 staging 方案的区别见[图片存储决策](decisions/recording-image-storage.md)，
+7. 数据库状态与清理所有权属于 Go recorder / storage，平台 Capture 仅追加与收尾媒体段。规则见
+   [分段决策](decisions/recording-frame-segments-hevc.md) 与 [03 §3.4](03-data-model.md#34-帧与分段)，
    Linux 的限制与验收见[分段编码决策](decisions/recording-linux-segment-codec.md)。
 
 ### 5.7.4 fake 实现与契约测试
@@ -1486,7 +1392,7 @@ Dock / Cmd+Tab 隐去。红叉隐藏窗口并请求 accessory，重开按已保�
 `internal/platform/fake` 随功能使用的能力交付，不要求先补齐全部端口。为了不与真实适配层漂移，
 **两者必须通过同一套契约测试**：
 
-套件在 `internal/platform/platformtest/suite.go`。基础套件 `Suite` 适用于任何 `platform.Capture`；
+套件在 `internal/platform/platformtest/suite.go`。下面是**旧单图输出**的契约，分段追加和脱敏占位另按 §5.7.3 验证。
 `SuitePermission`、`SuitePrivacy`、`SuiteNoDisplay` 另要求实现方暴露一个可驱动的 OS 状态入口
 （分别是 `AuthorizedCapture.SetPermission`、`PrivacyCapture.SetFrontmostApplicationID`、
 `DisplayCapture.SetNoDisplay`）。fake 直接驱动；真实适配层只能在对应真机条件下手工跑
@@ -1512,34 +1418,32 @@ Dock / Cmd+Tab 隐去。红叉隐藏窗口并请求 accessory，重开按已保�
 3. **“不覆盖已有文件”是隐私与恢复共同依赖的性质**，因此它是契约测试而不是实现细节：
    覆盖会让启动对账无法区分“本次发布”与“上次残留”。
 
-仍待补：执行中（而非调用前）取消、I/O 故障注入、Go 写库侧的幂等提交与对账测试，
-以及 `Media` / `System` 的契约套件。
+仍待补：执行中（而非调用前）取消、I/O 故障注入，以及 `Media` / `System` 的契约套件。
 
 运行矩阵：
 
 | 实现 | 跑哪几套 | 在哪跑 | 现状 |
 |---|---|---|---|
 | `internal/platform/fake` | 四套全跑 | 任意平台，`CGO_ENABLED=0` | 通过 |
-| `internal/platform/darwin` | `Suite`（需真机与授权）、`SuitePermission` / `SuitePrivacy` 需真机构造条件 | macOS + cgo | **未接入套件**；真机行为由 MC 矩阵覆盖并经用户确认验收（无逐项记录），见 [屏幕截屏决策 §8](decisions/recording-screen-capture.md#8-验证门禁与回退) |
-| `internal/platform/windows` | 同上 | Windows + cgo | **Capture 契约套件仍未完整接入**；原生 / Go cgo 非黑 JPEG、一次 WGC 后台排除、应用身份、锁与部分系统回调已有实机或夹具证据；完整 WC/WD 矩阵由用户确认验收，未附逐项运行记录，见 [Windows 决策记录](decisions/recording-screen-capture-windows.md) |
+| `internal/platform/darwin` | `Suite`、`SuitePermission`、`SuitePrivacy` 需真机与授权条件 | macOS + cgo | **未接入套件**；真机行为由 MC 矩阵覆盖，见 [屏幕截屏决策 §8](decisions/recording-screen-capture.md#8-验证门禁与回退) |
+| `internal/platform/windows` | 同上 | Windows + cgo | **未接入套件**；由 WC / WD 矩阵覆盖，见 [Windows 决策记录](decisions/recording-screen-capture-windows.md) |
+| `internal/platform/linux` | 同上 | GNOME 46 会话 | **未接入套件**；见 [Linux 截屏决策](decisions/recording-screen-capture-linux.md) |
 
+用户确认验收的范围与限制见 [09 §9.1.1](09-roadmap.md#911-本轮验收记录与证据边界)。
 **只有 fake 通过、真实适配层没跑同一套测试的接口，不算已验证。** 真机独有的场景
 （多屏、旋转、快速切换前台、24 小时资源）由 [08 §8.6.2 MC](08-testing-strategy.md#862-mc真实-macos-捕获矩阵)
 与 [§8.6.3 WC](08-testing-strategy.md#863-wc真实-windows-捕获矩阵) 覆盖；最终安装产物另由
 [§8.6.4 WD](08-testing-strategy.md#864-wd真实-windows-分发矩阵) 验证。契约套件不替代它们。
 
-`internal/platform/fake` 随能力交付：`Capture`、`System` 与 `Updater` 的 fake 在
-`internal/platform/fake`，Secrets 的 fake 在 `internal/platform/secrets/fake.go`，
-Media 的文件实现（非 fake，读取录制目录的真实 JPEG）在 `internal/platform/mediafile`。
-`Updater` 的真实实现为 darwin（Sparkle）与 windows（WinSparkle），见
-[09 能力接入表](09-roadmap.md#93-能力接入表)。
+`Capture`、`System` 与 `Updater` 的 fake 在 `internal/platform/fake`，Secrets 的 fake 在
+`internal/platform/secrets/fake.go`；`internal/platform/mediafile` 是读取录制目录真实 JPEG 的 Media 文件实现，不是 fake。
 
 ---
 
 ## 5.8 B5：平台适配边界（待定设计）
 
-> **实现方式未定。** 进程内桥接、独立辅助进程 + IPC、原生宿主都在候选范围内。本节**不**
-> 定义协议，只定义任何方案都必须满足的边界要求。选定方案前不得据此大规模实现。
+> macOS / Windows 使用进程内 cgo 桥接，Linux 截屏经 D-Bus 调用 GNOME Shell 扩展，编解码可启动 FFmpeg。最终形态**未定**，独立辅助
+> 进程 + IPC、原生宿主仍在候选范围内。本节**不**定义协议，只定义任何方案都必须满足的边界要求。
 
 | # | 要求 | 原因 |
 |---|------|------|
@@ -1554,33 +1458,22 @@ Media 的文件实现（非 fake，读取录制目录的真实 JPEG）在 `inter
 
 `native_unavailable` 由 **Go 侧**生成（连接断开、超时、重启中），适配层不自报此码。
 
-适配层**明确不承担**的职责：
-
-- 不打开、不写 SQLite。Go 是唯一写入方。
-- 不为自身决策读写设置（配置全量由 Go 下发）。
-- 不发起网络请求。
-- 不含产品逻辑：不分批、不做空闲判定、不生成卡片。
-
+适配层承担与不承担的职责见 [06 §6.3](06-native-integration.md#63-适配层的职责边界)，
 需要决定的清单见 [09 §9.8](09-roadmap.md#98-待定设计清单)。
 
 ---
 
 ## 5.9 B6：对外接口
 
-2026-11-30 范围约定：项目按渐进式开发，不以版本号分期划定交付范围，本节与 §5.12 的入口
-同样只按实现与验证状态描述。`cmd/daygo/main.go` 直接分派 CLI / MCP，宿主持有 socket，Chat 导航 / 路由始终包含；
-外部写入仍受服务端 `agentEditsEnabled`（默认关闭）门禁保护。原范围差异随之关闭，见
-[09 AUD-05](09-roadmap.md#912-当前不足与改进清单)；本次不增加或删除绑定、不改变接口版本。
-
-接口形状先于全部实现确定，避免补做时被迫改动数据模型。**尚未发布，因此
-现在仍可修改**；首个公开版本发布后按 §5.10.2 的流程处理。
+`cmd/daygo/main.go` 直接分派 CLI / MCP，宿主持有 socket。外部写入受服务端 `agentEditsEnabled`（默认关闭）门禁
+保护。对外形状已随公开版本发布，变更按 §5.10.2 处理。
 
 ### 5.9.1 daygo CLI
 
 | 约束 | 值 |
 |------|-----|
 | 命令名 | `daygo` |
-| 读命令 | `status` · `timeline [YYYY-MM-DD\|today\|yesterday]` · `card <id>` · `daily` · `weekly` · `categories` · `plan [YYYY-MM-DD\|today\|yesterday]` · `search <text>` |
+| 读命令 | `status` · `timeline [YYYY-MM-DD\|today\|yesterday]` · `card <id>` · `daily` · `weekly` · `categories` · `plan [YYYY-MM-DD\|today\|yesterday]`；`search <text>` 规划中 |
 | 写命令 | `write <operation> '<json arguments>'`（操作集同 §5.9.2）：经 `agent.sock`，不直连数据库；bridge 错误码按同名映射退出码（`invalid_argument`→2、`not_found`→3，其余→1），成功时 `--json` 输出 `{"schema_version":1,"data":...}` |
 | 退出码 | `0` 成功 · `1` 意外 · `2` 参数错误 · `3` 未找到 · `5` 无数据 |
 | 数据库路径覆盖 | `DAYGO_DB` |
@@ -1654,22 +1547,20 @@ MCP 让外部 LLM 客户端（Claude Desktop、Claude Code 等）把 Daygo 当�
 
 | 约束 | 值 | 理由 |
 |------|-----|------|
-| 工具读面 | 与 §5.9.1 CLI 同源；已实现 timeline / card / daily / weekly / categories / plan 六读，search 未实现 | 一套查询语义，两处实现会漂移；不能把目标 search 写成当前工具 |
+| 工具读面 | 与 §5.9.1 CLI 同源：timeline / card / daily / weekly / categories / plan 六读；search 未实现 | 一套查询语义，两处实现会漂移 |
 | 工具写面 | 操作集不超出 §5.9.2 的十一个操作 | 不为 MCP 引入绑定层没有的写能力 |
 | 写入路径 | 与绑定层同一条服务路径：同校验、同事件、同 `edits_disabled` 门禁（服务端独立校验） | 外部写入后 UI 必须刷新；门禁不能靠客户端自律 |
 | 输出信封 | 复用 `schema_version`（初始 1），JSON 规则同 §5.9.1（键排序、时间格式、空值省略） | 一个版本域服务所有对外 JSON，diff 门禁共用 |
-| 时间与日期 | 同 §5.5.1 五种表示；`today` / `yesterday` 别名只在入口层解析，MCP 客户端不得自行推算逻辑日 | 与前端同一规则：客户端自算 4 点边界必然错一天 |
+| 时间与日期 | 同 §5.3.2 五种表示；`today` / `yesterday` 别名只在入口层解析，MCP 客户端不得自行推算逻辑日 | 与前端同一规则：客户端自算 4 点边界必然错一天 |
 | 隐私边界 | 工具不暴露原始帧、分段路径、LLM payload、密钥、屏幕内容 | [07](07-privacy-security.md) 的边界对 MCP 同样生效 |
 | 核心可测 | MCP 服务代码 `CGO_ENABLED=0` 且在 Linux 下可编译可测试 | §5.10.3 的 CI 门禁反向约束接口设计 |
 
-传输与兼容路径（09 §9.8 #22）
+传输有两种，工具按命令逐一映射并进入 `schema_version` 冻结范围：
 
-| 决策点 | 实现 | 含义与代价 |
-|--------|------|-----------|
-| 传输与进程模型 | **stdio**：MCP 客户端拉起 `daygo mcp` 子进程 | 独立进程，与 CLI 同构：读走只读 DB（`SQLITE_OPEN_READONLY` + `query_only`，`DAYGO_DB` 可覆盖），写走 `agent.sock`。无需端口与鉴权，权限模型沿用 0600 socket + `agentEditsEnabled` |
-| | **Streamable HTTP**：宿主内共享服务 | 多个会话共用一个本机端点和只读连接池，写走 `agent.sock`。要求宿主在线和支持动态认证头的客户端 |
-| 工具粒度与命名 | 已选逐命令映射（`timeline` 等） | 已实现六读十一写；命名进 `schema_version` 冻结范围 |
-| 审计归属 | 已实现 `source=mcp` 的外部写入审计 | 仅覆盖 socket / CLI / MCP；UI / chat 独立写入审计仍未实现 |
+| 传输 | 进程模型 | 含义与代价 |
+|------|----------|-----------|
+| **stdio** | 客户端拉起 `daygo mcp` 子进程 | 与 CLI 同构：读走只读 DB（`DAYGO_DB` 可覆盖），写走 `agent.sock`；无需端口与鉴权，权限模型沿用 0600 socket + `agentEditsEnabled` |
+| **Streamable HTTP** | 宿主内共享服务 | 多个会话共用一个本机端点和只读连接池，写走 `agent.sock`；要求宿主在线和支持动态认证头的客户端 |
 
 两种 MCP 传输和 CLI 的写入都只能经 `agent.sock`，不得开第二条直连数据库的写路径。
 
@@ -1683,14 +1574,13 @@ MCP 让外部 LLM 客户端（Claude Desktop、Claude Code 等）把 Daygo 当�
 同源：macOS / Linux 的 `scripts/build-desktop.sh` 读取 `DAYGO_VERSION`（`package-macos.sh` 传入发布
 版本，同时写 `Info.plist`），Windows 的 `Build-DaygoWindowsDesktop -Version`（同时写版本资源）；
 两者都以 `-ldflags "-X github.com/Jwz-git/Daygo/internal/app.appVersion=<版本>"` 注入，只接受
-`[0-9A-Za-z][0-9A-Za-z.+-]*`。未注入的开发构建与测试报告 `0.0.0`。2026-12-01 前该值为固定常量，
-因此 v0.6.2 及更早的安装包都报告 `0.0.0`（[09 AUD-06](09-roadmap.md#912-当前不足与改进清单)）。
-`apiRevision` 仍是独立的接口修订号，生产校验待定，不把软件版本接线当作已实现兼容协商。
+`[0-9A-Za-z][0-9A-Za-z.+-]*`。未注入的开发构建与测试报告 `0.0.0`（v0.6.2 及更早的安装包也报告 `0.0.0`）。
+`apiRevision` 是独立的接口修订号，生产校验待定。
 
 | 版本 | 作用域 | 策略 |
 |------|--------|------|
-| `schema_version` | CLI / MCP JSON | 首个公开版本后冻结，只能加可选字段 |
-| `protocol_version` | agent.sock | 首个公开版本后冻结；破坏性变更需新版本并双端兼容 |
+| `schema_version` | CLI / MCP JSON | 已冻结，只能加可选字段 |
+| `protocol_version` | agent.sock | 已冻结；破坏性变更需新版本并双端兼容 |
 | 适配协议版本 | B5 | 启动协商，major 不匹配即失败（§5.8） |
 | `apiRevision` | B1 绑定 | 前后端同仓库发布，不做兼容承诺；仅在 `CapabilitiesDTO` 中暴露，用于开发期检测"前端与后端版本不一致" |
 | `PRAGMA user_version` | 数据库 | 从 1 起，配套迁移链 |
@@ -1707,16 +1597,16 @@ MCP 让外部 LLM 客户端（Claude Desktop、Claude Code 等）把 Daygo 当�
 
 | 契约 | 测试 | 位置 |
 |------|------|------|
-| 绑定方法集合 | 反射断言 `*Backend` 的导出方法恰好等于 §5.5.1 目录（含 §5.12）——Wails 会把任何导出方法变成前端 API | `internal/app/bindings_test.go` |
-| DTO JSON 形状 | 黄金 JSON 快照：字段名、可空性、枚举取值 | `internal/app/*_dto_test.go` |
-| 错误码封闭集 | 遍历绑定方法的错误路径，断言均为 `*apperr.Error` 且 code 在表内 | `internal/app/apperr_test.go` |
-| 事件名与负载 | 事件常量与负载结构快照；前端常量与 Go 常量一致 | `internal/app/events_test.go` + 前端单测 |
+| 绑定方法集合 | 反射对照 `*Backend` 的导出方法与测试中的显式名单。本文目录需另行比对 | `internal/app/bindings_test.go` |
+| DTO JSON 形状 | 部分核心 DTO 的黄金 JSON 和录制状态枚举，其他 DTO 需查看各功能测试 | `internal/app/core_dto_test.go` |
+| 错误码封闭集 | 错误码、编码、解包、未知码回退及静态策略。各绑定的错误路径由各功能测试覆盖 | `internal/app/apperr/apperr_test.go` |
+| 事件 | Go 事件名称契约。负载与前端处理另见各功能测试 | `internal/app/events_test.go` + 前端单测 |
 | 时间表示 | `day` 边界、DST、半小时/45 分钟时区夹具 | `internal/timeutil` |
 | schema 迁移 | 每个版本的"旧库 → 新库"夹具 | `internal/storage/migrate_test.go` |
-| platform 端口 | 同一套 `platformtest.Suite` 跑 fake 与真实适配层 | `internal/platform/platformtest` |
-| 资源处理器 | 路径穿越、404/403/502/503、缓存头 | `internal/app/assets_test.go` |
+| platform 端口 | 同一套 `platformtest.Suite`；目前只有 fake 接入（§5.7.4） | `internal/platform/platformtest` |
+| 资源处理器 | 路径穿越、400 / 403 / 404、缓存头 | `internal/app/media_binding_test.go` |
 | Agent bridge | 双端协议测试：操作 + 错误码 + 大小上限 + 门禁 | `internal/agentbridge` |
-| MCP 服务器 | 工具清单与 §5.9.1 读命令 / §5.9.2 操作集同源断言、`schema_version` 快照、错误码封闭集、隐私字段排除 | 包位置随 §5.9.3 传输决策定 |
+| MCP 服务器 | 工具清单与 §5.9.1 读命令 / §5.9.2 操作集同源断言、`schema_version` 快照、错误码封闭集、隐私字段排除 | `internal/mcp` |
 
 CI 门禁：
 
@@ -1729,17 +1619,9 @@ CGO_ENABLED=0 go build ./... && CGO_ENABLED=0 go test ./internal/...
 
 ## 5.11 本文有意未决的问题
 
-明确列出，避免把"接口已定稿"误当成"设计已完成"：
-
-| 待决 | 谁决定 | 何时 |
-|------|--------|------|
-| 平台适配边界的最终形态（§5.8） | recording 工程，delivery 协作 | 大规模原生实现前，G-host / G-native |
-| 分段容器与编解码格式（[03 §3.4](03-data-model.md#34-帧与分段)） | recording 工程 | 真实分段实现前 |
-| `WeeklyDashboardDTO` 的应用关系与流向图子模型 | weekly 产品 + 设计 | 应用级桑基图 / 交互图进入范围前；按日明细与洞察已随 2026-09-15 周报改版落盘 |
-| 时钟串解析失败的提示与处置体验（禁止静默丢弃） | timeline 产品 | 失败交互实现前；SkippedCards 必须被消费 |
-| 统一重试策略后的用户可观察行为 | timeline 产品，providers 协作 | 重试策略与入口接入前 |
-| `apiRevision` 是否在生产中真正校验 | preferences 工程 | 前后端版本不一致处理接入前 |
-| Chat 消息留存与审计来源标记（§5.12 待定表） | chat 产品 + 工程 | 相应能力实现前 |
+完整清单与决定时机见 [09 §9.8](09-roadmap.md#98-待定设计清单)。与接口形状直接相关的是
+第 1 项（平台适配形态，§5.8）、第 11 项（解析失败的提示与处置）、第 17 项（`apiRevision` 的生产检查）
+和第 23 项（Chat 消息留存与审计来源标记，§5.12）。
 
 ---
 
@@ -1751,28 +1633,24 @@ Chat 让用户在应用内用自然语言查询时间线 / 日报 / 周报 / 分
 读面等于 §5.9.1 的读命令语义，写面不超出 §5.9.2 的十一个操作——三条通道共享一套查询与
 写入语义，不出现第四套。执行册见 [modules/chat](modules/chat.md)。
 
-**实现状态**见 [09 §9.1](09-roadmap.md#91-模块总表) chat 行与
-[modules/chat](modules/chat.md)；表内标注「已实现 / 缓后」仅区分当前约束与目标约束。
-
 已定约束：
 
 | 约束 | 值 | 理由 |
 |------|-----|------|
 | 形态 | 宿主内 chat 服务（`internal/chat`）+ B1 绑定 | 用户在应用内发起，无需外部进程或第二条协议 |
-| 工具读面 | timeline / card / daily / weekly / categories / plan（**已实现**）；search 缓后，语义随 §5.9.1 一并定案 | 与 CLI / MCP 一套查询语义 |
-| 工具写面 | 恰为 §5.9.2 的十一个操作：`category_add` `category_update` `category_remove` `card_update` `card_delete` `card_merge` `goal_set` `plan_add` `plan_update` `plan_complete` `plan_delete`（**已实现**；计划四项随 plan 模块加入） | 不为 chat 引入绑定层没有的写能力 |
+| 工具读面 | timeline / card / daily / weekly / categories / plan；search 未实现，语义随 §5.9.1 一并定案 | 与 CLI / MCP 一套查询语义 |
+| 工具写面 | 恰为 §5.9.2 的十一个操作 | 不为 chat 引入绑定层没有的写能力 |
 | 写入路径 | 与绑定层同一条服务路径：同校验、同事件；实例不持写入锁时写工具一律拒绝 | 同源；只读实例不因 chat 破坏 |
 | 沙箱门禁 | 设置 `chat.editMode`：`readonly`（默认）/ `edits`；**服务端独立校验**，UI 不承担门禁 | 与 `system.agentEditsEnabled` 分离——那是 `agent.sock` 外部通道的开关，两者独立生效 |
-| 工具调用机制 | 协议无关 JSON 模式：模型经结构化输出返回信封 `{"kind":"answer\|tool","answer","tool","arguments"}`（`Strict:false`，语义校验在 Go 侧）；不依赖各家原生 function-calling API | 三协议统一，复用 `internal/ai` 现有能力 |
+| 工具调用机制 | 协议无关 JSON 模式：模型经结构化输出返回信封 `{"kind":"answer\|tool","answer","tool","arguments"}`（`Strict:false`，语义校验在 Go 侧）；不依赖各家原生 function-calling API | 各协议统一，复用 `internal/ai` 现有能力 |
 | 提示词语言 | 系统提示词骨架与工具目录为单一语言（英文），与分析侧一致；回复语言跟随界面语言 `appearance.language` 注入（适配层解析"跟随系统"哨兵，落到具体 BCP 47 tag） | 模型可见指令不做多语言模板；语言是输出参数，不是骨架参数 |
 | 预算 | 每条用户消息最多 **8** 次工具调用；单次落库工具结果最多 **64 KiB**，本轮模型提示每个工具结果最多 **8 KiB**，提示正文合计最多 **128 KiB**（保留当前问题和本轮工具结果、按剩余字节纳入最近历史）；回合总时限 **120 s**；可取消（取消与总时限共用一个 context） | 防循环与内存放大 |
 | 校验 | 工具参数按固定 JSON Schema 服务端校验；未知工具或非法参数返回封闭错误给模型，回合不中断；畸形信封回复以纠正指令重试并计入预算 | LLM 输出是数据（[07 §7.5](07-privacy-security.md#75-本地攻击面)） |
 | 隐私 | 工具输出与错误 `message` 不含原始帧、分段路径、文件路径、密钥、LLM payload | 07 的边界对 chat 生效 |
-| 审计 | 真实 HTTP attempt 计入 `llm_calls`（purpose=`chat`，**已实现**）；chat 触发的写入追加 `agent-writes.log` 并带来源标记（**缓后**，#23） | 与 §5.9.2 同一条审计日志 |
+| 审计 | 真实 HTTP attempt 计入 `llm_calls`（purpose=`chat`）；chat 触发的写入尚不进入 `agent-writes.log`（09 §9.8 #23） | 目标是与 §5.9.2 同一条审计日志 |
 | 核心可测 | `internal/chat` 在 `CGO_ENABLED=0` 下可构建，Linux 可测（脚本化 fake provider） | §5.10.3 的 CI 门禁反向约束接口设计 |
 
-绑定与事件（已实现，签名以代码为准，事件与 §5.5.3 `chat:updated` 行一致；工具循环完全
-在 `SendChatMessage` 现有签名内，无新增绑定）：
+绑定与事件（工具循环完全在 `SendChatMessage` 内）：
 
 | 方法 | 类型 | 事件 | 主要错误码 |
 |------|------|------|-----------|
@@ -1810,7 +1688,7 @@ DTO 语义（字段以代码为准）：
 - `errorCode`：终结 assistant 行的失败原因码，见下
 - `toolArguments`：紧凑参数 JSON，仅 tool_call 行
 
-`errorCode` 的封闭取值（`internal/chat`，v22 起；每个码须在九语言
+`errorCode` 的封闭取值（`internal/chat`；每个码须在九语言
 `chat.failure.<code>` 有文案，`frontend/tests/chatFailure.test.ts` 双向校验）：
 `no_provider`、`no_provider_selected`、`canceled`、`authentication`、`rate_limited`、`timeout`、
 `dns`、`connection`、`tls`、`network`、`invalid_request`、`unsupported_feature`、
@@ -1818,13 +1696,8 @@ DTO 语义（字段以代码为准）：
 其中 `dns` / `connection` / `tls` / `network` 细分 `ai.ErrorUnavailable`——该 kind 覆盖一切
 **没有拿到 HTTP 响应**的失败；能拿到响应的失败（401/429/4xx/5xx）走各自独立的 kind 码。
 
-待定候选（[09 §9.8](09-roadmap.md#98-待定设计清单) #23；前三项已落定，见
-[decisions/chat-session-model.md](decisions/chat-session-model.md)）：
+会话模型（多会话）、原子消息与会话级 provider 必选已定，见
+[会话模型决策](decisions/chat-session-model.md)。仍待定（[09 §9.8](09-roadmap.md#98-待定设计清单) #23）：
 
-| 决策点 | 结论 / 候选 | 含义与代价 |
-|--------|------|-----------|
-| 会话模型 | **已定：多会话**（标题、列表、切换） | `chat_conversations` + `chat_messages` 已落盘（迁移 v4） |
-| 流式输出 | **已定：保持原子消息** | 回答完整落库后一次 `chat:updated`；等待感由"发送中可取消"缓解 |
-| provider 路由 | **已定：会话级选择（必选）** | `chat_conversations.provider_id` 存用户显式选择；新会话默认路由链首位；不回退到链 |
-| 消息留存 | 无限期 vs 按天数 / 条数上限（仍待定） | 上限策略与 [07 §7.6](07-privacy-security.md#76-数据留存与删除) 的留存原则一并定 |
-| 审计来源标记 | `agent-writes.log` 中区分 UI / agent.sock / MCP / chat 来源（仍待定） | 与 §5.9.3 的候选共通，一并定 |
+- **消息留存**：无限期，或按天数 / 条数设上限；与 [07 §7.6](07-privacy-security.md#76-数据留存与删除) 的留存原则一并定。
+- **审计来源标记**：`agent-writes.log` 是否覆盖并区分 UI / chat 来源。

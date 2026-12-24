@@ -1,12 +1,11 @@
 # timeline 卡片 favicon 回退：按站点域名抓取
 
-> **状态：已决定（2026-09-16 初定，2026-09-18 抓取移至 Go 侧）。** 品牌匹配表未命中时，
-> 按卡片显示的主机名抓取站标；失败不重试、不阻塞卡片渲染。抓取由 **Go 侧**
-> `internal/favicon` 执行（原为 webview 内直连），经同源 `/favicon?host=` 资源路由暴露。
+> **状态：已决定并实现。** 品牌匹配表未命中时，按卡片显示的主机名抓取站标；失败不重试、
+> 不阻塞卡片渲染。抓取由 **Go 侧** `internal/favicon` 执行，经同源 `/favicon?host=` 资源路由暴露。
 
 ## 1. 行为
 
-1. 卡片 `appSites` 需要网络站标时（显式域名，或命中前端精选知名站点映射表；未知单词桌面应用不再盲猜 `<word>.com`），`AppSiteIcon.vue`
+1. 卡片 `appSites` 需要网络站标时（显式域名，或命中前端精选知名站点映射表；不为未知的单词应用名猜测 `<word>.com`），`AppSiteIcon.vue`
    通过 `lib/favicon.ts` 请求同源资源 `/favicon?host=<host>`；
 2. Go 侧 `internal/favicon` 并行请求 3 个主来源，并按**来源权威性与分辨率打分**择优，拒绝占位图与误跳转图标：
    - 站点直连：`https://<host>/favicon.ico`（0ms 启动，无延迟劣势；返回有效 ≥32px 官方图标时直接胜出）；
@@ -19,7 +18,7 @@
    `URLSession` 天然走系统代理，这也是 Google S2 在被墙网络里仍能取到图标的原因；
 4. 别名表 `hostAliases` 将短链、更名域与子品牌域规范到官网主域（如 `codex.com` / `chat.openai.com` → `chatgpt.com`、`twitter.com` → `x.com`、`youtu.be` → `youtube.com`、`b23.tv` → `bilibili.com`、`notion.site` → `notion.so`、`app.slack.com` → `slack.com`、`larkoffice.com` → `feishu.cn`）；
 5. 抓取只发送**主机名**，不携带 cookie、referrer、屏幕内容；单次 4 秒超时；
-6. 成功结果**落盘缓存**到 `~/Library/Application Support/Daygo/favicons/<sha256("v2:"+host)>.ico`（14 天 TTL，版本前缀使旧版缓存中的占位图/低质量图自动刷新）。
+6. 成功结果**落盘缓存**到应用支持目录的 `favicons/<sha256("v2:"+host)>.ico`（14 天 TTL，版本前缀使旧版缓存中的占位图/低质量图自动刷新）。
    单进程跨主机最多同时发出 12 个图标 HTTP 请求。磁盘缓存首次访问检查 1,024 文件 / 32 MiB
    预算，写入跨过预算时优先淘汰最早写入的缓存文件。各实例独立记账，共享目录可能暂时超限。
    失败在内存负缓存 10 分钟，命中负缓存直接返回；取消及排队超时不写负缓存；
@@ -27,10 +26,8 @@
 
 ## 2. 为什么抓取在 Go 侧
 
-- webview 内直连 Google S2 在部分网络环境（如 Google 不可达）无法完成，导致网站图标始终
-  取不到；而已安装应用图标走本地 IPC 不受影响。表现为"app 图标能、网站图标不能"。
-- Go 侧用进程网络栈，`http.DefaultTransport` 经 `http.ProxyFromEnvironment` **认系统代理
-  环境变量**，用户配置代理后即可抓取；这是根因层面的修复，不是绕过。
+- webview 内直连 Google S2 在部分网络环境（如 Google 不可达）无法完成，网站图标会始终取不到。
+  Go 侧可以认环境变量代理和 macOS 系统代理，用户配置代理后即可抓取。
 - 契合架构：可移植逻辑归 Go，webview 只消费同源资源；与帧回放 `/media/frame` 同一模式。
 - 抓取属出网行为，放独立 Go 包 `internal/favicon`（类比 `internal/ai`），**不放平台适配层**
   （适配层禁止发网络请求）。
@@ -40,12 +37,12 @@
 发送到第三方的只有主机名字符串，它是卡片标题已经展示的信息，不是屏幕内容、窗口标题原文
 或文件路径；不与任何用户身份关联。它仍是"由屏幕内容派生的信息离开设备"，因此：
 
-- 端点固定为 Google S2 + 站点自身，不引入可配置的第三方列表；
+- 端点固定为站点自身、Google S2 与 icon.horse，不引入可配置的第三方列表；
 - 只在卡片实际渲染时按需抓取，不批量回填；
 - **SSRF 防护（host 来自 LLM 输出，视为不可信数据）**：`NormalizeHost` 校验为合法公网域名
   并拒绝 IP 字面量；`guardedDialer` 在连接前解析并**拒绝 loopback / 私网 / link-local / 未指定
   地址**，防止 DNS rebinding；响应体上限 512 KiB；
-- 后续若引入设置开关，默认值与原版一致（开启），开关属于 preferences 模块切片。
+- 目前没有关闭抓取的设置；若引入开关，默认开启，归 preferences 模块。
 
 ## 4. 实现落点
 

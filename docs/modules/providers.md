@@ -21,8 +21,7 @@
 
 ## 当前状态与证据
 
-实现进度：**部分实现**。“用户确认”指截至 2026-12-16 的用户确认验收（无逐项记录，见
-[09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)）。
+实现进度：**部分实现**。用户确认范围见 [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)，未附逐项运行记录。
 
 | 能力 | 当前实现 | 验证与未验证边界 |
 |---|---|---|
@@ -30,12 +29,12 @@
 | Responses | `input_text` / `input_image`、`max_output_tokens`、`text.format`；与 Chat 共用地址规范化与图片分块编码 | 既有协议有匿名 TLS 夹具与用户确认，分块编码仅有匿名测试 |
 | Anthropic | Messages 与模型列表共用地址规范化；图片按块编码进 `source.data`，经 SDK 中间件替换请求体，SDK 负责结构化输出参数编码、超时、响应与错误解析；wire Schema 把不支持的数值 / 长度 / 数组约束移入 description，本地仍按原始 Schema 校验；关闭 SDK 环境 / profile 默认凭据；结构化参数被拒按 `unsupported_feature` | 既有协议有匿名 TLS 夹具与用户确认；分块编码仅有匿名测试（与原 SDK 编码逐字节比对） |
 | Gemini | Developer API `generateContent`，密钥放请求头；模型列表只保留支持 `generateContent` 的模型；时间线对符合覆盖与大小条件的分段默认发送原始 MP4，否则回退截图；媒体请求体按块编码（匿名 8 MiB 视频单次累计分配 34.1 → 8.0 MiB） | 匿名 HTTP 夹具与原生分段读取测试；**真实 Gemini 账户、真实模型解码与 Wails 闭环未验证** |
-| ChatGPT 订阅 | 官方 OSS 动态注册、PKCE / state / nonce / JWKS 校验、系统凭据 bundle、串行 refresh rotation、撤销与重授权；固定官方地址，不能经 API Key CRUD 创建或改写；图片复用 Responses 分块编码，SSE 兼容缺 Content-Type 的有效事件流；不发送不支持的输出预算字段；额度耗尽后持久暂停，用户显式恢复 | 11-30 用户确认真实账号授权与使用闭环，图片流式请求经 12-16 用户确认；**长期调用与额度消耗未验收**，Windows 真机凭据未单独验证 |
+| ChatGPT 订阅 | 官方 OSS 动态注册、PKCE / state / nonce / JWKS 校验、系统凭据 bundle、串行 refresh rotation、撤销与重授权；固定官方地址，不能经 API Key CRUD 创建或改写；图片复用 Responses 分块编码，SSE 兼容缺 Content-Type 的有效事件流；不发送不支持的输出预算字段；额度耗尽后持久暂停，用户显式恢复 | 用户确认；**长期调用与额度消耗未验收**，Windows 真机凭据未单独验证 |
 | 响应状态与用量 | 截断、拒绝、工具 / 暂停回合、失败 / 未完成状态与空白正文返回 `invalid_output`，不回显正文；token 终止带 `ai.ErrTokenLimit`，同一 Provider 不原样重试，回退链继续；用量未知为 nil、显式 0 保留；失败 attempt 只保留已知用量与请求模型 | 匿名协议矩阵（78 个子用例）；用户确认。缺失完成字段只兼容，不证明生成完整 |
-| 重试与回退链 | `ai.Chain` 按 `providerID + "\x1f" + model` 复合键独立计数，循环降级；时间线重建客户端时复用链游标与失败计数（只含标识与计数，凭据按批次读取）；结构化输出复用编译后的 Schema（32 项有界缓存） | 匿名回环夹具与 race 测试；11-21 后改动的真实 Provider 恢复时长与配额未测 |
-| 配置与路由 | `providers` 表（v4）；多模型 JSON 数组上限 20（v17）；每 Provider 图片上限（v11）；User-Agent 覆盖（v21，trim、≤512、可打印 ASCII，空串用默认）；`providers.routing` 为有序对链，兼容旧的裸 id 数组与 `{primary,secondary}` 形状 | 迁移夹具；用户确认 |
+| 重试与回退链 | `ai.Chain` 按 `providerID + "\x1f" + model` 复合键独立计数，循环降级；时间线重建客户端时复用链游标与失败计数（只含标识与计数，凭据按批次读取）；结构化输出复用编译后的 Schema（32 项有界缓存） | 匿名回环夹具与 race 测试；真实 Provider 恢复时长与配额未测 |
+| 配置与路由 | `providers` 表；多模型 JSON 数组上限 20；每 Provider 图片上限；User-Agent 覆盖（trim、≤512、可打印 ASCII，空串用默认）；`providers.routing` 为有序对链，兼容旧的裸 id 数组与 `{primary,secondary}` 形状 | 迁移夹具；用户确认 |
 | 密钥 | macOS `security` CLI（列表只查条目是否存在并短时缓存，调用时读取）、Windows Credential Manager、Linux Secret Service / `secret-tool`（适配器只在启动时查找该命令，缺失即 `SecretUnsupported`，保存时统一报 `storing the api key failed`；安装后须完全退出重启，见 [运行时依赖](../../scripts/README.md#linux-secret-storage-runtime-dependencies)）；绑定只返回 `hasSecret` | 用户确认；macOS 有可选的真实钥匙串往返测试（见下方验证记录） |
-| 设置界面 | 新增服务只显示「ChatGPT 订阅 / 配置API Key」二选一，设置与首次引导共用；模型候选为可搜索下拉多选，已选为可移除标签，无候选时可手填，来源（协议 / 地址 / 密钥 / UA）变化清空候选并丢弃迟到结果；地址或协议未改时可用已存密钥获取模型；「允许对话修改」（`chat.editMode`）放在本页；`llm.showTokenUsage` 默认关，只决定日报 / 周报 Token 卡片是否渲染 | 下拉多选 11-30 用户确认；其余用户确认 |
+| 设置界面 | 新增服务只显示「ChatGPT 订阅 / 配置API Key」二选一，设置与首次引导共用；模型候选为可搜索下拉多选，已选为可移除标签，无候选时可手填，来源（协议 / 地址 / 密钥 / UA）变化清空候选并丢弃迟到结果；地址或协议未改时可用已存密钥获取模型；「允许对话修改」（`chat.editMode`）放在本页；`llm.showTokenUsage` 默认关，只决定日报 / 周报 Token 卡片是否渲染 | 用户确认 |
 | 模型测试与试用 | 统一入口经 `TryProvider` 单次调用（无回退、无历史、非流式）；纯文字或单张 PNG/JPEG，上限 5 MiB / 2000 万像素 / 16000 字符 / 2048 输出 tokens / 30 秒；默认预填内置图标与本地化提示词；内容只在内存，只落 `llm_calls` 元数据，因此需要写入实例 | 用户确认。收到回复不等于图片理解或结构化能力认证 |
 
 **图片与请求规模**：仅接受 JPEG / PNG / WebP，每请求最多 15 张（`ai.MaxImages`）、单张 5 MiB、
@@ -43,12 +42,8 @@
 转录在 HTTP 413 或明确的图数超限时缩小图片组，普通 400 走原有失败处理。
 调用记录只存 attempt 元数据，不存 endpoint、正文、图片、密钥或费用。
 
-**已移除**：旧连接探针 `TestProvider` / `TestProviderConnection` 与 `SetProviderSecret`（10-02）；
-识别增强 `llm.recognitionEnhancementEnabled`（10-02，从未生效）；`llm.outputLanguage`（10-03，
-模型输出语言跟随 `appearance.language`）。
-
-**经验**：模型试用成功不等于分析可用。2026-09 本地 Qwen3-VL 经 LiteLLM 时，thinking 变体在
-默认输出预算下只返回推理内容、正文为空；改用 instruct 变体并给足上下文后两阶段才通过。
+**试用与分析分开验证。** 一次本地 Qwen3-VL 经 LiteLLM 的测试中，thinking 变体在默认输出预算下只返回推理内容，
+正文为空。改用 instruct 变体并增加上下文后两阶段通过。两项配置同时改变，无法单独归因或推断其他部署的必要条件。
 
 ## 能力与跨层职责
 
@@ -93,8 +88,6 @@ fake 不证明外部服务或系统钥匙串可用。Secrets / 身份阻塞只�
 订阅回退时先断开并删除订阅服务；Gemini 回退时先从路由和设置中移除 Gemini 服务。
 
 ## 验证记录
-
-只保留仍有效的关键证据；单次运行的命令输出见对应提交说明。
 
 - **协议矩阵**：`CGO_ENABLED=0 go test ./internal/ai/...` 覆盖各协议请求形状、地址规范化、
   完成 / 拒绝 / 截断状态、用量语义、token 终止不原样重试、错误脱敏与取消；订阅相关并发刷新用

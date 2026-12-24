@@ -6,7 +6,7 @@
 ## 用户结果与范围
 
 用户在应用内用自然语言询问自己的时间线、日报、周报、分类与计划，并在沙箱
-授权范围内让 agent 完成受控编辑：改卡片分类 / 标题、删除与合并卡片、增删改分类、设定目标、管理计划。
+授权范围内让 agent 完成受控编辑：改卡片分类 / 标题、删除与合并卡片、增删改分类、设定目标、管理计划。负责 [01](../01-product-requirements.md) 的 U12。
 
 Chat **不借助外部 CLI、agent.sock 或 MCP**：它是宿主内功能（UI → 绑定 → chat 服务），
 直接调用与绑定层同源的服务路径。工具读面与 CLI 读命令同源、写面不超出 agent.sock 的
@@ -18,24 +18,23 @@ shell；不暴露原始帧、分段路径、密钥或 LLM payload；采用原子
 
 依据：[05 §5.12](../05-interface-contract.md#512-chat应用内对话式-agent)、
 [07 §7.5](../07-privacy-security.md#75-本地攻击面)、
-[02](../02-architecture.md#21-模块图)（chat 服务）、[01 §1.7](../01-product-requirements.md#17-待决的产品问题)、
+[02](../02-architecture.md#21-模块图)（chat 服务）、
 [decisions/chat-session-model](../decisions/chat-session-model.md)。
 
 ## 当前状态与证据
 
-实现进度：**部分实现**（纯对话与 agent 工具循环两个切片已实现）。“用户确认”指截至 2026-12-16 的用户确认验收
-（无逐项记录，见 [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)）。Chat 导航与 `/chat` 路由始终包含在默认生产前端。
+实现进度：**部分实现**（纯对话与 agent 工具循环两个切片已实现）。用户确认范围见 [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)，未附逐项运行记录。Chat 导航与 `/chat` 路由始终包含在默认生产前端。
 
 | 能力 | 当前实现 | 验证与未验证边界 |
 |---|---|---|
-| 会话模型 | 多会话（`chat_conversations` / `chat_messages`，迁移 v4）；`internal/chat` 回合状态机、全局记忆 `chat.memory` 注入、会话级 Provider 必选（新会话默认路由链首位，不走全局回退链）；每会话单在途回合；消息上限 32 KiB；删除会话先取消在途回合 | Go 夹具；用户确认。真实 Provider 取消延迟未测 |
-| 工具循环 | 17 工具封闭目录（读 6：timeline / card / daily / weekly / categories / plan；写 11 与 05 §5.9.2 一致，含 `card_merge`）与逐工具 JSON Schema；协议无关信封 `{"kind":"answer|tool",…}`（`Strict:false` + Go 侧紧校验，畸形回复纠正重试计入预算）；预算：每回合 8 次工具调用、单条结果 64 KiB 截断（计入 JSON 转义）、120 s 总时限，取消与时限共用 context | 脚本化 fake provider 夹具（含第 9 次调用 `budget_exceeded`、截断恒为合法 JSON、中途取消收束）；用户确认 |
-| 提示预算 | 每次读取最近 48 行，新问题与本轮工具交流优先保留；本轮单条工具结果 8 KiB、历史工具结果 2 KiB、提示正文合计 128 KiB | 匿名夹具（修正前 904,566 B 提示）；真实模型对裁剪内容的回答质量未测 |
-| 写入门禁 | `chat.editMode` 默认 readonly，服务端每次工具执行重读、fail closed；readonly 下写工具收 `edits_disabled` 工具结果、回合继续；只读实例另有 `not_capture_owner` 守卫；写操作走与绑定同源的 `internal/app/writes.go`（测试断言同库同终态同事件）；`card_merge` 只合并用户指定的确切 ID，不得以修改 / 删除模拟合并 | 自动化；设置入口在 AI 服务分区。合并卡片真实流程 11-30 用户确认 |
-| 失败原因 | 回合失败以封闭码落库（`chat_messages.error_code`，迁移 v22）；`internal/chat.failure` 分类，并把未拿到 HTTP 响应的失败细分为 `dns` / `connection` / `tls` / `network`；前端渲染 `chat.failure.<code>`，未知码回退行内容；只保留类别，原始错误链只写进程日志 | Go 分类夹具与 `frontend/tests/chatFailure.test.ts`（读 Go 源码双向校验码表与九语言）；TLS / DNS 真实故障无法在本机构造 |
-| 审计与语言 | `llm_calls` purpose=`chat`（observer 在 retry 外层，取消回合的失败 attempt 不丢）；系统提示与工具描述为英文骨架，回复语言由界面语言注入（“跟随系统”解析为具体 BCP 47 tag） | 自动化 |
+| 会话模型 | 多会话（`chat_conversations` / `chat_messages`）；`internal/chat` 回合状态机、全局记忆 `chat.memory` 注入、会话级 Provider 必选（新会话默认路由链首位，不走全局回退链）；每会话单在途回合；消息上限 32 KiB；删除会话先取消在途回合 | Go 夹具；用户确认。真实 Provider 取消延迟未测 |
+| 工具循环 | 17 工具封闭目录（读 6：timeline / card / daily / weekly / categories / plan；写 11 与 05 §5.9.2 一致，含 `card_merge`）与逐工具 JSON Schema；由信封的 `kind` 区分 `answer` 和 `tool`（`Strict:false` + Go 侧紧校验，畸形回复纠正重试计入预算）；预算：每回合 8 次工具调用、单条结果 64 KiB 截断（计入 JSON 转义）、120 s 总时限，取消与时限共用 context | 脚本化 fake provider 夹具（含第 9 次调用 `budget_exceeded`、截断恒为合法 JSON、中途取消收束）；用户确认 |
+| 提示预算 | 每次读取最近 48 行，新问题与本轮工具交流优先保留；本轮单条工具结果 8 KiB、历史工具结果 2 KiB、提示正文合计 128 KiB | 匿名夹具中修正前的提示体积为 904,566 B。真实模型对裁剪内容的回答质量未测 |
+| 写入门禁 | `chat.editMode` 默认 readonly，服务端每次工具执行重读、fail closed；readonly 下写工具收 `edits_disabled` 工具结果、回合继续；只读实例另有 `not_capture_owner` 守卫；写操作走与绑定同源的 `internal/app/writes.go`（测试断言同库同终态同事件）；`card_merge` 只合并用户指定的确切 ID，不得以修改 / 删除模拟合并 | 自动化；设置入口在 AI 服务分区。用户确认 |
+| 失败原因 | 回合失败以封闭码落库（`chat_messages.error_code`）；`internal/chat.failure` 分类，并把未拿到 HTTP 响应的失败细分为 `dns` / `connection` / `tls` / `network`；前端渲染 `chat.failure.<code>`，未知码回退行内容；只保留类别，原始错误链只写进程日志 | Go 分类夹具与 `frontend/tests/chatFailure.test.ts`（读 Go 源码双向校验码表与九语言）；TLS / DNS 真实故障无法在本机构造 |
+| 审计与语言 | `llm_calls` purpose=`chat`（retry 包裹 observer，每次尝试单独审计，取消后用独立 5 秒上下文记录结果）；系统提示与工具描述为英文骨架，回复语言由界面语言注入（“跟随系统”解析为具体 BCP 47 tag） | 自动化 |
 | 订阅协议 | ChatGPT 订阅的稀疏 SSE（缺 Content-Type、终态不重复正文）由 providers 层读取，chat 信封 / 校验 / 权限不变 | `TestChatGPTSubscriptionToolTurnWithSparseCompletion`（期望两次 HTTP、一次工具执行、四条消息） |
-| 前端 | store / 视图：对话列表与全局指令页签、进入即新会话草稿、有标题后入列表、工具消息折叠为一行摘要（展开参数 / 结果 JSON）、输入按会话保留、IME 组合不误发、32 KiB 前端预检；离开页面解除对话与设置事件订阅，迟到加载不重新订阅，重进查回漏掉的消息 | 前端夹具；用户确认。11-21 订阅生命周期的真实 WebView 路由切换未测 |
+| 前端 | store / 视图：对话列表与全局指令页签、进入即新会话草稿、有标题后入列表、工具消息折叠为一行摘要（展开参数 / 结果 JSON）、输入按会话保留、IME 组合不误发、32 KiB 前端预检；离开页面解除对话与设置事件订阅，迟到加载不重新订阅，重进查回漏掉的消息 | 前端夹具和用户确认。订阅解绑与恢复未在真实 WebView 切换路由验证 |
 
 **尚未实现**：search 读工具（语义随 CLI §5.9.1 定案）、status 读命令（依赖 recorder）、
 chat 写入独立审计与诊断计数（chat 不经 socket，不写 `agent-writes.log`）、消息留存策略（待定）。
@@ -84,9 +83,7 @@ chat 是终端功能，不向其他模块输出能力。chat 服务在 `internal
 
 ## 验证记录
 
-只保留仍有效的关键证据；单次运行的命令输出见对应提交说明。
-
-- **服务与工具**：`CGO_ENABLED=0 go test -race ./internal/chat` 覆盖回合状态机、readonly 门禁（执行器零调用）、
+- **服务与工具**：`CGO_ENABLED=1 go test -race ./internal/chat` 覆盖回合状态机、readonly 门禁（执行器零调用）、
   unknown_tool / invalid_argument、预算、截断、取消、提示裁剪、失败分类与密钥不泄漏；
   `go test ./internal/app -run Chat` 覆盖同源断言、只读实例降级、全部写工具分发与 `llm_calls` 落行。
   120 s 总时限未单测，靠与取消共用 context 保证。

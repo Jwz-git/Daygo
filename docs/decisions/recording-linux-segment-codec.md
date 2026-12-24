@@ -1,7 +1,8 @@
 # Linux 离散截图的多帧分段编码
 
-状态：已实现，匿名 FFmpeg / libx264 及 recorder 闭环已验证；VAAPI 与真实桌面验收未完成。
-当前能力以 [recording 执行册](../modules/recording.md)为准。
+> **状态：已决定并实现。** 匿名 FFmpeg / libx264 及 recorder 闭环已验证。Linux 分段功能有[用户确认](../09-roadmap.md#911-本轮验收记录与证据边界)，
+> VAAPI 实机验证和真实桌面的量化对照仍未完成。
+> 当前能力以 [recording 执行册](../modules/recording.md)为准。
 
 ## 结论与合理性
 
@@ -53,11 +54,9 @@
 
 已有 `TestSegmentFallbackWithoutTools` 使用目标高度 3（奇数），会在探测前进入尺寸回退；不能单凭其通过声称偶数尺寸下的缺工具探测路径已被独立测试。
 
-本轮文档复核在 Linux amd64 使用本地临时目录中的 Ubuntu FFmpeg 6.1.1 重新运行下列目标夹具与分配基准：12 项目标测试通过，复制路径 8,298,560 B/op、借用路径 0 B/op；缺工具夹具的证明范围仍受上文限制。结果不替代真实 GNOME / VAAPI 验收。本轮仅改文档，未重跑全量门禁或 race；此前门禁记录保留，不扩展其验收范围。正式环境应安装系统工具，不依赖本地 `.tmp` 目录：
+在 Linux amd64 + FFmpeg 6.1.1 上，上述目标夹具与分配基准（复制路径约 8.3 MB/op，借用路径 0 B/op）通过；不替代真实 GNOME / VAAPI 验收。复跑命令（需要系统已安装 FFmpeg）：
 
 ```bash
-ffmpeg -version
-ffprobe -version
 CGO_ENABLED=0 go test -count=1 ./internal/platform/linux \
   -run 'TestFFmpeg|TestSegmentFallbackWithoutTools|TestEncoder|TestLinuxMediaRejectsEscapes|TestResize' \
   -bench BenchmarkResizeCapture -benchmem -benchtime=100ms -v

@@ -1,53 +1,36 @@
 # 03 数据模型
 
-> **状态：设计，已开始落盘。** 本文定义 Daygo 自有的持久化结构。
-> **当前数据库（`PRAGMA user_version = 28`）有十九张业务表**：`app_settings`（v1）、
-> cards 能力的 `analysis_batches`、`timeline_cards`、`categories`（v2，含 `System` / `Idle`
-> 内置种子）、`pending_captures`、`screenshots`（v3）、`providers` 与 chat 的
-> `chat_conversations`、`chat_messages`（v4）、daily 的 `journal_entries`、`day_goals`、
-> `day_goal_categories`（v5）、`llm_calls`（v6）、`chat_conversations.model` 会话模型
-> 覆盖列（v7）、分析流水线的 `batch_screenshots`、`observations`（v8，含
-> `idx_batch_screenshots_screenshot`）；`analysis_batches.attempts`（v9）、批次软删除列（v10）、
-> `providers.max_images`（v11）、首次启动分类种子（v12）、`daily_standup_entries`（v13）、
-> `card_reviews`（v14）、`pending_captures.frame_index`（v15）、分段截图大小均摊（v16），
-> `providers.model` → `providers.models` JSON 数组（v17，单供应商多模型）、`card_ratings`（v18），
-> 移除 `journal_entries.summary`（v19，保留用户输入）、计划的 `plan_blocks`（v20），以及
-> `providers.user_agent`（v21，User-Agent 覆盖），以及 `chat_messages.error_code`（v22，
-> 回合失败原因码）、`timeline_cards.is_user_edited`（v23，自动改写保留人工输入）、`categories.archetype`（v24，
-> 分类视觉元类型）、为已在使用的库写入 `system.onboardingCompleted`（v25）、为用量查询增加 `llm_calls(started_at)` 索引（v26）、为已保存转录新增 `analysis_batches.transcription_ready` 标记（v27）、为启动修复添加异常卡片部分索引（v28）。本文其余表
-> 都是目标结构，由对应功能模块随需求沿同一条迁移链逐版本追加。
-> 实现与本文冲突时以代码为准，并在同一 commit 修正本文。
+> 本文定义 Daygo 自有的持久化结构。当前 `PRAGMA user_version = 28`，下文所列业务表均已落盘；
+> 实际 DDL 以 [`internal/storage/migrate.go`](../internal/storage/migrate.go) 为准，冲突时以代码为准并同步修正本文。
 
-功能模块按需求增量落盘表与 repository，全部位于 internal/storage。
-[data](modules/data.md) 负责唯一连接、迁移机制 / 编号、锁与可观测封装；功能负责业务表和查询，
-[09 §9.7](09-roadmap.md#97-需求接口与测试归属) 跟踪归属。
-迁移仍从 user_version=1 开始逐版本验收，不因开发模块并行而出现分叉迁移链。
-app_settings repository 归 data，类型化访问归 preferences；没有第二套设置数据库。
+表与 repository 随功能增量落盘，全部位于 `internal/storage`。[data](modules/data.md) 负责唯一连接、
+迁移机制 / 编号、锁与可观测封装；功能负责业务表和查询，归属见 [09 §9.7](09-roadmap.md#97-需求接口与测试归属)。
+迁移链只有一条，不因开发模块并行而分叉；类型化设置访问归 preferences，没有第二套设置数据库。
 
 ## 3.1 磁盘布局
 
-Windows 可通过设置迁移 `recordings/` 整棵目录；SQLite、备份和锁仍留在应用数据目录。`screenshots.segment_path` 保持相对录制根目录。迁移状态和恢复门禁见[Windows 录制目录迁移](decisions/recording-directory-windows.md)。macOS 仍使用以下固定布局。
-
 ```text
 ~/Library/Application Support/Daygo/
-├── daygo.sqlite (+ -wal, -shm)   业务数据库                        ★
-├── daygo.sqlite.lock             写入锁（flock / LockFileEx）       ★
-├── capture.lock                  捕获所有者锁，与写入锁相互独立      ★
+├── daygo.sqlite (+ -wal, -shm)   业务数据库
+├── daygo.sqlite.lock             写入锁（flock / LockFileEx）
+├── capture.lock                  捕获所有者锁，与写入锁相互独立
+├── recordings-location.guard     录制目录迁移的互斥标记
+├── recordings/segments/          活跃帧段与已收尾不可变段
 ├── recordings/staging/           legacy JPEG 与旧 pending 兼容路径
-├── recordings/segments/          活跃帧段与已收尾不可变段             ★
-├── timelapses/<yyyy-MM-dd>/      每张卡片的时间压缩视频（目标，未实现）
-├── backups/daygo-<UTC>-<seq>.db  每日数据库副本，保留 7 份           ★
-├── agent.sock                    外部写入通道，0600                   ★
-└── agent-writes.log              外部成功写入来源审计，0600           ★
+├── recordings/timelapses/        每张卡片的时间压缩视频（目标，未实现）
+├── favicons/                     网站图标缓存
+├── backups/daygo-<UTC>-<seq>.db  每日数据库副本，保留 7 份
+├── agent.sock                    外部写入通道，0600
+└── agent-writes.log              外部成功写入来源审计，0600
 ```
 
-★ 已落盘。目录本身以 `0700` 创建。两把锁是独立文件而不是库内的行，这样只读实例
-（没有可写描述符）也能观察争用，且写入锁与捕获所有者锁可以由不同进程持有；
-候选方案与回退见 [data 实例锁](decisions/data-locking.md)。
+目录以 `0700` 创建。两把锁是独立文件而不是库内的行，这样只读实例也能观察争用，
+见 [data 实例锁](decisions/data-locking.md)。Windows 可把 `recordings/` 整棵迁移到其他位置
+（[决策](decisions/recording-directory-windows.md)），其余文件仍留在应用数据目录；
+`screenshots.segment_path` 始终相对录制根目录。
 
 数据库是唯一的结构化事实来源。**设置也在数据库里**（`app_settings` 表），不使用
-`UserDefaults` / plist——这样设置能与受其影响的数据在同一事务内变更，也不必处理偏好设置
-守护进程的缓存与覆盖时序。
+`UserDefaults` / plist，这样设置能与受其影响的数据在同一事务内变更。
 
 密钥**不在**这里：provider 密钥存系统钥匙串，service 为
 `io.github.jwz-git.daygo.apikeys.<provider>`，见 [07 §7.3](07-privacy-security.md#73-密钥)。
@@ -95,9 +78,38 @@ Windows 可通过设置迁移 `recordings/` 整棵目录；SQLite、备份和锁
 
 版本号比本 build 支持的更高时**拒绝打开**而不是尝试兼容；只读实例根本不跑迁移。
 
+| 版本 | 内容 |
+|---|---|
+| 1–3 | `app_settings`；`analysis_batches` / `timeline_cards` / `categories`（含 `System`、`Idle` 种子）；`pending_captures` / `screenshots` |
+| 4–7 | `providers` 与 chat 会话 / 消息；日记与每日目标；`llm_calls` 与 chat 工具列；会话级 `model` |
+| 8–11 | `batch_screenshots` / `observations`；批次 `attempts`；批次软删除；`providers.max_images` |
+| 12–14 | 首启分类种子；`daily_standup_entries`；`card_reviews` |
+| 15–16 | `pending_captures.frame_index`；分段 `file_size` 均摊到每帧 |
+| 17–19 | `providers.model` → `models` JSON 数组；`card_ratings`；移除 `journal_entries.summary` |
+| 20–22 | `plan_blocks`；`providers.user_agent`；`chat_messages.error_code` |
+| 23–25 | `timeline_cards.is_user_edited`；`categories.archetype`；为已在使用的库标记首次引导完成 |
+| 26–28 | `llm_calls(started_at)` 索引；`analysis_batches.transcription_ready`；异常存活卡片的部分索引 |
+
 ### 3.3.1 捕获与分析
 
 ```sql
+-- 分段路径在追加成功后登记，legacy 单图路径在捕获前登记。提交时写入 screenshots 并保留 committed 意图。
+CREATE TABLE pending_captures (
+  id            INTEGER PRIMARY KEY,
+  relative_path TEXT    NOT NULL,              -- 相对 recordings/ 的路径
+  frame_index   INTEGER NOT NULL DEFAULT 0,
+  captured_at   INTEGER NOT NULL,
+  idle_seconds  INTEGER,                       -- NULL 表示采样不可用
+  width         INTEGER NOT NULL,
+  height        INTEGER NOT NULL,
+  redacted      INTEGER NOT NULL DEFAULT 0,
+  file_size     INTEGER NOT NULL DEFAULT 0,
+  state         TEXT    NOT NULL,
+  created_at    INTEGER NOT NULL,
+  UNIQUE (relative_path, frame_index)
+);
+CREATE INDEX idx_pending_captures_state ON pending_captures (state, id);
+
 -- 帧索引。一行 = 一帧。像素本身在分段文件里。
 CREATE TABLE screenshots (
   id                      INTEGER PRIMARY KEY,
@@ -122,10 +134,12 @@ CREATE TABLE analysis_batches (
   status        TEXT    NOT NULL,   -- 见下方枚举
   failure_kind  TEXT,               -- 失败时的面向用户分类
   failure_note  TEXT,               -- 已脱敏
+  created_at    INTEGER NOT NULL,
+  updated_at    INTEGER NOT NULL,
   attempts      INTEGER NOT NULL DEFAULT 0,  -- 进入失败状态的次数（v9）
   is_deleted    INTEGER NOT NULL DEFAULT 0,  -- 用户忽略的失败批次（v10，软删除）
-  created_at    INTEGER NOT NULL,
-  updated_at    INTEGER NOT NULL
+  transcription_ready INTEGER NOT NULL DEFAULT 0  -- 1 = 转录已保存，重试时直接复用
+                CHECK (transcription_ready IN (0, 1))
 );
 CREATE INDEX idx_batches_status ON analysis_batches (status);
 
@@ -134,6 +148,7 @@ CREATE TABLE batch_screenshots (
   screenshot_id INTEGER NOT NULL REFERENCES screenshots(id),
   PRIMARY KEY (batch_id, screenshot_id)
 );
+CREATE INDEX idx_batch_screenshots_screenshot ON batch_screenshots (screenshot_id);
 
 -- 每批次的 LLM 转录输出。
 CREATE TABLE observations (
@@ -149,14 +164,13 @@ CREATE INDEX idx_observations_batch ON observations (batch_id, start_ts);
 CREATE INDEX idx_observations_span ON observations (start_ts, end_ts);
 
 -- 每次真实 HTTP attempt 的脱敏元数据；不保存 endpoint、正文、图片、密钥或费用。
--- （v6 已落盘，analysis 与 chat 均通过 attempt observer 写入。）
 CREATE TABLE llm_calls (
   id                 INTEGER PRIMARY KEY,
   batch_id           INTEGER REFERENCES analysis_batches(id),
   purpose            TEXT    NOT NULL,
   attempt_no         INTEGER NOT NULL,
   provider_id        TEXT    NOT NULL,
-  protocol           TEXT    NOT NULL,   -- openai | openai_responses | anthropic | chatgpt
+  protocol           TEXT    NOT NULL,   -- 协议枚举，见 05 §5.3.3
   requested_model    TEXT    NOT NULL,
   actual_model       TEXT,
   started_at         INTEGER NOT NULL,
@@ -171,6 +185,7 @@ CREATE TABLE llm_calls (
   cache_write_tokens INTEGER
 );
 CREATE INDEX idx_llm_calls_batch ON llm_calls (batch_id, purpose, attempt_no);
+CREATE INDEX idx_llm_calls_started_at ON llm_calls (started_at);
 ```
 
 `analysis_batches.status` 是封闭枚举：
@@ -204,19 +219,19 @@ CREATE TABLE timeline_cards (
   category         TEXT    NOT NULL,   -- 分类名称字符串，见 §3.3.3
   subcategory      TEXT,
   title            TEXT    NOT NULL,
-  summary          TEXT    NOT NULL,      -- 一句话：应用/站点与整体活动，上限 135 字符
-                                         -- （generateCards 内强制截断）
-  detailed_summary TEXT,                 -- 分段时间日志：每段 "h:mm PM–h:mm PM: 描述"，
-                                         -- 上限 15 段 / 2500 字符（generateCards 内强制截断）
+  summary          TEXT    NOT NULL,   -- shellsFromModel 限制生成摘要为 135 个字符以内
+  detailed_summary TEXT,               -- 生成的分段日志最多 15 段、2500 个字符
   video_summary_path TEXT,             -- timelapse 相对路径
-  metadata         TEXT,               -- JSON：appSites、distractions、idle 诊断等
+  metadata         TEXT,               -- JSON，含 appSites、distractions、activityPoints 等
   is_deleted       INTEGER NOT NULL DEFAULT 0,
-  is_user_edited   INTEGER NOT NULL DEFAULT 0 CHECK (is_user_edited IN (0,1)), -- v23
   created_at       INTEGER NOT NULL,
-  updated_at       INTEGER NOT NULL
+  updated_at       INTEGER NOT NULL,
+  is_user_edited   INTEGER NOT NULL DEFAULT 0 CHECK (is_user_edited IN (0,1)) -- v23
 );
 CREATE INDEX idx_cards_day     ON timeline_cards (day, start_ts);
 CREATE INDEX idx_cards_span    ON timeline_cards (start_ts, end_ts);
+CREATE INDEX idx_timeline_cards_invalid_live ON timeline_cards(id)
+  WHERE is_deleted = 0 AND (end_ts <= start_ts OR (end_ts - start_ts) > 14400);
 ```
 
 **时间戳存两次是有意的**：`start`/`end` 是 LLM 输出的本地化时钟串，`start_ts`/`end_ts` 是
@@ -273,8 +288,7 @@ v24 按去空格、小写后的名称回填内置与 v12 起始分类及常见�
 ### 3.3.4 洞察与用户输入
 
 ```sql
--- daily_standup_entries（v13 已落盘）保存已生成的日报；
--- 手动 GenerateDailyRecap 与后台补生成均已实现，触发规则见 05 §5.5.1。
+-- 已生成的日报；手动与后台补生成的触发规则见 05 §5.5.1。
 CREATE TABLE daily_standup_entries (
   standup_day      TEXT PRIMARY KEY,   -- 日历日 yyyy-MM-dd
   highlights_title TEXT NOT NULL,
@@ -286,8 +300,7 @@ CREATE TABLE daily_standup_entries (
   generated_at     INTEGER NOT NULL
 );
 
--- journal_entries（v5 落盘；v19 移除 summary 列）。日报站会即当日的 AI 摘要，
--- 日记不再单独保存 AI summary。
+-- 日记只存用户输入；当日的 AI 摘要即日报。
 CREATE TABLE journal_entries (
   day          TEXT PRIMARY KEY,   -- 逻辑日
   intentions   TEXT,
@@ -298,7 +311,7 @@ CREATE TABLE journal_entries (
   updated_at   INTEGER NOT NULL
 );
 
--- day_goals / day_goal_categories（v5 已落盘）。保存时分类引用整体替换。
+-- 每日目标。保存时分类引用整体替换。
 CREATE TABLE day_goals (
   day                       TEXT PRIMARY KEY,
   focus_target_minutes      INTEGER NOT NULL,
@@ -315,7 +328,7 @@ CREATE TABLE day_goal_categories (
   PRIMARY KEY (day, category_id, role)
 );
 
--- plan_blocks（v20 已落盘，docs/modules/plan.md）。用户的计划时间块：day 为 Go 由 start_ts
+-- 计划时间块（docs/modules/plan.md）：day 为 Go 由 start_ts
 -- 推出的逻辑日；status 是显式完成标记（planned|done|skipped），块被卡片覆盖多少只在读时派生、
 -- 从不存储；分类删除时 category_id 置 NULL 而不连带删除计划；remind 控制开始通知。
 CREATE TABLE plan_blocks (
@@ -334,7 +347,7 @@ CREATE TABLE plan_blocks (
 );
 CREATE INDEX plan_blocks_day ON plan_blocks (day, start_ts);
 
--- card_reviews（v14 已落盘）。卡片审阅流的判定：每卡一行，重判覆盖，撤销删除行。
+-- 卡片审阅流的判定：每卡一行，重判覆盖，撤销删除行。
 -- day 与 minutes 在判定时从卡片快照，卡片之后被编辑也不会改变当日统计；
 -- verdict 只进统计，从不改写卡片自己的分类。软删除的卡片经 join 退出统计。
 CREATE TABLE card_reviews (
@@ -348,7 +361,7 @@ CREATE TABLE card_reviews (
 
 CREATE INDEX idx_card_reviews_day ON card_reviews (day);
 
--- card_ratings（v18 已落盘）。详情页对卡片 AI 摘要的拇指评分：每卡一行，重评覆盖，
+-- 对卡片 AI 摘要的拇指评分：每卡一行，重评覆盖，
 -- 再次点击已激活的拇指删除行。只评价摘要文本，不改写摘要或卡片分类。
 -- 独立成表而非并入 card_reviews：那里的 verdict 是 NOT NULL，只评分未判定的行无处存。
 CREATE TABLE card_ratings (
@@ -360,16 +373,15 @@ CREATE TABLE card_ratings (
 ```
 
 ```sql
--- Chat 会话与消息（v4 已落盘）。多会话模型已决定（decisions/chat-session-model.md）；
--- tool_name / tool_arguments 随 agent 工具循环切片落盘（v6 加列）：tool_call 行两者皆填，
--- tool_result 行按 tool_name 配对、tool_arguments 为空。
+-- Chat 会话与消息，模型见 decisions/chat-session-model.md。
+-- tool_call 行的 tool_name / tool_arguments 皆填；tool_result 行按 tool_name 配对、tool_arguments 为空。
 CREATE TABLE chat_conversations (
   id          TEXT PRIMARY KEY,   -- UUID
   title       TEXT,
   provider_id TEXT,               -- 该会话显式选择的供应商；NULL = 尚未选择
-  model       TEXT NOT NULL DEFAULT '',  -- v7：该会话的模型覆盖；'' = 跟随 provider 配置的模型
   created_at  INTEGER NOT NULL,
-  updated_at  INTEGER NOT NULL
+  updated_at  INTEGER NOT NULL,
+  model       TEXT NOT NULL DEFAULT ''  -- v7，空串表示跟随 provider 配置的模型
 );
 
 CREATE TABLE chat_messages (
@@ -378,10 +390,10 @@ CREATE TABLE chat_messages (
   role            TEXT NOT NULL,  -- user | assistant | tool_call | tool_result
   content         TEXT NOT NULL,  -- tool_result 行为结果 JSON 信封
   status          TEXT,           -- assistant 消息：ok | failed | canceled
-  error_code      TEXT NOT NULL DEFAULT '',  -- 仅终结的 assistant 行：回合失败原因（v22）
+  created_at      INTEGER NOT NULL,
   tool_name       TEXT,           -- tool_call / tool_result 行的工具名
-  tool_arguments  TEXT,           -- 仅 tool_call：紧凑 JSON 参数
-  created_at      INTEGER NOT NULL
+  tool_arguments  TEXT,           -- 仅 tool_call，紧凑 JSON 参数
+  error_code      TEXT NOT NULL DEFAULT ''  -- v22，终结回合的 assistant 行记录失败原因
 );
 CREATE INDEX idx_chat_messages_conversation ON chat_messages (conversation_id, id);
 ```
@@ -396,34 +408,27 @@ CREATE TABLE app_settings (
   updated_at INTEGER NOT NULL
 );
 
--- 用户自定义 provider（v4 已落盘）。密钥不在此表。无 sort_order：展示顺序按
+-- 用户自定义 provider。密钥不在此表。无 sort_order：展示顺序按
 -- display_name，路由顺序由 providers.routing 链表达。
 CREATE TABLE providers (
   id           TEXT PRIMARY KEY,   -- 生成的不透明标识
   display_name TEXT NOT NULL,
-  protocol     TEXT NOT NULL,      -- openai | openai_responses | anthropic | chatgpt
+  protocol     TEXT NOT NULL,      -- openai | openai_responses | anthropic | gemini | chatgpt
   endpoint     TEXT NOT NULL,      -- 绝对 http(s) 基地址，不含凭据
   models       TEXT NOT NULL DEFAULT '[]',  -- v17：JSON 字符串数组，同一 endpoint/key 下的有序模型列表（至少 1 个，上限 20）
   max_images   INTEGER NOT NULL DEFAULT 0,   -- v11：单请求图片上限，0 = ai.MaxImages 默认；与模型无关，按 provider 计
-  user_agent   TEXT NOT NULL DEFAULT '',     -- v21：请求携带的 User-Agent 覆盖；空串 = 用 Go/SDK 默认
   created_at   INTEGER NOT NULL,
-  updated_at   INTEGER NOT NULL
+  updated_at   INTEGER NOT NULL,
+  user_agent   TEXT NOT NULL DEFAULT ''      -- v21，覆盖请求的 User-Agent，空串沿用 Go/SDK 默认值
 );
 ```
 
-`chatgpt` 是 2026-10-20 新增的订阅协议值，复用此表，不升级 schema。
-其 endpoint 固定官方地址；OAuth token、账号 / client 映射、宿主 ID、首次使用确认与
-额度暂停状态都在系统凭据存储，不在此表或 app_settings。
-见 [ChatGPT 订阅决策](decisions/providers-chatgpt-subscription.md)。
-
-v21 给 `providers` 追加 `user_agent`：部分网关按 User-Agent 识别或放行客户端，空串保持默认行为。
-写入前在 `internal/app` 校验（≤512、仅可打印 ASCII、拒绝 CR/LF）——它是出站 HTTP 头，
-UI / CLI / agent 都能写。
-
-v17 把单列 `model` 重建为 `models`（JSON 字符串数组）：旧 `model` 折为一元数组
-`["<model>"]`，空 `model` 折为 `[]`（建新表→回填→改名，见
-decisions/providers-multi-model.md）。模型无独立身份，只是附在 provider 上的有序串列表，
-不建子表。`max_images` 保持 per-provider（与具体模型无关）。
+- `chatgpt` 为订阅登录协议，endpoint 固定官方地址；OAuth token、账号 / client 映射、首次使用确认与
+  额度暂停状态都在系统凭据存储，不在此表或 `app_settings`（[决策](decisions/providers-chatgpt-subscription.md)）。
+- `user_agent` 是出站 HTTP 头，随 Provider 配置经设置界面写入。CLI / agent 的封闭写操作不含 Provider 编辑。`internal/app` 在保存前校验
+  （≤512、仅可打印 ASCII、拒绝 CR/LF）。
+- 模型没有独立身份，只是附在 provider 上的有序字符串列表；`max_images` 与具体模型无关，按 provider 计
+  （[决策](decisions/providers-multi-model.md)）。
 
 `app_settings` 的键空间与 `SettingsDTO` 的分组一一对应
 （结构见 [`internal/app/settings_dto.go`](../internal/app/settings_dto.go)，语义见 [05 §5.5.2](05-interface-contract.md#552-dto-目录)）：
@@ -433,13 +438,14 @@ decisions/providers-multi-model.md）。模型无独立身份，只是附在 pro
 | `capture.intervalSeconds` | int | `10` |
 | `capture.heightPixels` | int | `1080` |
 | `privacy.blockedApplicationIds` | string[] | `[]` |
-| `storage.recordingsLimitBytes` | int64 | `0`（不限）；超限清到上限减去 `min(1 GiB, 上限 / 2)` |
+| `storage.recordingsLimitBytes` | int64 | `0`（不限） |
+| `storage.recordingsDirectory` | string（仅 Windows 可改；空串=默认目录） | `""` |
 | `notifications.journalReminderEnabled` | bool | `false` |
 | `notifications.journalReminderTime` | string `HH:mm` | `"18:00"` |
 | `appearance.theme` | string | `"system"` |
 | `appearance.language` | string（BCP 47，空串=跟随系统） | `"zh-CN"` |
 | `system.launchAtLogin` | bool | `false` |
-| `system.showDockIcon` | bool | `true` |
+| `system.showDockIcon` | bool（界面入口已移除，仍影响重开窗口时的激活策略） | `true` |
 | `system.agentEditsEnabled` | bool | `false` |
 | `system.mcpHttpEnabled` | bool | `false` |
 | `system.testToolsEnabled` | bool | `false` |
@@ -451,36 +457,24 @@ decisions/providers-multi-model.md）。模型无独立身份，只是附在 pro
 | `chat.memory` | string（全局聊天记忆，自由文本） | `""` |
 | `chat.editMode` | string（`readonly` \| `edits`） | `"readonly"` |
 
-`providers.routing` 的链条目是**「供应商 + 模型」对** `{providerId, model}`：同一 provider
-（同 endpoint、同 key）的不同模型可分别排进链、独立排序与回退，分析流水线按具体模型走
-（decisions/providers-multi-model.md）。两种旧形状在**读取时**折叠，均无需 SQL 迁移：
-`{"primary","secondary"}` → `[{primary,""}, {secondary,""}?]`；裸字符串数组 `["id", …]` →
-`[{id,""}, …]`。空 `model` 解析为该 provider 的首个模型，与迁移后 `models=[旧model]` 行为等价。
-会话级 provider 选择不在设置里：它存在 `chat_conversations.provider_id` 列
-（decisions/chat-session-model）。
+`providers.routing` 的两种旧形状（`{"primary","secondary"}` 与裸字符串数组）在**读取时**折叠为
+「供应商 + 模型」对，无需 SQL 迁移（[决策](decisions/providers-multi-model.md)）。会话级 provider 选择
+存在 `chat_conversations.provider_id`，不在设置里。
 
-`chat.memory` 是用户自定义的全局聊天指令（类似 CLAUDE.md），非空时注入每个会话的系统
-提示尾部；`chat.editMode` 是 chat 沙箱门禁
-（[05 §5.12](05-interface-contract.md#512-chat应用内对话式-agent)），
-两键均已随各自切片落盘。
-
-模型生成的卡片标题与摘要、chat 回复所用的语言**跟随界面语言** `appearance.language`，
-没有独立设置。
-
-曾有的 `llm.outputLanguage`（模型输出语言）已于 2026-10-03 移除，改为直接跟随界面语言。
-曾有的 `llm.recognitionEnhancementEnabled`（识别图片切片）从未接入分析流水线，已于
-2026-10-02 移除。旧库中残留的这两行不迁移删除：读取时按未知键忽略，不影响快照与默认值。
+`chat.memory` 非空时注入每个会话的系统提示尾部；`chat.editMode` 是 chat 沙箱门禁
+（[05 §5.12](05-interface-contract.md#512-chat应用内对话式-agent)）。
+模型生成内容的语言**跟随界面语言** `appearance.language`，没有独立设置。
+读取时未知键被忽略，不影响快照与默认值，因此已移除的旧键不做迁移删除。
 
 ## 3.4 帧与分段
 
-像素**不进入 SQLite BLOB**。macOS 每次离散捕获直接追加当前 HEVC / MP4 帧段；Windows
-按运行时探测选择 HEVC / H.264 的 MP4 段或单帧 JPEG 段。Go 通过 pending 意图提交
-`screenshots`，按 `(segment_path, frame_index)` 寻址；活跃 MP4 段在收尾前不交给分析读取。
-旧 `recordings/staging/` JPEG 保留兼容读路径，不执行一次性转码。现行编码与恢复边界见
-[HEVC 分段决策](decisions/recording-frame-segments-hevc.md)及
-[Windows 编码决策](decisions/recording-windows-segment-codec.md)；
-[图片存储决策](decisions/recording-image-storage.md)保留公共所有权约束及已被取代的 staging 方案。
-分段必须满足以下要求（Windows 单帧 JPEG 段只有 `frame_index=0`）：
+像素**不进入 SQLite BLOB**，只写入分段文件，按 `(segment_path, frame_index)` 寻址；活跃段在收尾前
+不交给分析读取。各平台编码按运行时探测降级：macOS 为 HEVC / MP4，Windows 为 HEVC → H.264 → 单帧 JPEG，
+Linux 为 VAAPI HEVC → VAAPI H.264 → libx264 → 单帧 JPEG。旧 `recordings/staging/` JPEG 保留兼容读路径，
+不做一次性转码。决策见 [帧存储](decisions/recording-frame-segments-hevc.md)、
+[Windows 编码](decisions/recording-windows-segment-codec.md)与 [Linux 编码](decisions/recording-linux-segment-codec.md)。
+
+分段必须满足以下要求（单帧 JPEG 段只有 `frame_index=0`）：
 
 | # | 要求 | 原因 |
 |---|------|------|
@@ -494,10 +488,22 @@ decisions/providers-multi-model.md）。模型无独立身份，只是附在 pro
 
 1. **绝不删除活跃分段。** MP4 从 Begin 注册到原生收尾后的 AmortizeSegment 成功一直受 Store
    保护；逐帧 Commit 不释放。清理与注册 / 释放互斥，孤儿扫描也遵守该集合；重启先 Reconcile。
-2. `screenshots.file_size` 是分段总大小**均摊**到该分段每一行的值。要得到实际磁盘占用，
-   必须逐行求和；把某一行的值当成单帧大小是错的。
-3. 启动时必须执行一次对账：恢复已登记的 staging/pending；探测已发布但尚未结构化提交的
-   building segment；完成中断的 deleting；陌生文件只隔离和诊断，绝不自动信任或发送。
+2. 收尾后将分段总字节均摊到 `screenshots.file_size`。有效行的和用于统计录制占用，
+   软删除减少的是逻辑字节，文件删除成功后才可能回收物理空间。
+3. 捕获所有者在录制目录可用时执行[启动对账](04-data-flow.md#416-崩溃恢复)。检查 MP4 的 `moov`
+   可识别未收尾段，不能证明媒体可解码。无数据库引用的文件不进入分析，交由孤儿清扫按年龄处理。
+
+### 清理
+
+用 `SELECT COALESCE(SUM(file_size), 0) FROM screenshots WHERE is_deleted = 0` 计量有效帧占用。严格超过 `storage.recordingsLimitBytes` 才开始一轮，
+清到上限减去 `min(1 GiB, 上限 / 2)`，规则与取舍见[回落空间决策](decisions/data-recording-cleanup-headroom.md)：
+
+1. 按最旧优先选整段，排除 pending / blocked、活跃、未收尾及被分析批次租用的分段；
+2. 每批最多 32 段或 64 MiB（单个超大段独占一批），批间释放录制锁并等待 100 ms；
+3. 短事务内复查保护条件并软删除对应 `screenshots` 行，提交后在事务外删除文件；
+4. 删除失败的文件由后续孤儿清扫复查引用、身份与年龄后重试。
+
+时间线卡片与 observations 不删除：用户仍能看到那段时间做了什么，只是没有帧可看。
 
 ## 3.5 时钟串派生
 
@@ -514,19 +520,17 @@ resolveClock(h, m):
 
 startTs = resolveClock(startHour, startMinute)
 endTs   = resolveClock(endHour,   endMinute)
-if endTs <= startTs: skip card                  // 退化输出，见要点 2
+if endTs <= startTs or endTs - startTs > 14400: skip card
 day     = 由 startTs 按凌晨 4 点边界得出
 ```
 
-四个各自独立的要点，缺一不可：
+派生和校验时须同时满足以下条件。
 
-1. **在前后共三天中选最近的候选。** 临近午夜时把 `"11:50 PM"` 直接解析到 anchor 当日
-   是错的；±1 天候选修正这一点。真正的跨午夜卡（如 `"11:50 PM"`~`"12:10 AM"`）经此选择
-   后 start 落在前一天、end 落在当日，`endTs` 自然晚于 `startTs`，无需再加一天。
-2. **解析后 `end <= start` 属退化输出，不是跨午夜。** 三天候选已把合法跨午夜分到相邻两天；
-   仍然反转（如 `4:30pm`~`4:29pm`）只可能是模型错误。此时**不得**给 `endTs` 加一天——那会
-   持久化一张约 24h 的怪卡。校验层（`resolveCardSpans`）将其作为校正提示反馈给模型重试，
-   存储层（`ReplaceCardsInRange`）把它计入 `SkippedCards`，一律不落库。
+1. **在前后共三天中选最近的候选。** 跨午夜时，`11:50 PM` 和 `12:10 AM` 可落到相邻两日。
+   按实际时间差选最近值，等距时保留按日期顺序先遇到的候选。
+2. **解析后 `end <= start` 或跨度超过 4 小时均拒绝**。不得给反转区间的结束时间盲加一天，
+   否则 `4:30pm` 到 `4:29pm` 会被误存为接近 24 小时的卡片。生成阶段校验不通过可请求校正，
+   存储层将无效项计入 `SkippedCards` 并跳过。
 3. **`day` 用凌晨 4 点边界算**，不是日历日期。
 4. 全过程依赖宿主时区，必须在 DST 切换和非整点偏移时区中验证——这是基于属性的测试的
    首要候选（[08 §8.3](08-testing-strategy.md#83-行为测试)）。
@@ -545,11 +549,9 @@ WHERE ((start_ts < :to AND end_ts > :from) OR (start_ts >= :from AND start_ts < 
 自动批次、重试、整日重分析与空闲短路调用 `ReplaceGeneratedCardsInRange`：编辑标记为 1、
 仍有审阅或评分的卡片保留原 ID、完整时间范围与内容，人工删除的时间范围同样被保护；
 模型输出先扣除这些范围再插入，结构化时间信息随新片段裁剪。保护判定与改写在同一事务内，
-覆盖生成期间发生的人工写入。v23 将旧的存活卡片全部标为受保护，不用不可靠的时间戳推测
-编辑来源；旧软删除行不标记，迁移前人工删除无法可靠识别。详情见
-[人工输入保留决策](decisions/timeline-human-card-preservation.md)。
+覆盖生成期间发生的人工写入。详情见[人工输入保留决策](decisions/timeline-human-card-preservation.md)。
 
-`MergeCards` 是显式人工写入：单事务软删除指定来源并插入受保护的新行，不新增迁移。
+`MergeCards` 是显式人工写入：单事务软删除指定来源并插入受保护的新行。
 时间取已存 Unix 秒，拒绝空隙、超过 4 小时、内置分类或覆盖未选中卡片。来源的原文、完整
 metadata、视频和反馈保持在旧行，新行不继承评分 / 审阅或视频路径；显示证据与来源 ID
 保存在新 metadata。字段和串行化契约见 [05 §5.9.2](05-interface-contract.md#592-agent-bridge写入通道)。
@@ -561,32 +563,24 @@ metadata、视频和反馈保持在旧行，新行不继承评分 / 审阅或视
 删除整张重叠卡之前，改写所有权必须覆盖该卡完整的 `[start_ts, end_ts)`。卡片若只与改写窗口
 部分重叠，而生成结果没有把所有权扩到它的完整起止，事务必须以约束错误回滚，保留原卡；不得
 整张软删除后只重建交集，造成窗口外前缀或后缀无声消失。分析重处理遇到横跨批次起点的旧卡时，
-必须以旧卡 start 作为生成、校验和 `ReplaceCardsInRange` 共同的 `rewriteStart`。
+从旧卡起点确定 `rewriteStart`，保留跨界前缀。
 
-融合本身受确定性闸门约束（[04 §4.3.4](04-data-flow.md#434-提示词与输出解析)）：
-只有当将被吸收的前卡分类全部与输出卡一致时，融合才把改写范围扩展到前卡 start；
-分类不一致时前卡不属于融合对象，改写范围保持批次窗口，输出卡 start 被夹紧回窗口起点。
-**横跨批次起点的那张前卡例外**：批次的证据本身就与它重叠，只替换交集会删掉它的前缀，
-因此它的 start 无条件成为 `rewriteStart`。闸门算出的 `ownedFrom` 同时是校正提示、
-`validateCards` 与 `ReplaceCardsInRange` 的左边界——三者不一致会让被拒的融合在三次校正后
-仍以整批失败告终。
+[普通模型融合](04-data-flow.md#434-提示词与输出解析)按输出中向前扩展的分类集合检查前卡，`System` 豁免。
+分类不匹配时将输出起点夹紧回窗口。跨越批次起点的卡片按上面的完整所有权规则处理。
+[短卡折叠](decisions/timeline-short-single-card-merge.md)另按时长和间隔判断，可以跨分类。折叠已提交前驱时，
+最终写入左边界前移到前驱起点，写前仍需校验预留范围。自动改写保留人工区间，显式单卡重新生成可能连带替换前驱。
 
-**解析失败不得静默丢弃。** `ReplaceCardsInRange` 返回 `ReplaceResult.SkippedCards`，
-调用方必须消费并计入诊断指标（[05 §5.5.2](05-interface-contract.md#552-dto-目录) 的
-`DiagnosticsDTO.SkippedCardsToday`）。
+**解析失败不得静默丢弃。** 两种改写均返回 `ReplaceResult.SkippedCards`。存储层在事务成功后将跳过数计入诊断，
+调用方处理结果时避免重复累计。现有字段 [`skippedCardsToday`](05-interface-contract.md#552-dto-目录) 实际按进程累计。
 
 ## 3.6 维护任务
 
-| 任务 | 周期 | 状态 | 说明 |
-|------|------|------|------|
-| WAL checkpoint | 300 秒 | ★ 已实现 | `PASSIVE`：不阻塞读写，宁可 WAL 大一会儿也不要卡住一次捕获写入 |
-| 数据库备份 | 启动后 1 小时，之后每 24 小时 | ★ 已实现 | `VACUUM INTO`（不是文件复制，避免撕裂的 WAL），保留最近 **7** 份（[决策](decisions/data-backup-retention.md)） |
-| 录制清理 | 启动 1 小时，之后每小时 | ★ 已实现（分段粒度、双阈值分批） | 严格超限后清到上限减去 `min(1 GiB, 上限 / 2)`；每批最多 32 段或 64 MiB（单个超大段独占一批），批间释放录制锁等待 100 ms。清理以完整分段为单位（按 segment_path 聚合软删除 screenshots 行后物理删除段文件），保留未收尾 pending 段与活跃批次租用段，时间线卡片保留。见[HEVC分段落盘决策](decisions/recording-frame-segments-hevc.md)与[图片存储决策](decisions/recording-image-storage.md#6-清理流程) |
-| `llm_calls` 元数据留存 | 待定 | 写入已实现（analysis 与 chat）；清理未实现 | 只含 attempt 元数据，不含正文 |
+| 任务 | 周期 | 说明 |
+|------|------|------|
+| WAL checkpoint | 300 秒 | `PASSIVE`：不阻塞读写，宁可 WAL 大一会儿也不要卡住一次捕获写入 |
+| 数据库备份 | 启动后 1 小时，之后每 24 小时 | `VACUUM INTO`，保留最近 **7** 份（[决策](decisions/data-backup-retention.md)） |
+| 录制清理 | 启动后 1 小时，之后每小时 | 规则见 [§3.4](#34-帧与分段) |
+| `llm_calls` 与卡片留存 | 未实现 | 上限待定（[09 §9.8](09-roadmap.md#98-待定设计清单) #15） |
 
-维护循环由 app 生命周期持有（`storage.Maintainer`），`ctx` 取消即退出，不存在全局单例。
-只读实例照常跑循环，它的写操作被存储层拒绝——第二个实例是预期状态，不是故障。
-
-清理规则：**从不删除 pending / blocked 捕获、活跃或被分析租用的分段**；事务内复查保护并软删除对应 `screenshots` 行，
-提交后在事务外删除完整文件。未成功删除的文件由后续孤儿清扫复查引用、身份与年龄后重试；对应卡片保留
-（用户仍能看到那段时间做了什么，只是没有帧可看）。
+维护循环由 app 生命周期持有（`storage.Maintainer`），`ctx` 取消即退出。
+仅持有数据库写入权的实例启动维护循环。捕获对账与分析还要求持有捕获所有者锁。

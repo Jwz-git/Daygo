@@ -91,7 +91,7 @@ Grab the installer for your platform from the [latest GitHub Release](https://gi
 | Windows | Windows 11 24H2+ (build 26100+), `amd64` / `arm64` | `Daygo-<version>-amd64-installer.exe` / `Daygo-<version>-arm64-installer.exe` |
 | Linux | Ubuntu 24.04, `amd64` / `arm64` | `Daygo-<version>-ubuntu-24.04-amd64.deb` / `Daygo-<version>-ubuntu-24.04-arm64.deb` |
 
-The release workflow builds the packages listed below. Existing releases may use older filenames or provide fewer architectures. Source code on `test` may be ahead of published releases — see the [module status table](../docs/09-roadmap.md#91-模块总表) for implementation status and [delivery](../docs/modules/delivery.md) for signing, notarization, and installation records.
+Source code on `test` may be ahead of published releases — see the [module status table](../docs/09-roadmap.md#91-模块总表) for implementation status and [delivery](../docs/modules/delivery.md) for signing, notarization, and installation records.
 
 ---
 
@@ -109,8 +109,9 @@ The release workflow builds the packages listed below. Existing releases may use
 ## Privacy and security
 
 - **Local-first storage**: Screenshot segments, timelines, journals, plans, settings, and the SQLite database stay on your device. Daygo has no first-party backend, account system, or cloud sync.
-- **You control where data goes**: Screen data leaves your machine only for an AI provider you explicitly configure. With a compatible local model, analysis stays entirely on-device; third-party providers are governed by their own privacy policies.
-- **Two-layer app privacy**: Blocked apps are excluded from captures, and whenever a blocked app is in the foreground, Daygo saves only a redacted placeholder frame. Both layers remain active together.
+- **AI analysis.** Daygo sends screen content only to AI providers you explicitly configure. A compatible local model can run the analysis on your device. Gemini may receive a complete original MP4 segment (up to 8 MiB per request) when it qualifies. Otherwise, Daygo sends screenshots. Each external provider’s privacy policy applies.
+- **Website icons.** Even with a local model, loading timeline icons may send a site’s hostname to the site itself, Google S2 and icon.horse. Icon requests contain no screenshots or browsing paths.
+- **Blocked apps.** Where window exclusion is available, Daygo excludes blocked apps from screenshots and saves only a redacted placeholder when one is in the foreground. With a nonempty blocklist, Windows refuses capture on builds below 26100 or if the helper is missing. On Linux (GNOME 46), Daygo saves a placeholder if the foreground app matches the list and refuses capture otherwise.
 - **Write-only system credentials**: API keys and ChatGPT OAuth credentials live exclusively in system credential storage (macOS Keychain / Windows Credential Manager / Linux Secret Service). The UI and binding layer never read credential secrets back, and secrets never enter SQLite, `localStorage`, or error messages.
 
 Capture uses **discrete screenshots** rather than a continuous screen-recording stream. Analytics and crash reporting are off by default (reporting consumers are not implemented). Uninstalling preserves your data and credentials. See [Privacy and security](../docs/07-privacy-security.md) for full boundaries.

@@ -14,21 +14,20 @@
 
 ## 当前状态与证据
 
-实现进度：**部分实现**。“用户确认”指截至 2026-12-16 的用户确认验收（无逐项记录，见
-[09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)）。
+实现进度：**部分实现**。用户确认范围见 [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)，未附逐项运行记录。
 
 | 能力 | 当前实现 | 验证与未验证边界 |
 |---|---|---|
-| 每日页面 | [`DailyView.vue`](../../frontend/src/views/Daily/DailyView.vue) + [集中式 store](../../frontend/src/stores/daily.ts) + [API wrapper](../../frontend/src/api/daily.ts)：按后端 `dayStartTs` / `dayEndTs` 与卡片时间戳呈现 15 分钟工作流、派生指标和只读日报，区分整页不可用与仅日报失败；工作流格子随卡片宽度伸缩（步长 20–38px）；隐藏窗口期间合并失效，恢复时受影响的绑定各读一次；开发时由 Vite 提供[匿名样例](../../frontend/dev-fixtures/daily.json) | 用户确认；11-21 隐藏期合并未在已安装 WebView 验证 |
-| 日记 | v5 `journal_entries`，`GetJournalDay` / `SaveJournalDay` 与 `journal:updated`；写后等事件重拉；v19 移除从未生成的日记 AI summary | 用户确认 |
-| 日报 | v13 `daily_standup_entries`；`GetDailyRecap` / `SaveDailyRecap`；`GenerateDailyRecap(standupDay)` 按日历日读取活动卡片（排除 System / Idle）经 provider 链生成结构化站会三段，写入后发 `recap:updated`；错误映射：无 provider → `provider_not_configured`，模型 / Schema 失败 → `provider_failed`，只读 → `not_capture_owner` | 用户确认。生成成功不证明摘要事实准确（AUD-08） |
-| 后台补生成 | 写入实例启动时及每小时扫描：已结束且缺失的日补生成且绝不覆盖；今天在缺失或 `generated_at` 早于 4 小时时（重）生成；用索引查询直接跳过空白日，手动与后台共用同一活动过滤；无 provider 静默等待，连续失败中止本轮 | 用户确认；11-21 跳过空白日只有匿名 SQLite 夹具 |
-| 目标 | 时间线检查器的当日目标默认收起为进度条（专注按目标分类逐段填充，分心额度随已用收缩），未设目标时按默认计划预填（非 Distraction 用户分类为专注 4.5 小时、Distraction 为分心 2 小时）；12-02 起 macOS 状态栏按同一分类规则汇总并按 4 点逻辑日裁剪 | 用户确认；状态栏部分随 12-02 面板验证，经 12-16 用户确认 |
-| 日记提醒 | Go 拥有全部设置与重复调度（`internal/app/journal_reminder.go`），按本地墙钟排下一次（DST 安全），过点顺延、幂等、关闭即取消，启动时取消一次前进程遗留提醒；文案经 `NativeUiLabelsDTO` 下发；保存开关 / 时刻或切换语言立即唤醒对账；UI 按 `notifications` 能力禁用不可用的开关并说明，不改写已有偏好 | 用户确认 |
-| 原生通知 | macOS `UNUserNotificationCenter`；Windows C++/WinRT toast 编入 `daygo_windows_native.dll`，按应用目录绝对路径加载，初始化当前用户 AUMID / COM 身份，支持立即显示、未来排程、同 ID 替换与取消，错误只含状态 / HRESULT；卸载只清理执行用户的通知注册；无 cgo 或无应用 bundle 时返回 `ErrCapabilityUnavailable` | 两平台真实授权、投递、重启 / 升级与休眠行为于 10-13 用户确认；Windows CI 在提权 runner 上跳过注册 / 权限 / 系统排程 |
+| 每日页面 | [`DailyView.vue`](../../frontend/src/views/Daily/DailyView.vue) + [集中式 store](../../frontend/src/stores/daily.ts) + [API wrapper](../../frontend/src/api/daily.ts)：按后端 `dayStartTs` / `dayEndTs` 与卡片时间戳呈现 15 分钟工作流、派生指标和只读日报，区分整页不可用与仅日报失败；工作流格子随卡片宽度伸缩（步长 20–38px）；隐藏窗口期间合并失效，恢复时受影响的绑定各读一次；开发时由 Vite 提供[匿名样例](../../frontend/dev-fixtures/daily.json) | 用户确认。隐藏期事件合并未在安装版 WebView 验证 |
+| 日记 | `journal_entries`，`GetJournalDay` / `SaveJournalDay` 与 `journal:updated`；写后等事件重拉；没有 AI summary | 用户确认 |
+| 日报 | `daily_standup_entries`；`GetDailyRecap` / `SaveDailyRecap`；`GenerateDailyRecap(standupDay)` 按日历日读取活动卡片（排除 System / Idle）经 provider 链生成结构化站会三段，写入后发 `recap:updated`；错误映射：无 provider → `provider_not_configured`，模型 / Schema 失败 → `provider_failed`，只读 → `not_capture_owner` | 用户确认。生成成功不证明摘要事实准确（AUD-08） |
+| 后台补生成 | 写入实例启动时及每小时扫描：已结束且缺失的日补生成且绝不覆盖；今天在缺失或 `generated_at` 早于 4 小时时（重）生成；用索引查询直接跳过空白日，手动与后台共用同一活动过滤；无 provider 静默等待，连续失败中止本轮 | 匿名 SQLite 夹具；用户确认 |
+| 目标 | 时间线检查器的当日目标默认收起为进度条（专注按目标分类逐段填充，分心额度随已用收缩），未设目标时按默认计划预填（非 Distraction 用户分类为专注 4.5 小时、Distraction 为分心 2 小时）；macOS 状态栏按同一分类规则汇总并按 4 点逻辑日裁剪 | 用户确认 |
+| 日记提醒 | Go 拥有全部设置与重复调度（`internal/app/journal_reminder.go`），启动时和每 5 分钟按本地墙钟对账，当前时刻达到或超过设定值就排次日。关闭时取消，若启动时已关闭则取消前进程留下的提醒；文案经 `NativeUiLabelsDTO` 下发；保存开关 / 时刻或切换语言立即唤醒对账；UI 按 `notifications` 能力禁用不可用的开关并说明，不改写已有偏好 | 用户确认 |
+| 原生通知 | macOS `UNUserNotificationCenter`；Windows C++/WinRT toast 编入 `daygo_windows_native.dll`，按应用目录绝对路径加载，初始化当前用户 AUMID / COM 身份，支持立即显示、未来排程、同 ID 替换与取消，错误只含状态 / HRESULT；卸载只清理执行用户的通知注册；macOS 无 cgo 或无应用 bundle 时投递不可用，Windows 缺 DLL 或提权运行时不提供通知能力 | 用户确认（两平台真实授权、投递、重启 / 升级与休眠）；Windows CI 在提权 runner 上跳过注册 / 权限 / 系统排程 |
 | Token 用量图 | 只读 `GetTokenUsage`，日报末尾（日记面板之后）显示折线 / 柱状 / 扇形；每日按 4 点逻辑日分小时，统计全部已记录调用（含重试与测试），输入含缓存，未报告用量单独提示；悬停显示整桶明细；仅在 `llm.showTokenUsage` 开启时渲染（默认关）；时区经 `timeutil.ZoneName`，前端拒绝 `Local` / 畸形时区时回退本机时区 | 用户确认 |
 
-**未实现**：录制后即时生成日报；通知点击唤回窗口（2026-11-30 用户决定两者暂缓，AUD-07）。
+**未实现**：录制后即时生成日报；通知点击唤回窗口（用户决定两者暂缓，AUD-07）。
 新增入口须先补 05 契约与双侧夹具。
 
 ## 能力与跨层职责
@@ -68,8 +67,6 @@ repository 位于 internal/storage。notifications 设置、日记 / 目标表�
 关闭提醒后等下一次对账取消，再撤销相应切片。
 
 ## 验证记录
-
-只保留仍有效的关键证据；单次运行的命令输出见对应提交说明。
 
 - **提醒调度**：`internal/app/journal_reminder_test.go` 覆盖默认关闭、排下一次、过点顺延、幂等、改时刻 / 文案重排、
   关闭取消、只读空操作、平台失败重试、能力不可用跳过、DST 与半小时时区；循环并发用

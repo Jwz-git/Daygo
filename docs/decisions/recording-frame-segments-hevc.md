@@ -1,104 +1,67 @@
-# recording 帧分段落盘：Dayflow 式 HEVC 帧段（已冻结）
+# recording 帧存储：像素与数据库分离，HEVC 分段直接追加
 
-> **状态：已决定（编码决策冻结，2026-09-16）。** 本文冻结 03 §3.4 与
-> `recording-image-storage.md` 中悬置的"分段容器与编码格式"：录制端每帧直接以
-> 硬件编码追加进 HEVC 段文件，不再经过逐帧 JPEG staging。参数与读写语义照搬
-> Dayflow 的 `FrameStore`（本仓库收到的参考实现），实现按 §5 的切片推进。
+> **状态：已决定并实现。** 2026-09-16 确定像素与数据库分离，macOS 采用直接追加 HEVC 的方案。
+> 本文合并原图片存储决策，保留 staging 的取舍与旧文件兼容约定。Windows 与 Linux 的编码探测及降级分别见
+> [Windows 分段编码](recording-windows-segment-codec.md)和 [Linux 分段编码](recording-linux-segment-codec.md)；
+> 实现与验证现状见 [recording 执行册](../modules/recording.md)。
 
 ## 1. 决策
 
-1. **捕获的每一帧在捕获时刻直接追加进当前 HEVC 段文件**，不再写逐帧 JPEG staging。
-   编码走 VideoToolbox / `AVAssetWriter`（硬件编码器），容器 MP4。
-2. **段参数（对齐 Dayflow `FrameStore`）**：
-   - 编码质量 `0.55`（实测保留小号 UI 文字可读性的最低档）；
-   - 关键帧间隔 **30 帧**（随机访问最多回退 30 帧，兼顾文件大小）；
-   - 段滚动条件：**600 帧或 600 秒**（先到者），分辨率变化立即滚动；
-   - 每帧 presentationTime = 段内序号（1fps 压缩时间线），真实时刻在 `screenshots`
-     行的 `captured_at`，两者不混用；
-   - 帧尺寸变化（接显示器 / 分辨率切换）→ 关闭当前段、开新段。
-3. **寻址不变**：`screenshots (segment_path, frame_index)`；`pending_captures`
-   增加 `frame_index`（迁移 v15），`relative_path` 语义变为相对段文件路径。
-4. **读路径**：`Media.DecodeFrame(s)` 经原生桥按段 + 帧号解码（`AVAssetReader`
-   逐段 reader + LRU 缓存约 4 个段），`VTCreateCGImageFromCVPixelBuffer` 转
-   CGImage，支持 `maxPixelSize` 缩略图；**旧 JPEG staging 行走 legacy 直读**，
-   新旧行共存直到旧文件被清理。
-5. **活跃段不可读**：正在写入的段必须先收尾才能解码——与既有契约
-   "未收尾的分段可能完全不可读"一致；推送/分析只引用已收尾段。
-6. **清理规则不变**：以完整段为单位，绝不删除活跃段（DB-9 与
-   `recording-image-storage.md` §1.4 全部保持）。
+1. **像素不写入 SQLite BLOB。** SQLite 只存结构化事实、相对 `recordings/` 的路径、帧序号与生命周期状态。
+   读取和删除前必须由 Go 把相对路径解析到固定 root，并确认结果仍在 root 内。
+2. **直接追加**。macOS 通过 VideoToolbox / `AVAssetWriter` 将离散截图写入 HEVC MP4。
+3. **macOS 段参数**：
+   - 编码质量 `0.55`，最大关键帧间隔设为 30 帧。未测量随机读取实际解码的帧数；
+   - 追加下一帧时，若已有 600 帧、距建段达到 600 秒或尺寸变化，先收尾再开新段。没有独立的 600 秒计时器；
+   - presentationTime = 段内序号（1 fps 压缩时间线），真实时刻只在 `screenshots.captured_at`，两者不混用。
+4. **寻址**。分段捕获成功后，Go 用返回的 `(segment_path, frame_index)` 登记 `pending_captures`，再提交到 `screenshots`。
+   没有 `recording_segments` 表，段生命周期由路径、pending、截图行与分析租用共同表达。
+5. **读路径**。`Media.DecodeFrame(s)` 按段和帧号读取，兼容旧 JPEG。macOS 的 [`SegmentReader`](../../native/darwin/Sources/SegmentReader.swift)
+   按最近使用时间缓存至多四组资源和视频轨道，每帧新建 `AVAssetReader`，用 `maxPixelSize` 限制缩略图尺寸。
+   [批量接口](../../internal/platform/darwin/media.go)逐项调用单帧读取。
+6. **活跃段不可读**：未收尾的段可能完全不可读，分析与媒体读取只引用已收尾段。
+7. **清理以完整段为单位**。保留活跃段、有 `pending` / `blocked` 捕获意图的段，以及被 `pending` / `processing` 分析批次引用的段。
+   阈值与分批见[回落空间决策](data-recording-cleanup-headroom.md)，步骤见 [03 §3.4](../03-data-model.md#34-帧与分段)。
+8. **转录输入**。截图路径先采样再解码，每张 ≤ 5 MiB，每请求图片合计 ≤ 20 MiB。当前路由为 Gemini 时，
+   可在请求中内联一个已收尾、整段样本均属于本批且通过校验的原始 MP4（≤ 8 MiB），不合格则回退截图。
+   [视频决策](providers-gemini-video.md)规定完整性和回退规则。两条路径均不传本地路径、不创建持久 zip、不记录请求正文或媒体。
 
-## 2. 依据（磁盘账）
+## 2. 依据
 
-历史记录给出的 JPEG 基线为 2,584 张 1080p 约 1.0 GB（约 390 KB/张）；本轮未重新取得该批素材，
-不能把它当作 Linux 新实现的实测结果。若假设 HEVC 平均 20–60 KB/帧，按十进制单位计算，
-2,584 帧应约为 **51.7–155.0 MB**；原文的 30–80 MB 与该假设不一致，撤回由此得出的固定 10–30 倍结论。
-默认 10 秒间隔、8 小时约 2,880 帧，在同一假设下约为 57.6–172.8 MB，仅是条件估算。
+**像素与数据库分离**：截图体积大、写入频繁且写后不变。放进 SQLite 会放大 WAL、checkpoint 与 `VACUUM INTO` 备份，
+让像素写入争用唯一 writer，把一次损坏的影响扩大到全部像素，清理后还要额外 vacuum 才能归还空间，
+而发送 Provider 时仍须读回内存。因此数据库备份只覆盖结构化数据，像素留存由段清理单独负责。
 
-相邻截图的重复内容是采用帧间编码的理由；硬件编码并不能单独证明录制 CPU 开销可忽略。
-实际体积、文字可读性、CPU 与内存须在同一素材、尺寸和可接受画质下对照。
-Linux 的匿名 libx264 实测与限制见 [Linux 分段编码决策](recording-linux-segment-codec.md#量化证据与对外口径)，
-不能用 macOS 的质量参数或估算替代 Linux 验收。
-
-LLM 发送路径不受影响：仍按 `recording-image-storage.md` §1.5，先选帧引用，
-`DecodeFrames` 解出内存图片再编码上传；HEVC 解码侧同样省磁盘但不省发送
-前的解码步骤。
+**帧间编码**：相邻截图高度重复。历史 JPEG 基线为 2,584 张 1080p 约 1.0 GB（约 390 KB/张），素材未重新取得。
+若假设 HEVC 平均 20–60 KB/帧，同等帧数约 51.7–155.0 MB；这只是条件估算，不承诺固定倍数，
+曾由此得出的「10–30 倍」结论已撤回。硬件编码也不能单独证明录制 CPU 开销可忽略。
+Linux 的匿名实测与限制见[量化证据与对外口径](recording-linux-segment-codec.md#量化证据与对外口径)，不与 macOS 参数互相替代。
 
 ## 3. 否决的备选
 
-- **维持逐帧 JPEG staging**：无法利用相邻截图的时序冗余；改为分段以降低重复存储，收益取决于画面与编码参数，不承诺固定倍数。
-- **卡片级 timelapse MP4（Dayflow 的 `generateVideoFromScreenshots`）**：
-  它解决的是"给用户回放/给 Gemini 喂视频"，不是录制态磁盘效率；作为后续
-  可选项挂在 `Media.EncodeVideo`（06 §6.2），不在本决策范围。
-- **批后构建分段（原 `recording-image-storage.md` 倾向）**：先写 JPEG 再
-  合段需要两遍 IO 且 staging 窗口内崩溃丢帧；直接追加段消除 staging 层。
+- **逐帧 JPEG staging 作为长期格式**：无法利用相邻截图的时序冗余。
+- **先写 JPEG、批后构建分段**。独立落盘的单帧使崩溃恢复更确定，代价是编码前额外占用一份空间、重复读写和清理。
+  直接追加省去中间副本，代价是进程中断时可能丢失整个未收尾段。
+- **按卡片合成 timelapse**。这属于回放或导出需求。Gemini 直接读取合格原段，不依赖 `Media.EncodeVideo`。
 
 ## 4. 兼容与迁移
 
-- 旧 JPEG staging 行（`frame_index = 0` 的旧行）读路径走 legacy 直读，
-  写路径切新段后由既有清理策略逐步消化旧文件；不做一次性转码。
-- `pending_captures` 迁移（v15）加 `frame_index INTEGER NOT NULL DEFAULT 0`；
-  迁移测试沿用 DB-2 夹具链（`gen.go` 增加 v14→v15 前态夹具）。
-- `screenshots.file_size` 分段均摊修复（v16）：对历史库中的多帧 MP4 分段执行
-  `file_size = MAX(file_size) / count` 均摊更新，避免每帧累加导致统计虚高；
-  录制端追加帧写入 delta 并在分段滚动与暂停收尾时自动执行 `AmortizeSegment`。
-- 崩溃恢复：段文件未收尾即崩溃 → 该段未收尾帧丢弃（与现契约一致），
-  pending 意图照常 Reconcile 失败 abandoning。
+- 旧 JPEG 行不做一次性转码，由既有清理策略逐步消化。
+- v15 为 `pending_captures` 增加 `frame_index`；v16 对历史多帧 MP4 段执行 `file_size` 均摊。
+  录制端追加帧时写入增量，段滚动与收尾时由 `AmortizeSegment` 均摊。
+- 进程中断后，`Reconcile` 用 `moov` 检查 MP4 是否收尾，不逐段解码。可恢复范围见 [04 §4.1.6](../04-data-flow.md#416-崩溃恢复)。
 
-## 5. 实现切片
+## 5. 平台差异
 
-| 切片 | 内容 | 验收 |
-|---|---|---|
-| A 原生段存储 | Swift `SegmentWriter`/`SegmentReader`（AVAssetWriter/Reader + 像素池 + LRU），cgo 桥 `dg_frame_append` / `dg_frame_decode` | ★ 已实现：原生 smoke（追加/解码往返、段滚动与 legacy 读通过） |
-| B Go 侧接入 | darwin Capture 返回 (段相对路径, 帧号)；recorder 意图与 `screenshots` 行携带；pending v15 迁移 + 夹具 | ★ 已实现：DB-2 v14→v15 迁移夹具与 IT-13 未回归 |
-| C 媒体读 | darwin `platform.Media` 实现经桥解码（含 `maxPixelSize`），替换 `/media/frame` handler 与流水线源；legacy JPEG 回退 | ★ 已实现：app 资源 handler 与 analysis 流水线接入 Media 端口 |
-| D 清理与门禁 | 清理按段删除（活跃段豁免）；G-host 观察磁盘曲线 | ★ 已实现：按 segment_path 聚合整段删除与 moov atom 对账 |
+各平台共用 `(segment_path, frame_index)` 寻址。MP4 的 1 fps 表示帧序号，降级为单帧 JPEG 时索引固定为 0。
 
-C 在此之前继续用 `mediafile`（JPEG 直读）作为过渡实现，切片 C 落地后
-`mediafile` 保留为非 darwin 平台的兜底实现。
+- **Windows**：DXGI / WGC 单帧经同一隐私路径后交给 Media Foundation Sink Writer；中间 JPEG 只在调用期间存在，
+  成功或失败均删除。HEVC 不是 Windows 必装组件，因此运行时探测并可降级。
+- **Linux**：FFmpeg 子进程编码，按 VAAPI / 软件编码探测并可降级。
+- 编码降级沿用同一隐私判定。适配器拒绝捕获时不写真实画面，各平台的占位和拒绝条件见 [07 §7.2](../07-privacy-security.md#72-捕获侧的两层保护)。
 
-### Windows 对齐
+## 6. 验证边界
 
-Windows 采用同一 MP4/HEVC、600 帧或 600 秒滚动、1 fps presentation time 和
-`(segment_path, frame_index)` 契约，编码/解码使用系统 Media Foundation。Windows Capture
-先复用已经验收的 DXGI/WGC 单帧隐私路径取得像素，再交给 Sink Writer；中间 JPEG 是调用期间的
-临时文件，成功或失败均删除，不进入数据库，也不作为持久 staging。前台命中屏蔽名单时写入
-脱敏占位帧并保持 `blocked` outcome。
-
-该实现不引入 ffmpeg 或新的媒体格式。`platform.Media` 在 Windows 通过 Source Reader 精确读取
-目标帧并经 WIC 返回 JPEG，保留历史单 JPEG 文件兼容。源码已通过 Go 无 cgo 交叉构建和公共门禁；
-Media Foundation 编译、硬件 HEVC 可用性、逐帧随机读取、滚动和资源释放仍必须在 Windows 主机
-运行 `native/windows/build.ps1 -RunSmoke` 及新增分段 smoke 后，才能记为真实通过。
-
-**Windows 的 HEVC 不是必装组件**，缺失时按本文写死的 `MFVideoFormat_HEVC` 会让录制永久停止
-（连续 3 帧失败即回到 `idle`）。因此 Windows 段编码改为运行时探测并支持降级，见
-[Windows 分段编码：探测与降级](recording-windows-segment-codec.md)；该决策不改变本文其余参数
-（600 帧 / 600 秒滚动、1 fps presentation time、`(segment_path, frame_index)` 契约）。
-
-## 6. 验证记录
-
-2026-09-17：切片 A–D 落地并通过门禁与真机 smoke：
-- **切片 A 原生段存储**：Swift `SegmentWriter` 实现 VideoToolbox 硬件 HEVC 编码（quality 0.55、关键帧间隔 30、600 帧/600 秒滚动、分辨率变更滚动、隐私占位帧）；`SegmentReader` 实现 `AVAssetReader` 逐段读与 LRU 缓存、`maxPixelSize` 缩略图下采样，以及 legacy `.jpg`/`.jpeg` 直读回退；`native/darwin/build.sh` 构建 universal 静态库（arm64 + x86_64）；通过 `segment_smoke_test.go` 真实 macOS 像素级往返与段滚动验证。
-- **切片 B Go 接入**：`internal/platform/ports.go` 扩展 `SegmentCloser` 接口；`darwin.Capture` 接入段追加并返回 `(segment_path, frame_index)`；`internal/recorder` 在适配器满足 `SegmentCloser` 时走段存储模式，并在暂停/退出时收尾活跃段；`storage.Captures` 写入 `(segment_path, frame_index)`；`pending_captures` 迁移至 v15（添加 `frame_index` 且联合唯一 `UNIQUE(relative_path, frame_index)`），通过 v14 真实夹具迁移升级测试（`migrate_test.go`）。
-- **切片 C 媒体读**：`internal/platform/darwin` 实现 `platform.Media`；`internal/platform/factory` 提供平台工厂；`internal/app` 的 `/media/frame` 资源处理器与 `internal/analysis` 流水线中的 `mediaFrameSource` 全面接入 `platform.Media` 解码。
-- **切片 D 清理与对账**：`internal/storage/cleanup.go` 改写为按 `segment_path` 整段软删除并物理删除段文件，且安全保护未收尾 pending 段与活跃分析批次租用的分段；`Reconcile` 增加 `hasMoovAtom` 检测未最终化的破损 MP4 并自动放弃；全套存储/清理/崩溃夹具测试全部通过。
-- **构建与门禁**：`CGO_ENABLED=0 go test ./internal/...`、`CGO_ENABLED=0 go build ./...`、`./scripts/gate.sh` 全绿（前端单元测试 50 通过、typecheck 通过、build 通过、check-docs 0 处问题）。
+原生 smoke 覆盖追加 / 解码往返、段滚动、尺寸变化与 legacy 读取；v14→v15 迁移夹具、整段清理与崩溃对账有自动化测试。
+各平台复用 repository 与 recorder 契约测试，替换 Capture / Media 适配器验证追加、对账和整段清理。
+真机磁盘曲线、文字可读性、CPU 与内存须在同一素材和可接受画质下另行对照，macOS 结果不能替代 Windows 或 Linux 验收。

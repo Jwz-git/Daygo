@@ -1,6 +1,7 @@
 # providers Linux 密钥：Secret Service + `secret-tool`
 
-> **状态：访问方式已决定，实现已落盘，真实桌面钥环经用户确认已验收（无逐项记录）。**
+> **状态：已决定并实现。** 自动化证据为命令夹具与 Linux 交叉构建。真实桌面钥环功能有[用户确认](../09-roadmap.md#911-本轮验收记录与证据边界)。
+> §4 的 GNOME / KDE 钥环逐项矩阵原记录明确为未运行，未取得后续逐项结果。
 
 ## 1. 问题与约束
 
@@ -38,7 +39,6 @@ service 名继续使用已冻结的 `io.github.jwz-git.daygo.apikeys.<provider>`
    GNOME Keyring 与至少一个 KDE 环境分别记录。
 4. 锁定、无 session bus、无 `secret-tool` 时不得伪报成功，不得退回明文存储。
 
-当前只有命令夹具与 Linux 交叉构建证据；真实桌面钥环矩阵未运行。
 真机验证入口为
 `DAYGO_SECRET_SERVICE_TEST=1 go test ./internal/platform/secrets -run TestSecretServiceRealRoundTrip -count=1`。
 

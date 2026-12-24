@@ -1,6 +1,6 @@
 # build/
 
-Wails v3 桌面构建资源、平台清单与本地产物目录。根 [`Taskfile.yml`](../Taskfile.yml) 与 [`build/config.yml`](config.yml) 编排桌面开发与构建；原生静态库和 DLL 由 `scripts/` 显式编译，不再使用 Wails v2 的 `preBuildHooks`。
+Wails v3 桌面构建资源、平台清单与本地产物目录。根 [`Taskfile.yml`](../Taskfile.yml) 与 [`build/config.yml`](config.yml) 编排桌面开发与构建；原生静态库和 DLL 由 `scripts/` 显式编译。
 
 ## 目录结构
 

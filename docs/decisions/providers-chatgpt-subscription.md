@@ -35,7 +35,7 @@
   本地 token，保留注册映射。不能确认远端撤销时明确提示 ChatGPT 设置中的断开入口。
 - Responses 强制 `store:false` / `stream:true`；按流完整终态判断成功，图片与 Schema 沿用
   显式映射和本地校验。省略此路径不支持的 `max_output_tokens`，因此现有输出预算在订阅
-  路径不生效；保留超时、响应字节与图片上限。API Key 三协议维持原有预算行为。
+  路径不生效；保留超时、响应字节与图片上限。API Key 协议的预算行为见[输出预算决策](timeline-output-budget.md)。
   10-20 实测响应可缺少 Content-Type，且 completed.response 不重复携带 output；允许缺头
   但仍须解析出成功终态，显式错误 MIME 拒绝。按 output_index / content_index 收集正文，
   text.done 替代 delta、item.done 替代其文本片段、完整终态 output 优先，防止重复或乱序；
@@ -50,6 +50,5 @@
 
 ## 验证与回退
 
-先固定匿名 OAuth / JWT / 流终态 / 并发刷新 / 凭据轮换夹具，再接线并跑核心与前端门禁。
-真实账号图文结构化转录 → 卡片、重启读回与长期额度消耗单独记录，不用模拟通过代替。
+匿名夹具覆盖 OAuth / JWT / 流终态 / 并发刷新 / 凭据轮换。真实账号图文结构化转录 → 卡片、重启读回与长期额度消耗单独记录，不用模拟通过代替。
 回退前在设置断开订阅并删除服务；撤销代码提交，无数据库迁移，已有 API Key 服务继续可用。

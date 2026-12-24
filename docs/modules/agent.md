@@ -9,7 +9,7 @@
 分类与计划；受控写入通道（`agent.sock`）修改卡片、分类、目标与计划；MCP 客户端
 （Claude Desktop、Claude Code 等）把 Daygo 当作工具源完成同样的读与授权内写入。
 
-负责 [01](../01-product-requirements.md) 的 agent 相关用户故事与 05 §5.9 全部契约；
+负责 [01](../01-product-requirements.md) 的 U13 与 05 §5.9 全部契约；
 包含所需的 Go 服务、`internal/storage` 查询复用、CLI 可执行、socket 服务与 MCP 实现，不改变技术分层。
 
 非目标：不提供自有后端或远程访问；不暴露原始帧、分段路径或 LLM payload；不引入绑定层与
@@ -22,18 +22,17 @@
 
 ## 当前状态与证据
 
-实现进度：**部分实现**。“用户确认”指截至 2026-12-16 的用户确认验收（无逐项记录，见
-[09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)）。
+实现进度：**部分实现**。用户确认范围见 [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)，未附逐项运行记录。
 
 | 能力 | 当前实现 | 验证与未验证边界 |
 |---|---|---|
 | CLI | `internal/agentcli`，经 `cmd/daygo` 子命令路由：读命令 status / timeline / card / daily / weekly / categories / plan 走只读库；`write <operation> '<json>'` 经 `agent.sock`，不直连数据库；错误码映射退出码，用法错误不拨号，宿主未运行时退出 1 | 夹具；用户确认 |
-| agentbridge | 0600 socket、一行请求一行响应、1 MiB 帧上限、最多 16 路并发、每连接 10 秒预算、封闭错误码、服务端独立校验 `agentEditsEnabled`（默认关）、`source` 来源标记（`agent.sock` / `cli` / `mcp`）与 `agent-writes.log`（只记时间 / 来源 / 操作，不记参数） | 双端协议夹具；用户确认。11-21 并发 / deadline 上限只有匿名夹具 |
+| agentbridge | 0600 socket、一行请求一行响应、1 MiB 帧上限、最多 16 路并发、每连接 10 秒预算、封闭错误码、服务端独立校验 `agentEditsEnabled`（默认关）、`source` 来源标记（`agent.sock` / `cli` / `mcp`）与 `agent-writes.log`（只记时间 / 来源 / 操作，不记参数） | 双端协议夹具；用户确认 |
 | 宿主接线 | `app.Run` 仅在读写实例上监听 `<支持目录>/agent.sock`；handler 先用 chat 工具的严格 schema 校验参数，再交给与 chat 同源的共享执行器，因此同校验、同事件（UI 自动刷新） | 同源断言；用户确认 |
-| 共享 MCP | 设置 `system.mcpHttpEnabled` 默认关。仅主实例在本机提供无状态 Streamable HTTP，六读十一写，进程内共用只读连接池，写仍经 socket。每次启动轮换内存凭据，Claude Code 连接时用 `mcp-headers` 短命令获取授权头 | 匿名宿主夹具覆盖开关、读写门禁、事件与审计、并发、取消、端口占用和凭据轮换。macOS 上分别以 Claude Code 2.1.334 和 Claude Desktop 所带 2.1.345 / 2.1.347 运行四路隔离 `claude mcp list`，均连接同一端点。未验证真实桌面多日运行 |
+| 共享 MCP | 设置 `system.mcpHttpEnabled` 默认关。仅主实例在本机提供无状态 Streamable HTTP，六读十一写，进程内共用只读连接池，写仍经 socket。每次启动轮换内存凭据，Claude Code 连接时用 `mcp-headers` 短命令获取授权头 | 匿名宿主夹具覆盖开关、读写门禁、事件与审计、并发、取消、端口占用和凭据轮换。macOS 上以 Claude Code 2.1.334 和 Claude Desktop 所带 2.1.345 / 2.1.347 运行四路隔离的 `claude mcp list`，均连接同一端点；用户确认。未验证真实桌面多日运行 |
 | 兼容 MCP | `daygo mcp` stdio 服务，六读十一写（含 `card_merge` 与计划四项写、`plan` 读），读走只读库、写走 socket；单行上限 1 MiB，超限行分块丢弃后可继续读下一条，处理串行 | schema / stdio 转发夹具；真实客户端往返与合并卡片流程用户确认 |
-| 设置页「Agent 访问」 | `GetAgentConnection` 返回可执行文件绝对路径、socket 状态与实际监听的本机 URL。页面提供共享服务开关、Claude Code HTTP 配置、兼容 stdio 配置与 CLI 示例，不假定 `daygo` 在 PATH；路径位于 App Translocation 或 `/Volumes/` 时提示先移入「应用程序」；外部修改开关无分组标题 | 前端夹具（MCP 配置 / shell 引号 / DTO 解析）。用户确认只覆盖原 stdio 界面 |
-| Windows | Wails 生产构建默认 `-H windowsgui`，终端得不到输出，因此设置页只提供 MCP 配置、不展示 CLI；管道 MCP 与 AF_UNIX `agent.sock` 已实现 | 09-26 用户确认，未附逐项真机记录 |
+| 设置页「Agent 访问」 | `GetAgentConnection` 返回可执行文件绝对路径、socket 状态与实际监听的本机 URL。页面提供共享服务开关、Claude Code HTTP 配置、兼容 stdio 配置与 CLI 示例，不假定 `daygo` 在 PATH；路径位于 App Translocation 或 `/Volumes/` 时提示先移入「应用程序」 | 前端夹具（MCP 配置 / shell 引号 / DTO 解析）；原 stdio 界面有用户确认。HTTP 端点连接实测见上，未附设置页逐项验收记录 |
+| Windows | Wails 生产构建默认 `-H windowsgui`，终端得不到输出，因此设置页只提供 MCP 配置、不展示 CLI；管道 MCP 与 AF_UNIX `agent.sock` 已实现 | 用户确认，无逐项真机记录 |
 
 **未实现**：search（语义随 timeline 搜索一并定）、Windows 终端 CLI（§9.8 #25）、对外接口的诊断计数（AUD-07）。
 
@@ -81,8 +80,6 @@ CLI 与 MCP 不打开第二个写连接，写一律经 `agent.sock` → 绑定�
 捕获与分析；socket 删除重建无数据损失。
 
 ## 验证记录
-
-只保留仍有效的关键证据；单次运行的命令输出见对应提交说明。
 
 - **协议与宿主**：`go test -race ./internal/app ./internal/agentcli ./internal/agentbridge ./internal/mcp`
   覆盖默认 `edits_disabled` → 开启后 `invalid_argument` → 写入落库、发事件、审计带 `source` → 关闭后再拒绝；

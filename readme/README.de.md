@@ -91,7 +91,7 @@ Laden Sie das passende Installationspaket aus dem [aktuellen GitHub Release](htt
 | Windows | Windows 11 24H2+ (Build 26100+), `amd64` / `arm64` | `Daygo-<Version>-amd64-installer.exe` / `Daygo-<Version>-arm64-installer.exe` |
 | Linux | Ubuntu 24.04, `amd64` / `arm64` | `Daygo-<Version>-ubuntu-24.04-amd64.deb` / `Daygo-<Version>-ubuntu-24.04-arm64.deb` |
 
-Der Release-Workflow erstellt die unten aufgeführten Pakete. Bestehende Releases können ältere Dateinamen verwenden oder weniger Architekturen anbieten. Der Quelltext kann neuer als das letzte Release sein — siehe [Modulübersicht](../docs/09-roadmap.md#91-模块总表) und [Installation & Updates](../docs/modules/delivery.md).
+Der Quelltext kann neuer als das letzte Release sein — siehe [Modulübersicht](../docs/09-roadmap.md#91-模块总表) und [Installation & Updates](../docs/modules/delivery.md).
 
 ---
 
@@ -109,8 +109,9 @@ Der Release-Workflow erstellt die unten aufgeführten Pakete. Bestehende Release
 ## Datenschutz und Sicherheit
 
 - **Lokale Speicherung**: Screenshot-Segmente, Zeitachse, Journal, Pläne, Einstellungen und SQLite-Datenbank verbleiben auf Ihrem Gerät. Es gibt kein eigenes Backend, kein Konto und keine Cloud-Synchronisierung.
-- **Sie bestimmen das Ziel**: Bildschirmdaten verlassen Ihr Gerät ausschließlich an einen ausdrücklich konfigurierten KI-Anbieter. Mit einem kompatiblen lokalen Modell bleibt alles auf dem Gerät; bei externen Anbietern gelten deren Datenschutzrichtlinien.
-- **Doppelter App-Schutz**: Blockierte Apps werden aus Screenshots ausgeschlossen; befindet sich eine blockierte App im Vordergrund, speichert Daygo nur einen geschwärzten Platzhalter-Frame. Beide Schutzebenen greifen immer gemeinsam.
+- **KI-Analyse.** Daygo sendet Bildschirminhalte nur an ausdrücklich von Ihnen eingerichtete KI-Dienste. Mit einem kompatiblen lokalen Modell kann die Analyse auf Ihrem Gerät erfolgen. Gemini kann ein vollständiges MP4-Originalsegment (bis zu 8 MiB pro Anfrage) erhalten, wenn es die Voraussetzungen erfüllt. Andernfalls sendet Daygo Screenshots. Für externe Dienste gelten deren Datenschutzrichtlinien.
+- **Website-Symbole.** Auch bei einem lokalen Modell kann Daygo beim Laden der Symbole in der Zeitachse den Hostnamen an die Website selbst, Google S2 und icon.horse übermitteln. Die Anfragen enthalten weder Screenshots noch aufgerufene Seitenpfade.
+- **Gesperrte Apps.** Wo sich Fenster von der Aufnahme ausschließen lassen, blendet Daygo gesperrte Apps aus. Ist eine davon im Vordergrund, speichert Daygo nur einen unkenntlich gemachten Platzhalter. Bei nicht leerer Sperrliste verweigert Windows die Aufnahme vor Build 26100 oder bei fehlender Hilfskomponente. Unter Linux (GNOME 46) speichert Daygo bei einer gesperrten App im Vordergrund einen Platzhalter und verweigert sonst die Aufnahme.
 - **System-Schlüsselbund (Write-Only)**: API Keys und ChatGPT-OAuth-Daten liegen ausschließlich im Systemspeicher (macOS-Schlüsselbund / Windows-Anmeldeinformationsverwaltung / Linux Secret Service). Oberfläche und Bindings können keine Klartext-Schlüssel lesen; sie landen weder in SQLite noch in `localStorage` oder Fehlermeldungen.
 
 Die Erfassung nutzt **einzelne Screenshots** statt eines dauerhaften Aufnahme-Streams. Nutzungsanalyse und Absturzberichte sind standardmäßig deaktiviert (noch ohne Sende-Consumer). Bei einer Deinstallation bleiben Ihre Daten und Zugangsdaten erhalten. Details in [Datenschutz & Sicherheit](../docs/07-privacy-security.md).

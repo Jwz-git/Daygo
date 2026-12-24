@@ -9,30 +9,30 @@
 崩溃上报实际分发接入由 delivery 协作，隐私名单 UI 与捕获双保护归 recording。
 
 依据：[03](../03-data-model.md)、[05 storage](../05-interface-contract.md#562-storage)、
-[图片存储流水线](../decisions/recording-image-storage.md)、
+[HEVC 分段](../decisions/recording-frame-segments-hevc.md)、[录制清理回落空间](../decisions/data-recording-cleanup-headroom.md)、
 [数据库锁](../decisions/data-locking.md)、[备份保留](../decisions/data-backup-retention.md)、
 [损坏恢复](../decisions/data-corruption-recovery.md)、
 [07](../07-privacy-security.md)、[08 DB 测试](../08-testing-strategy.md#84-数据与迁移测试)。
 
 ## 当前状态与证据
 
-实现进度：**部分实现**。“用户确认”指截至 2026-12-16 的用户确认验收（无逐项记录，见
-[09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)）。
+实现进度：**部分实现**。用户确认范围见 [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)，未附逐项运行记录。
 
 | 能力 | 当前实现 | 验证与未验证边界 |
 |---|---|---|
-| db-core | `internal/storage` 的连接、固定 PRAGMA、迁移链（当前 v28，每版有匿名旧库夹具）、可观测读写封装、只读降级与实例锁（POSIX `flock` / Windows `LockFileEx`）；`canWrite` / `isCaptureOwner` 来自实例锁；空闲连接上限与四连接上限对齐 | DB-1/2/4/6/7/8、IT-13 有自动化；用户确认 |
-| 启动所有权 | 连接层只读的第二实例与未取得捕获锁的写实例都跳过迁移收尾、录制对账、分析与提醒；只有写实例启动数据库维护 | 匿名夹具；11-21 修正未在 Windows 双实例验证 |
+| db-core | `internal/storage` 的连接、固定 PRAGMA、迁移链（当前 v28；v2、v12 没有独立的旧库夹具，由 v1、v11 夹具连续迁移经过，其余各版都有）、可观测读写封装、只读降级与实例锁（POSIX `flock` / Windows `LockFileEx`）；`canWrite` / `isCaptureOwner` 来自实例锁；空闲连接上限与四连接上限对齐 | DB-1/2/4/6/7/8、IT-13 有自动化；用户确认 |
+| 启动所有权 | 连接层只读的第二实例与未取得捕获锁的写实例都跳过迁移收尾、录制对账、分析与提醒；只有写实例启动数据库维护 | 匿名夹具；未在 Windows 双实例验证 |
 | settings-store | `SettingsRepo` 往返、单事务批量写、错误路径与 `Watch`（ctx 结束关闭）；规范化留给 `internal/settings` | 用户确认 |
-| 维护 | `Checkpoint`（WAL，300 秒）、每日 `VACUUM INTO` 备份保留 7 份并轮换（互斥区内单调序号命名）、`IntegrityCheck`；首轮备份与每小时清扫共用一个定时器；`Maintainer` 由 app 生命周期持有，ctx 取消即退出 | 用户确认 |
+| 维护 | `Checkpoint`（WAL，300 秒）、每日 `VACUUM INTO` 备份保留 7 份并轮换、`IntegrityCheck`；`Maintainer` 由 app 生命周期持有，ctx 取消即退出 | 用户确认 |
 | 损坏恢复（DB-7） | 写入实例遇到归类为损坏的打开失败时，还原 `backups/` 最新一份并重试一次；无备份、环境故障、只读实例都不碰文件；原库改名为 `.replaced`（不覆盖）；恢复先流式复制并同步暂存文件，成功后才替换；来源经 `DiagnosticsDTO.RecoveredFromBackup` 暴露 | 匿名夹具；用户确认。未在真实宿主触发过恢复，未测大库恢复成本 |
-| 录制清理（DB-9） | 按 `segment_path` 聚合候选并整段软删除，事务外只删实际软删除的段文件；pending / blocked 捕获、未收尾 MP4 与被 `pending` / `processing` 批次租用的分段绝不删除，卡片保留；活跃 MP4 由 Store 的保护集合记录（Begin 注册，收尾记账成功才释放）；删除事务内重查租用，批次创建拒绝已删除帧；孤儿清扫遍历目录时释放录制锁、删除前复查引用 / 身份 / 年龄；每小时读取 `storage.recordingsLimitBytes`，读取失败按不限处理；严格超限后清到上限减去 `min(1 GiB, 上限 / 2)`；每批最多 32 段或 64 MiB（单个超大段独占一批），批间释放录制锁并可取消地等待 100 ms；重入返回 busy，详见[回落空间决策](../decisions/data-recording-cleanup-headroom.md) | 原有清理经用户确认；双阈值与分批的匿名稀疏文件夹具、存储全量测试及清理专项 race 已通过；固定 Go 1.26.10 的完整门禁退出 0，缺少 makensis 跳过 12 项 Windows 安装器夹具，其余检查通过，命令见下方；真实桌面并行录制、CPU / I/O 峰值和退出延迟未验证，不宣称性能降幅 |
+| 录制清理（DB-9） | 按 `segment_path` 聚合并整段软删除，事务外只删实际软删除的段文件；pending / blocked 捕获、活跃或未收尾 MP4、被 `pending` / `processing` 批次租用的分段绝不删除，卡片保留；删除事务内重查租用。每小时读取 `storage.recordingsLimitBytes`（失败按不限处理），超限后清到上限减去 `min(1 GiB, 上限 / 2)`；每批最多 32 段或 64 MiB，批间释放录制锁并可取消；孤儿清扫删除前复查引用 / 身份 / 年龄。见[回落空间决策](../decisions/data-recording-cleanup-headroom.md) | 匿名稀疏文件夹具、存储测试及清理专项 race；用户确认。真实桌面并行录制、CPU / I/O 峰值和退出延迟未测 |
 | 分段记账 | `screenshots.file_size` 为分段实际字节数均摊到每帧，整数余数随逐帧份额写入，求和还原总大小；无法确认大小时返回错误并保留清理保护 | 匿名 macOS HEVC 夹具；Windows 原生与真实宿主未验证 |
-| 诊断 | `Store.Stats` 与 `GetDiagnostics`：数据库状态、原生服务、捕获所有者、最近截图（指针表达“尚无帧”）、待处理 / 失败批次、今日跳过卡片数、数据库大小及本进程慢查询 / 查询失败 / 争用 / 维护失败计数（定长原子计数，不持久化、不上报、不含错误文本）；无数据源的字段经 `Unavailable` 说明而非裸零；错误映射集中在 `mapStorageError`；设置页“存储与诊断”展示，详情默认折叠；另含最近一次关窗未回收原因（`windowReleaseHold`，封闭状态词 + 秒级时间，仅内存）。存储分区首次可见和从隐藏恢复时重读诊断，等待已有查询完成后再刷新。无记录只表示没有收到或保留原因，不证明回收成功 | 用户确认；关窗未回收原因与重开刷新有 Go / 前端夹具和隔离 macOS Wails 离屏验证（模拟 document 可见，3 秒计时）；安装版经 12-16 用户确认 |
+| 诊断 | `GetDiagnostics` 展示数据库、原生服务、捕获所有权、最近截图、批次与容量。`skippedCardsToday` 和界面的“今日跳过”实际为进程累计，重启清零。慢查询、失败、争用、维护失败和最近一次关窗未回收原因只在进程内保留。缺失数据源由 `Unavailable` 说明 | Go / 前端夹具、隔离 macOS Wails 宿主与用户确认。无关窗原因记录不能证明回收成功。跨逻辑日统计与界面标签不一致 |
+| 存储与诊断页面 | 可见时重读，展开详情后可刷新。刷新失败保留上次结果并提示过期。备份恢复警示和刷新失败提示始终位于折叠区外 | 见[设置页](../../frontend/src/views/Settings/StorageSection.vue)与[诊断 store](../../frontend/src/stores/diagnostics.ts)。真实宿主损坏恢复未验证 |
 | 查询性能 | 有效卡片读查询以 4 小时跨度上限收窄索引范围；v26 `llm_calls(started_at)` 索引；v28 部分索引定位异常活跃卡片（匿名 20 万卡基准 24.94 ms → 0.0143 ms） | 匿名基准；真实长周期耗时与首屏耗时未测 |
 
 **未实现 / 未定**：遥测消费者；导出与批量删除入口（§9.8 #14）；`llm_calls` 与卡片留存上限（§9.8 #15）；
-已提交意图与软删截图的物理留存（§9.1.3 P0-1）。最近提交帧时间可查询，但不等于独立的长时间缺帧告警（AUD-02，需与 recording 协作）。
+已提交意图与软删截图的物理留存（§9.1.3 P0-1）。缺帧看门狗由 recording 提供，诊断计数尚未接入（AUD-02）。
 
 ## 能力与跨层职责
 
@@ -80,15 +80,12 @@ opt-in 和隐私载荷符合 07；已完成 db-core 可提前被接入。
 
 ## 验证记录
 
-只保留仍有效的关键证据；单次运行的命令输出见对应提交说明。
-
 - **DB-8 一小时并发**：`go test -tags long -run TestConcurrentReaderWriterOneHour -timeout 70m ./internal/storage`。
-  2026-09-12（`893f2b3`，macOS arm64）3600.11 秒内 writer 35431 次写入、reader 69654 次读取，零 `SQLITE_BUSY`
-  风暴、零损坏，`integrity_check` 为 `ok`。单次运行，长期稳定性属 G-stability。
-- **迁移与清理**：`CGO_ENABLED=0 go test ./internal/storage` 覆盖每版旧库夹具（`internal/storage/testdata/` 与生成器）、
+  一次 macOS arm64 运行（`893f2b3`）：3600 秒内 35431 次写入、69654 次读取，零 `SQLITE_BUSY` 风暴、零损坏，
+  `integrity_check` 为 `ok`。长期稳定性属 G-stability。
+- **迁移与清理**：`CGO_ENABLED=0 go test ./internal/storage` 覆盖现有旧库夹具（`internal/storage/testdata/` 与生成器）、
   DB-7 恢复、DB-9 整段清理、3 GiB → 2 GiB、批大小、取消 / 重入及批间活跃段 / 租用保护；并发边界用
-  `go test -race ./internal/storage -run 'TestCleanup|TestOrphanSweep|TestCreateBatchRefuses' -count=1`；
-  完整门禁使用 `GOTOOLCHAIN=go1.26.10 ./scripts/gate.sh`（Windows 安装器的 12 项 NSIS 夹具因缺少 makensis 跳过）。
-  旧库夹具跨越 04:00 的断言须用固定时区打开（UTC 下曾误判为 0 条）。
-- **Windows 锁**：2026-09-11 Windows 11 上 `LockFileEx` 对第二实例返回 `ErrLockBusy`，正常关闭与强制终止后均可重取。
+  `go test -race ./internal/storage -run 'TestCleanup|TestOrphanSweep|TestCreateBatchRefuses' -count=1`。
+  旧库夹具跨越 04:00 的断言须用固定时区打开。
+- **Windows 锁**：Windows 11 上 `LockFileEx` 对第二实例返回 `ErrLockBusy`，正常关闭与强制终止后均可重取。
 - **未测量**：真实宿主触发的 DB-7 恢复与大库恢复成本。

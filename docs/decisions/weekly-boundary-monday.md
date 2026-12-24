@@ -1,8 +1,7 @@
 # weekly 周边界：周一起始，凌晨 4 点对齐
 
-> **状态：已决定（weekly 查询与聚合实现范围内）。** 本文落定周窗口的时间语义，
+> **状态：已决定并实现。** 本文落定周窗口的时间语义，
 > 负责模块 weekly（周边界函数归 timeline 的 time 能力，实现在 `internal/timeutil`）。
-> 截止时机为「周聚合与 `GetWeeklyDashboard` 绑定实现前」——即本次打通。
 
 ## 1. 决定
 
@@ -44,16 +43,16 @@
 
 - `timeutil.WeekStart(day, loc)`：`day` 是逻辑日，返回其所在周的周一 `yyyy-MM-dd`；
   `timeutil.WeekWindow(weekStart, loc)` 返回左闭右开的 `[周一 04:00, 下周一 04:00)`。
-- `GetWeeklyDashboard(weekStart)` 的聚合窗口即 `WeekWindow`；卡片归属按重叠谓词
-  （03 §3.5，与 `CardsInRange` 同一 SQL 谓词），不裁剪跨界卡片时长。
+- `GetWeeklyDashboard(weekStart)` 的聚合窗口即 `WeekWindow`；卡片按重叠谓词选取
+  （03 §3.5，与 `CardsInRange` 同一 SQL 谓词），时长只计与窗口的交集，相邻两周不会重复计时。
 - `GetDayContext` 返回 `weekStart`，前端周导航永远传显式 `weekStart`，不自行推算
   （前端禁自算日界/周边界是硬规则）。
 - 属性测试口径：连续 `weekStart` 的窗口无重叠、无间隙地拼接覆盖整时间轴（08 §8.6.5）。
 
 ## 5. 边界与已知空白
 
-- 丰富图表子模型（热力图、应用流向）待定（09 §9.8 #13），不影响本边界。
-- 跨周观察（G-stability 的 14 天 / 跨周一记录）已于 2026-09-22 经用户实测验收（无逐项运行记录）；本决策只冻结窗口语义。
+- 本决策只冻结窗口语义，周报图表的内容与形态见 [weekly 执行册](../modules/weekly.md)。
+- 跨周观察（14 天 / 跨周一）经用户确认验收，无逐项运行记录。
 
 ## 6. 回退
 

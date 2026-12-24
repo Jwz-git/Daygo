@@ -6,9 +6,10 @@
 
 ## 1. 问题
 
-[04 §4.4](../04-data-flow.md#44-空闲判定) 的空闲短路依赖每帧的 `idle_seconds_at_capture`，而 recorder
-一直写 NULL，判定因样本可用率不足永远返回“不空闲”（[AUD-01](../09-roadmap.md#912-当前不足与改进清单)）。
-离席但没有锁屏、睡眠或进入屏保时，批次照常调用 LLM。
+[04 §4.4](../04-data-flow.md#44-空闲判定) 的空闲短路依赖每帧的 `idle_seconds_at_capture`。
+没有采样实现时 recorder 只能写 NULL，判定因样本可用率不足永远返回“不空闲”，离席但没有锁屏、
+睡眠或进入屏保时批次照常调用 LLM（[AUD-01](../09-roadmap.md#912-当前不足与改进清单)）。
+Windows / Linux 目前仍是这种情况。
 
 两种判错的代价不对等：漏判只多花一次 LLM 调用；误判会直接写 `Idle` 卡、丢失那段活动，而且 `Idle`
 卡没有 observations，「重新生成」返回 `invalid_argument`，整日重跑仍得到同一判定。
@@ -23,7 +24,7 @@
 - **判定规则不变**：`DetectIdle` 的阈值、schema 与已有数据都不改，历史 NULL 不回填。
 - **macOS**：`CGEventSource.secondsSinceLastEventType(.hidSystemState, …)` 取空闲时长，
   `IOPMCopyAssertionsStatus` 的 `PreventUserIdleDisplaySleep` 汇总级别取唤醒标志。
-- **Windows / Linux**：本轮不接入，行为与此前相同。
+- **Windows / Linux**：未接入，写 NULL。
 
 为什么要第二个信号：看视频、开会和放映时用户在看屏幕却没有输入，只看空闲时长会把它们判成离席。
 这些应用通常会阻止显示器休眠，用它把“没有输入”降级为“不知道”。

@@ -1,158 +1,98 @@
 # delivery 自动更新：Sparkle 2 + GitHub 静态 appcast + Sparkle 标准 UI
 
-> **状态：GitHub Actions 发布自动化已实现；客户端 Sparkle 适配器已落盘。**
-> [发布工作流](../../.github/workflows/publish-release.yml)在 Release 发布后构建、上传安装器，正式版在两端安装器齐备且 Ed25519 签名成功后上传 appcast；预发布跳过 appcast。
-> 2026-09-25 调整：用户不准备申请正式平台签名材料，但要求保留自动更新源。发布工作流不再把
-> Developer ID / 公证 / Authenticode 验证作为 appcast 前置；更新归档仍必须通过 Ed25519 签名。
-> 这只改变 feed 发布条件，真实安装与升级的 G-native 验收状态不变。
-> 本文其余章节记录客户端检查、下载与安装方案。工作流实现不直接证明客户端旧版到新版升级。
-> 已落地：`internal/platform/fake` 确定性 Updater + 契约测试、`GetUpdaterState` / `CheckForUpdates`
-> 绑定、`update:available` 事件泵、`UpdaterStateDTO` 与前端 `api/update.ts` wrapper。`factory.NewUpdater`
-> 普通开发构建不嵌入 Sparkle并返回 `native_unavailable`；发行脚本用 `daygo_updater` tag 构建并嵌入固定版本框架。
-> 本文回答 [06 §6.6 第 8 项](../06-native-integration.md#66-选型时要回答的问题)
-> 「自动更新链路在该形态下如何工作」，把 [09 §9.8 待定设计第 9 项](../09-roadmap.md#98-待定设计清单)
-> 从「无方案」推进到「方案已定、待可行性验证」。Sparkle 集成、EdDSA 密钥管理、干净机
-> Gatekeeper / 公证、更新重启前的录制收尾、真实升级保留数据与身份，全部仍受
-> [G-native 门禁](../09-roadmap.md#94-全局门禁与阻塞范围)约束——缺可复核证据时不得宣称「已支持」。
-> 本文不授权产出任何 release 产物或密钥；实际发布须用户明确要求。
+> **状态：已决定；客户端适配器与 GitHub Actions 发布自动化均已实现。** 本文只定 macOS；Windows 见
+> [WinSparkle + NSIS 决策](delivery-auto-update-windows.md)，Linux 更新引擎仍待定。
+> 用户确认的范围与限制见 [09 §9.1.1](../09-roadmap.md#911-本轮验收记录与证据边界)，运行证据见
+> [delivery 验证记录](../modules/delivery.md#验证记录)。工作流实现不直接证明旧版到新版的客户端升级；
+> 实际发布须用户明确要求。
 
 ## 1. 决策
 
-macOS 自动更新采用三项组合，均在本文定稿：
-
 | 维度 | 决定 | 理由 |
 |---|---|---|
-| 更新引擎 | **Sparkle 2**（经 `platform/darwin` cgo 适配到冻结的 `Updater` 端口） | macOS 事实标准，自带 appcast 解析、EdDSA 校验、后台 / 交互检查、原子替换与安全重启，避免自研原子替换 / 回滚 / 边界处理 |
-| feed 托管 | **每个正式 GitHub Release 自带 `appcast.xml`** | 客户端访问 `https://github.com/Jwz-git/Daygo/releases/latest/download/appcast.xml`；无需独立 `updates` tag 或 Release |
-| 更新 UI | **Sparkle 标准原生 UI** | 集成风险最低；冻结的 `UpdaterStateDTO`（薄）够用，无需扩展端口 / DTO |
+| 更新引擎 | **Sparkle 2**（经 `platform/darwin` cgo 适配到冻结的 `Updater` 端口） | 自带 appcast 解析、EdDSA 校验、后台 / 交互检查、原子替换与安全重启 |
+| feed 托管 | **每个正式 GitHub Release 自带 `appcast.xml`** | 客户端访问 `https://github.com/Jwz-git/Daygo/releases/latest/download/appcast.xml`，无需独立 `updates` tag 或 Release |
+| 更新 UI | **Sparkle 标准原生 UI** | 集成风险最低；薄 `UpdaterStateDTO` 够用，无需扩展端口 / DTO |
 
-Daygo 是 **Wails v2 单进程 `.app`**（见 [生命周期退出模型](lifecycle-quit-model.md)），不是进程外守护
-形态，因此 Sparkle 更新的是单个 `.app` bundle，无需协调独立 helper 守护进程。这简化了整条链路，
-但**不豁免**「更新重启前必须安全收尾当前录制分段」这一硬约束（§4）。
+Daygo 是单进程 `.app`，更新只替换一个 bundle，不协调独立 helper；但更新重启前必须安全收尾当前录制分段（§4）。
 
-Windows 方案见 [WinSparkle + NSIS 决策](delivery-auto-update-windows.md)；Linux 不在本决策范围。
+用户不准备申请正式平台签名材料但要求保留更新源，因此 Developer ID / 公证 / Authenticode **不是** appcast 的前置条件；
+更新归档仍必须通过 Ed25519 签名。这只改变 feed 发布条件，不改变平台签名的验证状态。
 
 ## 2. 检测机制（detection）
 
-**feed。** 每个正式 Release 的资产包含 macOS DMG、Windows 安装器与一份 `appcast.xml`；
-`SUFeedURL` 与 WinSparkle feed 均指向上述 `releases/latest/download/appcast.xml`。
-发布事件先使 Release 成为 latest，Action 后上传资产，因此上传完成前存在短暂的 404 窗口；
-Action 仅在两个安装器均存在且签名、XML 生成成功后上传 appcast。发布前需确认这段窗口可接受；
-预发布只构建安装包，不生成 appcast，也不会成为 `releases/latest`。提升为正式版后需手动
-触发同一 tag 的 workflow 生成 appcast；在 appcast 可访问前不能认定更新源就绪。
-appcast 每个 `<item>` 携带版本、最低系统版本、归档 URL、长度与 **EdDSA (ed25519) 签名**
-（`sparkle:edSignature`）。
+**feed。** Release 发布后由[发布工作流](../../.github/workflows/publish-release.yml)构建并上传安装器，仅在正式版两端安装器齐备、
+签名与 XML 生成成功后上传 `appcast.xml`。因此 Release 成为 latest 到上传完成之间存在短暂的 404 窗口。
+预发布不生成 appcast；提升为正式版后须对同一 tag 手动触发工作流，在 appcast 可访问前不能认定更新源就绪。
+[生成脚本](../../scripts/generate-appcast.py)写入版本、发布日期与发布页链接。每个 enclosure 携带目标平台、归档 URL、
+长度、类型和 `sparkle:edSignature`，Windows 还带安装参数。当前没有最低系统版本字段。
 
-**触发。** 映射到冻结端口的 `CheckForUpdates(ctx, interactive)`：
+**触发。** `CheckForUpdates(ctx, interactive)`：`true` 对应 `-checkForUpdates:`（无更新时也给反馈），
+`false` 对应 `-checkForUpdatesInBackground`（仅在有更新时打扰）。
 
-- `interactive=true` → Sparkle `-checkForUpdates:`（用户从「检查更新」入口手动触发，无更新时也给反馈）；
-- `interactive=false` → Sparkle `-checkForUpdatesInBackground`（定时后台检查，仅在有更新时打扰）。
+**开关。** `SetAutomaticChecks(enabled)` 映射 `automaticallyChecksForUpdates`。首启不静默开启，沿用 Sparkle 的询问，
+检查间隔沿用 Sparkle 默认值。
 
-**频率与开关。** `SetAutomaticChecks(enabled)` 映射 Sparkle 的 `SUEnableAutomaticChecks`；
-检查间隔用 `SUScheduledCheckInterval`（默认建议 1 天）。首启不静默开启：沿用 Sparkle 的首启询问
-（是否允许自动检查更新），与本项目 opt-in 基调一致。
-
-**隐私。** 必须显式 **`SUEnableSystemProfiling = NO`**，关闭 Sparkle 的匿名系统画像上报——检测请求
-只做一次对静态 appcast 的 HTTPS GET，除标准 HTTP 头（含 `User-Agent` 里的版本 / OS / arch）外
-不发送任何可识别信息，也绝不发送屏幕内容、窗口标题、路径、密钥或 LLM 载荷。更新检查是「版本比对」，
-不是[「屏幕数据离开设备」](../07-privacy-security.md)的路径。
+**隐私。** `SUEnableSystemProfiling = NO`。检测只对静态 appcast 发起 HTTPS GET，除标准 HTTP 头外不发送可识别信息，
+也不发送屏幕内容、窗口标题、路径、密钥或 LLM 载荷；它不是[屏幕数据离开设备](../07-privacy-security.md)的路径。
 
 ## 3. 更新机制（apply）
 
-Sparkle 负责：下载归档 → 校验 **EdDSA 签名** → 验证可用的应用代码签名 → **原子替换** bundle
-→ **重启**。Developer ID + 公证与 EdDSA 的作用仍分别记录；真实升级与原待验收身份于
-10-13 用户确认已验收，证书 / 公证材料本轮未独立核验。Daygo 侧只需：
+Sparkle 负责下载 → 校验 EdDSA → 验证应用代码签名 → 原子替换 bundle → 重启。Daygo 只负责提供
+`SPUStandardUpdaterController`、在重启前挂钩里完成收尾与锁移交，并把「已发现新版本」经 `update:available` 冒泡为次要提示。
 
-1. 提供 `SPUUpdater`（`SPUStandardUpdaterController`，标准 UI）；
-2. 在重启前挂钩里完成录制收尾与锁移交（§4）；
-3. 把「已发现新版本」经 `update:available` 事件冒泡为次要提示（如状态栏角标），主流程仍由 Sparkle UI 承载。
-
-**签名与密钥。** `.app` 的 Developer ID + 公证属于 G-native；原待验收身份于 10-13 用户确认已验收，未附签名核验记录（见
-[签名身份决策](delivery-macos-signing-identity.md)）；appcast / 归档另用 EdDSA(ed25519) 签名，
-**公钥编入 `Info.plist` 的 `SUPublicEDKey`**，**私钥绝不入库**（存本地钥匙串 / CI secret，用后不留存）。
-两套签名正交：Developer ID 管 Gatekeeper 信任，EdDSA 管 feed 完整性。
+两套签名正交：Developer ID / 自签名身份管 Gatekeeper 与 TCC（见[签名身份决策](delivery-macos-signing-identity.md)），
+EdDSA 管 feed 完整性。公钥编入 `Info.plist` 的 `SUPublicEDKey`；**私钥绝不入库**，只存本机钥匙串与 GitHub Actions Secret。
 
 ## 4. 生命周期：更新重启前的收尾（硬约束）
 
-2026-10-05 修正：`shouldProceedWithUpdate` 在展示 / 下载新版之前执行，只检查安装所有权，
-不调用 `Recorder.Stop`。检查、下载、解压、等待用户决定及选择稍后更新时，录制继续且不会设置
-录制启动闸门。真正请求安装重启时，在 `updaterShouldRelaunchApplication` 重新检查所有权并
-执行收尾，失败返回 `NO` 并解除更新闸门；准备后的更新报错 / 取消恢复此前正在捕获的录制。
-后台下载后等待应用退出的更新不提前收尾，普通真退出仍走宿主既有收尾协议。
+「更新重启」是区别于关窗留后台与普通退出的[独立生命周期事件](lifecycle-quit-model.md)。
 
-此时机依赖固定 Sparkle 2.10.0 的
-[安装器源码](https://github.com/sparkle-project/Sparkle/blob/2.10.0/Sparkle/SPUInstallerDriver.m)：
-`installWithToolAndRelaunch` 在发送安装请求、通知 `updaterWillRelaunchApplication` 前检查
-`updaterShouldRelaunchApplication`，返回 `NO` 会中止该次安装请求。框架升级时必须重新核对该
-调用顺序；`willInstallUpdate` 仍只是通知，不能用来拒绝收尾失败的安装。
-本轮匿名原生回调夹具已通过，真实 Sparkle 下载 / 安装重启增量未复测，见
-[delivery 验证记录](../modules/delivery.md#验证记录)。
+- `shouldProceedWithUpdate` 在展示 / 下载新版之前执行，只检查安装所有权，不调用 `Recorder.Stop`。
+  检查、下载、解压、等待用户决定及选择稍后更新期间，录制继续。
+- 真正请求安装重启时，在 `updaterShouldRelaunchApplication` 重新检查所有权并收尾当前分段、准备释放写入锁与捕获所有者锁；
+  失败返回 `NO`，中止该次安装并解除更新闸门。
+- 准备之后更新报错或取消，恢复此前正在进行的录制。
+- 后台下载后等待应用退出的更新不提前收尾，普通真退出仍走宿主既有收尾协议。
+- 重启后重新获取锁、重新下发捕获配置，并按[启动对账](../04-data-flow.md#416-崩溃恢复)处理已登记意图。未收尾的 MP4 可能无法恢复。
 
-「更新重启」是区别于关窗留后台 / 普通退出的**独立生命周期事件**（[生命周期退出模型](lifecycle-quit-model.md)
-已把它列为独立事件）。Sparkle 在替换 bundle 前会终止进程，因此重启前**必须**同步完成：
+**只有捕获所有者实例执行安装重启。** 只读实例（`not_capture_owner`）可检查更新，但不得安装，避免两个进程同时替换 bundle。
+收尾逻辑归 recording，由 `internal/app` 编排，delivery 不重复实现。
 
-- 经 recording 的收尾协议收尾或安全移交当前分段（`platform.SegmentCloser.CloseActiveSegment`），
-  避免留下[完全不可读的未收尾分段](../06-native-integration.md)；
-- 释放**写入锁**与**捕获所有者锁**（见 [data 实例锁](data-locking.md)），让重启后的实例能重新获取；
-
-重启后：重新获取锁 → 向适配层重新下发全量配置 → 重放未确认帧。挂钩点用 Sparkle 的
-`updater:willInstallUpdateOnQuit:` / `updaterWillRelaunchApplication:`（`SPUUpdaterDelegate`）与
-`NSApplicationWillTerminate`，在 `internal/app` 层编排，收尾逻辑仍归 recording，不在 delivery 重复实现。
-
-**只有捕获所有者实例执行安装重启。** 它持有捕获 / 写入锁，能安全收尾；只读实例（`not_capture_owner`）
-可检查更新，但安装重启须让位给所有者实例，避免两个进程同时替换 bundle。
+挂钩时机依赖固定的 Sparkle 2.10.0（[安装器源码](https://github.com/sparkle-project/Sparkle/blob/2.10.0/Sparkle/SPUInstallerDriver.m)）：
+`installWithToolAndRelaunch` 在发送安装请求前检查 `updaterShouldRelaunchApplication`。**框架升级时必须重新核对该顺序**；
+`willInstallUpdate` 只是通知，不能用来拒绝安装。
 
 ## 5. 与冻结端口的映射（不改端口 / DTO）
 
-标准 UI 方案下，[冻结的 `Updater` 端口](../05-interface-contract.md#57-b4platform-端口契约)与
-`UpdaterStateDTO` 均够用：
-
-| 端口方法 / DTO 字段 | Sparkle 承载 |
+| [端口](../05-interface-contract.md#57-b4platform-端口契约)方法 / DTO 字段 | Sparkle 承载 |
 |---|---|
 | `CheckForUpdates(ctx, interactive)` | `-checkForUpdates:` / `-checkForUpdatesInBackground` |
-| `SetAutomaticChecks(enabled)` | `SUEnableAutomaticChecks` |
-| `State() → {Automatic, Checking, AvailableVersion, LastCheckedAt}` | 组合 `automaticallyChecksForUpdates` / `sessionInProgress` / 最近 appcast item / `lastUpdateCheckDate` |
+| `SetAutomaticChecks(enabled)` | `automaticallyChecksForUpdates` |
+| `State() → {Automatic, Checking, AvailableVersion, LastCheckedAt}` | `automaticallyChecksForUpdates` / `sessionInProgress` / 最近 appcast item / `lastUpdateCheckDate` |
 | `Events()`（有界 ≥8，合并） | 发现新版本时投递一次，app 层转 `update:available`（状态广播，幂等覆盖） |
-| `GetUpdaterState()` 绑定 | 读 `State()` |
 
-下载进度、「就绪重启」等富状态由 Sparkle 标准 UI 自己承载，**不进入 DTO**；这正是选标准 UI 而非自定义
-Vue UI（`SPUUserDriver`）的收益——保持端口与 DTO 冻结不变。
+下载进度、「就绪重启」等富状态由 Sparkle 标准 UI 承载，**不进入 DTO**。
 
-## 6. 架构落点与跨平台
+## 6. 架构落点
 
-- **实现放 `internal/platform/darwin`**（Objective-C/cgo 桥到 Sparkle）；fake 在 `internal/platform/fake`。
-  发行构建通过 `daygo_updater` tag 接入，开发构建不下载或伪造更新能力。
-- **Go Core 保持 `CGO_ENABLED=0` 可构建**：业务不接触 Sparkle，只对着 `Updater` 端口与 fake 写代码 /
-  测试；`go test ./internal/...` 仍须在 Linux 通过。
-- **跨平台端口统一，引擎分平台定**：Windows
-  已另按 [WinSparkle 决策](delivery-auto-update-windows.md)实现；Linux 更新仍不可用，具体引擎待决。本文只定 macOS。
+- 实现在 `internal/platform/darwin`（Objective-C / cgo），确定性 fake 在 `internal/platform/fake`；业务只面向 `Updater` 端口，
+  Go Core 保持 `CGO_ENABLED=0` 可构建。
+- 发行脚本以 `daygo_updater` tag 构建并嵌入固定版本框架；普通开发构建不嵌入 Sparkle，`factory.NewUpdater` 返回
+  `nil`，由绑定层返回 `native_unavailable`。
 
-## 7. 可行性实验（G-native 前置，先于实现）
+## 7. 验证要求
 
-对应 [06 §6.6 第 8 项](../06-native-integration.md#66-选型时要回答的问题)「原生形态确定前验证可行性；
-Updater 完成时验证真实升级」，可先做的有限实验（不产出正式 release）：
+| 场景 | 预期 | 失败条件 |
+|---|---|---|
+| feed 解析 | 正确解析版本，有 / 无更新状态明确 | 解析失败、状态不明 |
+| EdDSA 校验 | 错误 / 缺失签名的归档被拒绝，不落地 | 接受未签名或错签名包 |
+| 更新重启收尾 | 分段先收尾，锁释放并重获，未确认帧重放 | 未收尾即重启、重启后拿不到锁 |
+| 真实升级保留 | schema 迁移、数据与密钥读回、录制授权保留 | 丢数据、重复授权未解释、无法恢复 |
 
-| 实验 | 操作 | 预期 | 失败条件 |
-|---|---|---|---|
-| feed 可达与解析 | 发一份测试 `appcast.xml` 到测试 Release，触发检查 | 正确解析版本、发现 / 无更新状态明确 | 解析失败、状态不明 |
-| EdDSA 校验 | 用错误 / 缺失签名的归档喂给 Sparkle | 拒绝安装并报错，不落地被篡改包 | 接受未签名 / 错签名包 |
-| 更新重启收尾 | 触发一次真实升级，观察重启前后 | 分段先收尾 / 移交，锁释放并重获，未确认帧重放 | 关窗被当退出、未收尾即重启、重启后拿不到锁 |
-| 真实升级保留 | 旧版写匿名卡片 / 测试密钥，升级到新版 | schema 迁移、数据读回、密钥读取、捕获所有者锁保留 | 丢数据、重复授权未解释、无法恢复 |
+匿名原生回调夹具覆盖收尾时机；真实 Sparkle 下载与安装重启须在真实 macOS 完整观察，未做的增量不得宣称通过。
 
-## 8. 未验证与门禁（G-native）
+## 8. 回退
 
-- **真机验收：2026-09-22 用户确认通过（无逐项记录）**：Sparkle 集成、后台 / 交互检查、下载校验、原子替换、重启收尾、真实升级保留数据与
-  授权身份，均须在真实 macOS 完整观察。
-- **发布身份**：原待验收 G-native 身份于 10-13 用户确认已验收，未附证书 / 公证或 Gatekeeper 核验记录
-  （[签名身份决策](delivery-macos-signing-identity.md)）。自签名开发证书仍不等同 Developer ID + 公证。
-- **EdDSA 流程**：私钥只在本机钥匙串和 GitHub Actions Secret，公钥编入两端适配器 / `Info.plist`；
-  原待验收的正式产物正确 / 错误签名路径于 10-13 用户确认已验收，未附逐项运行或签名核验记录。
-- **发布链路**：Release workflow 在两端安装器齐备后用 Ed25519 签名最终资产、生成共用 appcast
-  并上传；缺少更新私钥或安装器时失败关闭。已实现 CI / feed、真实安装升级及后续更新增量于
-  10-13 用户确认已验收，未附逐项记录；平台签名仍不作为 feed 生成前置，材料本轮未独立核验。
-
-## 9. 回退
-
-停用不可用的更新入口，回退到「用户手动下载新版本」；`Updater` 缺实现时绑定返回
-`native_unavailable`，UI 隐藏更新入口。schema 版本变动必须走 [data 备份恢复计划](data-backup-retention.md)，
-不能仅替换二进制或删库。任何回退保留 pending 截图、已发布媒体与用户配置。
+停用更新入口后可手动下载新版本。`Updater` 缺实现时绑定返回 `native_unavailable`，设置页显示更新服务不可用。
+schema 变动必须走[数据备份恢复](data-backup-retention.md)，不能仅替换二进制或删库；任何回退都保留 pending 截图、已发布媒体与用户配置。

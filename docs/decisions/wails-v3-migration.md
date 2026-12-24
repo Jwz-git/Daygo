@@ -24,10 +24,8 @@ Sparkle / WinSparkle 及九语言 NSIS 安装链路。
 
 验证依次覆盖纯 Go 门禁、匿名 macOS 原生宿主、真实 WebView 绑定、Windows 安装器和安装版升级。
 对照版本是 `c07a0cc` 的 Wails v2 宿主。回退可还原 v3 宿主迁移提交并重新构建旧宿主。
-沿用原 schema 和录制格式，可在匿名副本上演练 v2 回读。正式发布身份和真实安装升级单独验收。
+迁移时的 schema 和录制格式与 v2 相同，此后的 schema 升级不能靠还原宿主提交降级。
+正式发布身份和真实安装升级单独验收。
 
-
-macOS 匿名宿主 IT-14 已通过，Linux arm64 的纯 Go 测试和带 GTK4 / WebKitGTK 6.0 的宿主构建通过。
-Windows amd64 宿主交叉编译及本地 NSIS 匿名夹具通过，安装链路仍需目标平台验证。
-详见 [录制宿主实测](../modules/recording.md#验证记录)和
+实测结果与未验证项见 [录制宿主实测](../modules/recording.md#验证记录)和
 [安装与更新验证记录](../modules/delivery.md#验证记录)。

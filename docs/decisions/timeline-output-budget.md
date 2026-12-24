@@ -21,7 +21,8 @@
   所有模型的 token 截断。
 - 只凭明确的协议字段识别 token 终止：Responses 的
   `incomplete_details.reason=max_output_tokens`、Chat 的 `finish_reason=length`、
-  Anthropic 的 `stop_reason=max_tokens` 或 `model_context_window_exceeded`。
+  Anthropic 的 `stop_reason=max_tokens` 或 `model_context_window_exceeded`、
+  Gemini 的 `finishReason=MAX_TOKENS`。
   Chat 的 `length` 也可能来自上下文限制，因此固定错误只说达到 token 限制。
 - 使用类型化原因保留外部 `invalid_output` 分类，不接受截断正文，即使其 JSON 合法。
   此原因不在同一 Provider 内原样重试，直接交给既有回退链；其它错误保留原有策略。
