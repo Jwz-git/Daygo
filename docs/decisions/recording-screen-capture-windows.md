@@ -84,7 +84,7 @@ Windows 没有 `NSApplicationActivationPolicy` 的同构 API，激活策略请�
 WGC 实测中，屏蔽 Edge 后窗口从画面消失，露出底层窗口。另有分段写入、探测与解码闭环，以及静态链接后在不含 MinGW 的 PATH 下启动的记录。
 
 未逐项验证：多屏切换与旋转、HDR、受保护内容、GDI 是否绕过保护、会话建立后的 `AcquireNextFrame` 错误码、全部 WC 竞态、
-24 小时资源，以及干净机器上的安装与启动。WC / WD 矩阵见 [06](../06-native-integration.md) 与 [delivery 执行册](../modules/delivery.md)。
+24 小时资源，以及干净机器上的安装与启动。矩阵见 08 [§8.6.3 WC](../08-testing-strategy.md#863-wc真实-windows-捕获矩阵)与[§8.6.4 WD](../08-testing-strategy.md#864-wd真实-windows-分发矩阵)。
 
 ## 6. 边界与回退
 

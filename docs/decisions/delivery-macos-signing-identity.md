@@ -59,9 +59,9 @@ DAYGO_DEV_SIGN_IDENTITY="Daygo Dev" ./scripts/package-macos.sh # 稳定签名打
 
 ## 4. 验证边界
 
-- **本机准备记录**（2026-09-25）。固定自签名证书的 PKCS#12 在本机和临时钥匙串均导入成功。
-  按证书哈希签临时可执行文件后，DR 包含 `identifier "io.github.jwz-git.Daygo" and certificate leaf`。
-  当时记录两项 Secret 已配置，尚无该证书的 CI 安装包或升级记录。本次未读取 Secret。
+- **本机与 CI**。2026-09-25 固定证书的 PKCS#12 在本机和临时钥匙串均导入成功，签临时可执行文件后 DR 包含
+  `identifier "io.github.jwz-git.Daygo" and certificate leaf`。v1.0.0–v1.0.2 的发布任务含 §3.1 的指纹与 DR 检查并成功，
+  运行链接见 [delivery 执行册](../modules/delivery.md#当前状态与证据)；没有另行下载安装包核对。
 - **跨版本验收**。安装后授权、重启生效、换构建后保持授权，以及连续两版 CI 产物 DR 一致、Sparkle 升级后
   无须重新授权且 Console 无签名拒绝，属于[用户确认](../09-roadmap.md#911-本轮验收记录与证据边界)范围，缺逐项真机记录。
 - 干净机 Gatekeeper / 公证可行性，以及同一身份下密钥与录制授权跨重启、升级的保持，属 [G-native](../09-roadmap.md#94-全局门禁与阻塞范围)。

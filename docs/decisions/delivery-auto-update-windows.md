@@ -36,7 +36,7 @@ appcast 的 Windows enclosure 带 `/DAYGO_UPDATE`，让旧适配器也进入安�
 更新安装器必须通过 Ed25519 验证；有 Authenticode 证书时再提供平台签名。2026-09-25 用户决定
 不申请正式平台签名材料，发布工作流不再以 Authenticode 验证阻止 appcast 生成。
 Ed25519 私钥只在本机钥匙串和受保护的 GitHub Actions Secret，客户端只包含公钥。无 Authenticode
-时的真实安装与升级及后续安装交接增量于 10-13 用户确认已验收，未附逐项记录；feed 可用仍不能替代真机证据。
+时的真实安装与升级及后续安装交接增量于 2026-10-13 用户确认已验收，未附逐项记录；feed 可用仍不能替代真机证据。
 
 ## 回退与验收
 

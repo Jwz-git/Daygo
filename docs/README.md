@@ -105,7 +105,7 @@
 | [macOS 自动更新](decisions/delivery-auto-update.md) | 已实现 | Sparkle、Ed25519 appcast 与安装前收尾 |
 | [Windows 自动更新](decisions/delivery-auto-update-windows.md) | 已实现 | WinSparkle、NSIS 与共用 appcast |
 | [Linux 安装包](decisions/delivery-linux-packaging.md) | `.deb` 已实现，其它形态待定 | Ubuntu 24.04 `.deb` 与候选保留 |
-| [chat 会话模型](decisions/chat-session-model.md) | 已实现 | 多会话、原子消息与会话级 provider 选择 |
+| [chat 会话模型](decisions/chat-session-model.md) | 已实现，消息留存与审计来源标记待定 | 多会话、原子消息与会话级 provider 选择 |
 | [agent MCP 传输与进程模型](decisions/agent-mcp-transport.md) | 已实现 | 共享 HTTP 与 stdio、只读库 / socket 写入与来源审计 |
 | [play 玩法选型：方块拼岛](decisions/play-game-style.md) | **提议，待用户确认** | 六类候选对比、软上限与无 streak 约束 |
 
