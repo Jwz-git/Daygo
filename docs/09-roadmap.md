@@ -60,13 +60,13 @@
 
 ### 9.1.2 当前不足与改进清单
 
+缺号为已关闭并移除的项，编号不复用。
+
 | ID / 优先级 | 模块 / 能力 | 现状 | 下一步与完成标准 |
 |---|---|---|---|
 | AUD-01 / 高 | recording 空闲采样；timeline 空闲短路 | macOS 已采样并接入判定，离席、阅读、视频与不可用输入有 Go 夹具；Windows / Linux 仍写 NULL，短路不生效；调用量未量化。见 [决策](decisions/recording-idle-sampling.md) | macOS 真实离席、静态阅读与播放器验收并记录调用次数；Windows 真机确认显示器唤醒信号后接入；不可用时保持 NULL |
 | AUD-02 / 高 | recording 捕获健康；data 诊断 | 看门狗在 `capturing` 中超过 `interval × 5` 无帧提交时发 `recording:warning`，状态栏与 WebView 可见 | 写入方静默失败与诊断计数仍待处理 |
-| AUD-03 / 已关闭 | delivery 工程门禁 | `gate.sh` 对未格式化 Go 文件失败并列出跳过项，[`core-checks.yml`](../.github/workflows/core-checks.yml) 在 Ubuntu 干净检出运行 | 发布打包是否依赖该检查需用户另行决定 |
 | AUD-04 / 已关闭 | recording 停止意图 | 用户决定保持现状：手动停止不跨重启保存 | 改变语义须重新决策并补契约 / 迁移夹具；系统事件仍不得把 `idle` 变为 `capturing` |
-| AUD-05 / 已关闭 | agent / chat 范围 | 用户决定不按版本分期 | 外部写入仍受 `agentEditsEnabled`（默认关）门禁 |
 | AUD-06 / 中 | delivery 构建版本 | `appVersion` 已由 `build-desktop.sh` / Windows 构建入口经 `-ldflags -X` 注入（开发构建为 `0.0.0`）；Windows 脚本与 `test-build-flags.ps1` 未在 Windows 主机运行 | 在发布包上核对 `Info.plist` / Windows 版本资源与 `GetCapabilities.appVersion` 一致，并在 Windows 主机运行 `test-build-flags.ps1` |
 | AUD-07 / 中 | timeline 搜索；daily 即时触发与点击唤回；recording Linux；agent Windows CLI | 时间线搜索已实现（存储、分页、绑定与界面）；Linux 仅 GNOME 46 捕获试点与分段编码，System 为 `nil`；其余未实现 | 搜索待接 CLI / MCP / Chat 入口；其余暂缓，Linux 按各自决策推进 |
 | AUD-08 / 中 | timeline 识别质量；daily 摘要；providers 调用量 | 缺识别准确率、摘要事实错误率、统计偏差和单位时间调用量指标 | 建小规模匿名人工标注集与固定场景，对模型 / 提示词变更比较分类错误、时间偏差、遗漏与调用量 |

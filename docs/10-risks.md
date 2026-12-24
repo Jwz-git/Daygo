@@ -19,7 +19,7 @@
 | H-2 | 时钟串解析偏差 | 高 | timeline / time 与 cards |
 | H-3 | 分段格式选型失误 | 高 | recording / 分段与 media-read |
 | H-4 | LLM 输出解析脆弱 | 高 | timeline / 输出解析 |
-| H-5 | 核心门禁被绕过（已缓解） | 高 | delivery / 持续门禁，AUD-03 |
+| H-5 | 核心门禁被绕过（已缓解） | 高 | delivery / 持续门禁 |
 | M-1 | 纯 Go SQLite 的 WAL 行为 | 中 | data / db-core |
 | M-2 | WebView 渲染帧条的性能 | 中 | timeline / 真实帧条 |
 | M-3 | 打包、签名与安装内容漂移 | 中 | delivery / G-native 提前探针 |
@@ -167,7 +167,7 @@ Windows 只有短时跨进程 smoke 与用户确认，没有一小时 DB-8 的�
 
 原生专项检查覆盖不到普通 service / storage / 前端变更。现由 Ubuntu 干净检出运行 `gate.sh` 的核心 CI 与格式错误非零退出
 夹具缓解。发布打包不依赖该检查，是否改为依赖属于发布流程变更，需用户决定；Python / 目标平台跳过单列，不能记为通过
-（AUD-03，[08 §8.8](08-testing-strategy.md#88-ci-门禁)）。
+（[08 §8.8](08-testing-strategy.md#88-ci-门禁)）。
 
 ---
 

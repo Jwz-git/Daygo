@@ -44,7 +44,7 @@
 | 启动与恢复 | 持写入锁及捕获锁、目录可用时在分析前执行[对账](../04-data-flow.md#416-崩溃恢复)。自动开始录制还需授权和路由主 Provider。手动停止不跨重启保存（AUD-04，用户决定） | 缺 `moov` 有夹具。`blocked` 登记后提交前中断的恢复待验证 |
 | macOS 宿主 | 红叉隐藏窗口与 Dock 运行标记、捕获继续；Dock「退出」、Cmd+Q、状态栏退出走同一收尾后终止；普通退出遇收尾失败默认保留应用，关机 / 注销独立放行；状态栏不可用时保留 Dock 恢复入口；登录启动推迟首次建窗。红叉隐藏 120 秒后，页面确认可恢复时拆除 `WKWebView` 并清空缩略图与 favicon 缓存，不可回收时上报封闭原因供诊断显示 | 匿名宿主回归与测量见下；正式安装身份下的真实鼠标关窗、旧 WebContent 退出与持续捕获未验证 |
 | macOS 状态栏 | 状态首行与五类图标，只读 / 不可用时禁用操作；左键打开 SwiftUI `NSPanel`（录制状态、四档暂停、今日目标或已记录时长、最多三条可勾选计划），右键 / Ctrl+左键打开原生菜单；面板按 4 点逻辑日取数，关闭期间不查 SQLite，计划写入核对逻辑日、原状态与写入所有权 | race 定向测试、匿名原生 smoke 与 Wails 夹具；外部点击收起、完整退出收尾、浅深色与已安装版本重启读回未验证 |
-| 原生文案 | `SetNativeUiLabels` 下发应用选择器标题 / 过滤器名、更新拒绝说明；菜单与状态栏文案九语言 | — |
+| 原生文案 | 状态栏与面板文案、其余原生界面（应用选择器、应用菜单、更新窗口与拒绝说明、日记 / 计划 / 分心通知）分两条通道下发九语言文案，字段见 [05 §5.5.1](../05-interface-contract.md#551-绑定方法目录) | — |
 | 测试专用绑定 | `production` 且无 `daygo_test_tools` 时 `CaptureTest`、`OpenCaptureTestFolder`、`ClearHistoryData` 返回 `permission_denied`，`PollSystemEvents` 返回空列表；`VITE_DAYGO_TEST_TOOLS=1` 构建保留测试页 | 三种构建标签下 `internal/app` 测试通过；Windows 构建脚本断言未在 Windows 主机运行，未在已安装正式包上实测 |
 | Windows 录制目录迁移 | 停写、分段收尾后复制到空目录，状态与有效目录持久化，重启续做复制或旧目录清理；recorder 以 `storage_migration` 停止并按原状态恢复 | 媒体根缓存只有 Go 夹具 |
 

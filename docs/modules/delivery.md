@@ -68,7 +68,7 @@ data 负责遥测设置和载荷边界，delivery 接入 opt-in 崩溃报告及�
 
 ## 实现切片与集成
 
-1. AUD-06：在下一个发布包上核对版本一致性，并在 Windows 主机运行 `test-build-flags.ps1`。
+1. AUD-06：版本注入自 v0.6.3 起进入发布包，在现有发布包上核对一致性，并在 Windows 主机运行 `test-build-flags.ps1`。
 2. 崩溃报告：与 data 先定遥测设置和载荷边界，再接 opt-in 上报。
 3. 发布打包是否依赖核心 CI 通过：属于发布流程变更，需用户另行决定。
 
@@ -121,8 +121,7 @@ schema 版本变动必须走 data 的备份恢复计划，不能仅替换二进�
   每个状态，检查按钮、尺寸与主题，可另存截图供查看；手动运行，不在 CI 与 `gate.sh` 内。
 - **Linux 打包**：[`linux-package-check.yml`](../../.github/workflows/linux-package-check.yml) 在 `test`、`codex/**`
   推送与 PR 上于 Ubuntu 24.04 amd64 / arm64 运行 `test-linux-package.py` 与 `package-linux.sh 0.0.0`，检查元数据、
-  安装、动态依赖与卸载。`test-linux-package.py` 与 `test-linux-desktop.py`
-  不在 `gate.sh` 内，在 macOS 上因临时目录 `/private/var` 解析与 Linux 主机检查而失败。
+  安装、动态依赖与卸载。该夹具只能在 Linux 主机运行，见[脚本说明](../../scripts/README.md#gates-fixtures--diagnostics)。
 - **构建参数与入口**：`python3 scripts/test-build-flags.py`（版本注入、非法版本拒绝、QA 标签）与
   `python3 scripts/test-entrypoints.py`（gofmt 门禁、文档检查范围、开发脚本清理范围）由 `gate.sh` 运行。
 - **配套网页**：`npm --prefix web run test:unit` 与 `npm --prefix web run build`。2026-10-14 的 Edge 无头测量中，

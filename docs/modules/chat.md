@@ -36,9 +36,9 @@ shell；不暴露原始帧、分段路径、密钥或 LLM payload；采用原子
 | 订阅协议 | ChatGPT 订阅的稀疏 SSE（缺 Content-Type、终态不重复正文）由 providers 层读取，chat 信封 / 校验 / 权限不变 | `TestChatGPTSubscriptionToolTurnWithSparseCompletion`（期望两次 HTTP、一次工具执行、四条消息） |
 | 前端 | store / 视图：对话列表与全局指令页签、进入即新会话草稿、有标题后入列表、工具消息折叠为一行摘要（展开参数 / 结果 JSON）、输入按会话保留、IME 组合不误发、32 KiB 前端预检；离开页面解除对话与设置事件订阅，迟到加载不重新订阅，重进查回漏掉的消息 | 前端夹具和用户确认。订阅解绑与恢复未在真实 WebView 切换路由验证 |
 
-**尚未实现**：search 读工具（语义随 CLI §5.9.1 定案）、status 读命令（依赖 recorder）、
+**尚未实现**：search 读工具（AUD-07，复用[时间线搜索](../decisions/timeline-search.md)的查询）、status 读命令（依赖 recorder）、
 chat 写入独立审计与诊断计数（chat 不经 socket，不写 `agent-writes.log`）、消息留存策略（待定）。
-回合 / 协议夹具不代表答案事实准确（AUD-07 / 08）。
+回合 / 协议夹具不代表答案事实准确（AUD-08）。
 
 ## 能力与跨层职责
 
@@ -67,8 +67,8 @@ chat 是终端功能，不向其他模块输出能力。chat 服务在 `internal
 ## 实现切片与集成
 
 1. 诊断计数：工具错误、预算终止与取消计入 data 的既有诊断框架（`llm_calls` 行目前只可手工核对）。
-2. 写入审计：与 agent 模块共定审计来源标记后再接入。
-3. search / status 读工具：分别等 CLI §5.9.1 语义与 recorder 状态读面定案。
+2. 写入审计：[agent](agent.md) 写入已用 `source` 标记来源，chat 是否写同一日志及其取值定下后再接入。
+3. search / status 读工具：search 与 [agent](agent.md) 的 CLI / MCP 入口一起接入；status 等 recorder 状态读面定案。
 
 ## 验收、阻塞与回退
 

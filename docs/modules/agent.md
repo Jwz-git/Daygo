@@ -31,10 +31,10 @@
 | 宿主接线 | `app.Run` 仅在读写实例上监听 `<支持目录>/agent.sock`；handler 先用 chat 工具的严格 schema 校验参数，再交给与 chat 同源的共享执行器，因此同校验、同事件（UI 自动刷新） | 同源断言；用户确认 |
 | 共享 MCP | 设置 `system.mcpHttpEnabled` 默认关。仅主实例在本机提供无状态 Streamable HTTP，六读十一写，进程内共用只读连接池，写仍经 socket。每次启动轮换内存凭据，Claude Code 连接时用 `mcp-headers` 短命令获取授权头 | 匿名宿主夹具覆盖开关、读写门禁、事件与审计、并发、取消、端口占用和凭据轮换。macOS 上以 Claude Code 2.1.334 和 Claude Desktop 所带 2.1.345 / 2.1.347 运行四路隔离的 `claude mcp list`，均连接同一端点；用户确认。未验证真实桌面多日运行 |
 | 兼容 MCP | `daygo mcp` stdio 服务，六读十一写（含 `card_merge` 与计划四项写、`plan` 读），读走只读库、写走 socket；单行上限 1 MiB，超限行分块丢弃后可继续读下一条，处理串行 | schema / stdio 转发夹具；真实客户端往返与合并卡片流程用户确认 |
-| 设置页「Agent 访问」 | `GetAgentConnection` 返回可执行文件绝对路径、socket 状态与实际监听的本机 URL。页面提供共享服务开关、Claude Code HTTP 配置、兼容 stdio 配置与 CLI 示例，不假定 `daygo` 在 PATH；路径位于 App Translocation 或 `/Volumes/` 时提示先移入「应用程序」 | 前端夹具（MCP 配置 / shell 引号 / DTO 解析）；原 stdio 界面有用户确认。HTTP 端点连接实测见上，未附设置页逐项验收记录 |
+| 设置页「MCP / CLI」 | `GetAgentConnection` 返回可执行文件绝对路径、socket 状态与实际监听的本机 URL。页面提供共享服务开关、Claude Code HTTP 配置、兼容 stdio 配置与 CLI 示例，不假定 `daygo` 在 PATH；路径位于 App Translocation 或 `/Volumes/` 时提示先移入「应用程序」 | 前端夹具（MCP 配置 / shell 引号 / DTO 解析）；原 stdio 界面有用户确认。HTTP 端点连接实测见上，未附设置页逐项验收记录 |
 | Windows | Wails 生产构建默认 `-H windowsgui`，终端得不到输出，因此设置页只提供 MCP 配置、不展示 CLI；管道 MCP 与 AF_UNIX `agent.sock` 已实现 | 用户确认，无逐项真机记录 |
 
-**未实现**：search（语义随 timeline 搜索一并定）、Windows 终端 CLI（§9.8 #25）、对外接口的诊断计数（AUD-07）。
+**未实现**：search 与 Windows 终端 CLI（AUD-07，后者待 §9.8 #25 决策）、对外接口的诊断计数。
 
 ## 能力与跨层职责
 
@@ -64,7 +64,7 @@ CLI 与 MCP 不打开第二个写连接，写一律经 `agent.sock` → 绑定�
 
 ## 实现切片与集成
 
-1. search：与 timeline 搜索（AUD-07）一并定语义后再接 CLI / MCP / chat。
+1. search（AUD-07）：匹配与分页语义已由[时间线搜索决策](../decisions/timeline-search.md)确定，CLI / MCP / chat 复用同一个 storage 查询。
 2. Windows 终端 CLI：先落 §9.8 #25 决策（是否附带 `daygo-cli.exe`）。
 3. 诊断：对外接口的慢查询、错误分类计入 data 的诊断框架。
 

@@ -63,7 +63,6 @@
 - **Go**：`CGO_ENABLED=0 go test ./internal/storage ./internal/timeutil ./internal/insight ./internal/agentread ./internal/app`
   覆盖 v19 → v20 迁移、日内时刻 / DST / 跨午夜、派生分钟手算夹具、绑定 / 校验 / 只读实例 / 共享执行器 / socket、
   提醒开始 / 取消 / 幂等 / 分心阈值 / 当日上限及通知能力支持 / 不支持 / 拒绝 / 无数据库分支。
-- **能力门禁**：`go test ./internal/platform/darwin -run TestNotificationsUnavailableWithoutAppBundle -count=1`
-  只证明无 bundle 时不广告通知，不证明授权或投递。
+- **通知能力门禁**：与日记提醒共用，见 [daily](daily.md#验证记录)。
 - **前端**：`npm --prefix frontend run test:unit` 含 `plan.test.ts`、store 事件 / 迟到响应 / 隐藏合并夹具与 `PlanBlockForm` SSR 夹具（SSR 不证明真实视觉）。
 - **未测量**：实际通知投递耗时。
