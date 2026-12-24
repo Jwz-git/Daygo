@@ -134,7 +134,7 @@ macOS 是当前主线，Windows 与 Linux（只适用 GNOME Shell 46 用户会�
 | 激活策略（18） | AppKit 同步应用并确认 | 无同等策略，窗口由 app 管理 | 未实现 |
 | 通知（20） | UNUserNotificationCenter；点击唤回未实现 | C++/WinRT toast；点击唤回未实现 | 未实现 |
 | 密钥（21） | Keychain | Credential Manager | Secret Service |
-| 更新（22） | Sparkle（仅发行 tag 构建） | WinSparkle | 无应用内更新；Ubuntu 24.04 amd64 / arm64 `.deb` |
+| 更新（22） | Sparkle + Daygo 更新窗口（仅发行 tag 构建） | WinSparkle | 无应用内更新；Ubuntu 24.04 amd64 / arm64 `.deb` |
 | 实例锁 | `flock` | `LockFileEx` | `flock` |
 
 三平台的 `Media` 都兼容 legacy JPEG；便携路径 [`mediafile`](../internal/platform/mediafile/mediafile.go) 只支持 JPEG

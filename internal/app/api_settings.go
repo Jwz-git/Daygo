@@ -105,6 +105,9 @@ func (b *Backend) UpdateSettings(patch SettingsPatchDTO) (SettingsDTO, error) {
 			}
 		}
 	}
+	if slices.Contains(changed, settings.KeyAppearanceTheme) {
+		b.pushUpdateTheme(snapshot.Theme)
+	}
 	b.recorderMu.Lock()
 	activeRecorder := b.recorder
 	b.recorderMu.Unlock()

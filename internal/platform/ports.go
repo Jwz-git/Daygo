@@ -207,6 +207,18 @@ type UpdateCopySink interface {
 	SetInstallRefusedMessage(message string)
 }
 
+// UpdateWindowSink is implemented by updaters that present the update in Daygo's
+// own window rather than their framework's. Copy and theme both come from Go:
+// the adapter holds no locale and reads no settings.
+type UpdateWindowSink interface {
+	// SetUpdateWindowLabels needs every field; an incomplete bundle keeps the
+	// previous copy.
+	SetUpdateWindowLabels(labels UpdateWindowLabels)
+	// SetUpdateWindowTheme takes the appearance.theme setting: system, light or
+	// dark.
+	SetUpdateWindowTheme(theme string)
+}
+
 // CapturePermissionReporter lets a separately enabled capture bridge report
 // availability without pretending that unrelated System capabilities exist.
 type CapturePermissionReporter interface {

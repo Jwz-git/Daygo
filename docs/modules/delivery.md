@@ -30,7 +30,7 @@ CLI / agent socket / MCP 归 [agent 模块](agent.md)，Chat 归 [chat 模块](c
 | Linux 桌面运行环境 | GTK 应用 ID 为 `io.github.jwz-git.Daygo`，GTK4 / GNOME 通过同名 desktop entry 找图标，本地构建用 [`install-linux-desktop.py`](../../scripts/install-linux-desktop.py) 注册。运行时需要 `secret-tool` 与 Secret Service 钥环（API key）、显式启用的 GNOME 46 捕获扩展（录制）、AppIndicator / StatusNotifier 宿主（托盘）；WebKit 沙箱被 AppArmor 拦截时见 [脚本说明](../../scripts/README.md#linux-startup-apparmor-and-webkit-sandbox) | GTK3 / GTK4 入口与 CLI 标签夹具在 `gate.sh` 中运行；desktop entry 注册夹具只能在 Linux 主机运行 |
 | Linux 安装包 | [`package-linux.sh`](../../scripts/package-linux.sh) 仅生成 `Daygo-X.Y.Z-ubuntu-24.04-<arch>.deb`（amd64 / arm64），含桌面入口和图标，版本写入包与应用；不启用 GNOME 扩展，不实现应用内更新，见 [分发决策](../decisions/delivery-linux-packaging.md) | Debian 13 arm64 容器的替身程序打包夹具确认仅生成 `.deb`。[双架构 CI](https://github.com/Jwz-git/Daygo/actions/runs/47036264794)（`56198b3`）的真实打包、SHA-256、安装、动态依赖检查与卸载通过；真实桌面 G-host / G-native 无逐项记录 |
 | 发布工作流 | [`publish-release.yml`](../../.github/workflows/publish-release.yml) 在 Release 发布后补齐缺失的 DMG / NSIS / `.deb`；正式版 macOS 与 Windows 资产齐备并用 Ed25519 签名后上传 `appcast.xml`，预发布跳过；缺 `SPARKLE_ED25519_PRIVATE_KEY` 时不上传 feed；手动重跑旧 tag 时沿用该 tag 的文件名和架构。appcast 发布不以 Developer ID、公证或 Authenticode 为前置条件，见[更新决策](../decisions/delivery-auto-update.md) | 资产选择与 appcast 字段有匿名夹具；[v1.0.0](https://github.com/Jwz-git/Daygo/actions/runs/47352952525)、[v1.0.1](https://github.com/Jwz-git/Daygo/actions/runs/49706790491)、[v1.0.2](https://github.com/Jwz-git/Daygo/actions/runs/49795579074) 由 Release 事件触发并成功，附件齐全。附件内容、签名与旧版原地更新未逐项验证 |
-| 应用内更新 | macOS Sparkle 2（仅带 `daygo_updater` 标签的发行构建，开发构建显示不可用）；Windows WinSparkle + NSIS，按 `windows-x64` / `windows-arm64` 分发。检查、下载与等待决定期间继续录制，真正安装重启前才复查所有权并收尾，失败拒绝重启；Windows 更新模式最多等待 30 秒释放文件，UAC 取消或启动失败恢复录制；只有捕获所有者才能安装更新 | macOS 回调与 Windows x64 / ARM64 的匿名覆盖安装夹具通过；已发布旧版对新签名资产的实机升级无逐项记录 |
+| 应用内更新 | macOS Sparkle 2（仅带 `daygo_updater` 标签的发行构建，开发构建显示不可用），询问、检查、下载、安装与失败都在 [Daygo 自绘的更新窗口](../decisions/delivery-auto-update.md#31-更新窗口)里，跟随应用语言与主题；Windows WinSparkle + NSIS，按 `windows-x64` / `windows-arm64` 分发。检查、下载与等待决定期间继续录制，真正安装重启前才复查所有权并收尾，失败拒绝重启（macOS 在更新窗口里说明原因）；Windows 更新模式最多等待 30 秒释放文件，UAC 取消或启动失败恢复录制；只有捕获所有者才能安装更新 | macOS 回调与更新窗口夹具、Windows x64 / ARM64 的匿名覆盖安装夹具通过；更新窗口另用匿名测试应用、本地 feed 与真实 Sparkle 2.10.0 走通升级、错签名拒绝、已是最新、取消下载、收尾失败与首次询问，未在 Daygo 发行包中验收；已发布旧版对新签名资产的实机升级无逐项记录 |
 | Windows 安装器 | NSIS Modern UI 2，九语言；桌面快捷方式为完成页可选项，静默安装不新建；卸载只移除安装包拥有的文件，保留数据库、录制、设置、凭据与未知文件；依赖不可用返回 20、文件占用返回 10、更新缺目标返回 30；按安装注册表恢复旧目录，显式 `/D=` 优先 | [x64 / ARM64 CI](https://github.com/Jwz-git/Daygo/actions/runs/47036325134) 的匿名安装、原地升级、占用处理与卸载通过；真实设备上按安装范围验收无逐项记录 |
 | 首次引导 | 新装且为写入实例时依次为欢迎 → 职业分类预设 → AI 服务（可跳过）→ 外观 / 语言 / 截图间隔 / 开机启动 → 屏幕录制授权（仅 macOS，触发重启前先写完成标记）→ 完成；任一步可跳过，读取失败或只读实例不显示；已有数据的库预置完成标记；测试页可预览且不写入 | 预览与入口样式只有前端单测 |
 | 工程门禁 | `gate.sh` 与 [`core-checks.yml`](../../.github/workflows/core-checks.yml) 运行同一套检查，内容与跳过规则见 [08 §8.8](../08-testing-strategy.md#88-ci-门禁) | NSIS 编译与 Windows 执行不在该 CI 覆盖内 |
@@ -114,8 +114,11 @@ schema 版本变动必须走 data 的备份恢复计划，不能仅替换二进�
   占用超时保留、注册表目录恢复、显式 `/D=` 优先、缺目标返回 30、静默安装 / 卸载保留未知文件与 WebView2
   失败处理；非 Windows 主机上执行类用例跳过。载荷为匿名字节，不证明真实 WinSparkle / UAC / 跨版本升级。
 - **macOS 更新回调**：[`native/darwin/updater-smoke.sh`](../../native/darwin/updater-smoke.sh) 用匿名回调调用
-  生产 delegate，由 [`macos-updater-check.yml`](../../.github/workflows/macos-updater-check.yml) 下载固定 Sparkle
-  框架执行；覆盖发现新版时继续录制、安装前收尾、失败拒绝与只恢复一次。不启动真实安装器。
+  生产 delegate 与更新窗口驱动，由 [`macos-updater-check.yml`](../../.github/workflows/macos-updater-check.yml) 下载固定 Sparkle
+  框架执行；覆盖发现新版时继续录制、安装前收尾、失败拒绝与只恢复一次，以及驱动的每个状态、按钮回复、焦点策略和
+  下发内容的字段类型。不启动真实安装器，窗口由录制器替代。
+- **macOS 更新窗口**：[`native/darwin/update-window-smoke.sh`](../../native/darwin/update-window-smoke.sh) 用匿名文案绘制
+  每个状态，检查按钮、尺寸与主题，可另存截图供查看；手动运行，不在 CI 与 `gate.sh` 内。
 - **Linux 打包**：[`linux-package-check.yml`](../../.github/workflows/linux-package-check.yml) 在 `test`、`codex/**`
   推送与 PR 上于 Ubuntu 24.04 amd64 / arm64 运行 `test-linux-package.py` 与 `package-linux.sh 0.0.0`，检查元数据、
   安装、动态依赖与卸载。`test-linux-package.py` 与 `test-linux-desktop.py`

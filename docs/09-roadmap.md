@@ -53,6 +53,7 @@
 - recording：停止后重试收尾、滚动分段记账重试，macOS 空闲采样（AUD-01）。
 - chat：会话不存在时返回 `not_found`，不再误报为未知供应商。
 - delivery：macOS 桌面编译检查工作流。
+- delivery：macOS 更新窗口由 Sparkle 标准 UI 换成 Daygo 自绘窗口，更新器移到独立的 ARC 包。
 - data / agent：`b94a7fb` 将 schema 版本读取移入 `Store.SchemaVersion`，CLI 对外格式不变。
 
 验证边界见各模块执行册；以上均未在安装版本上验收。

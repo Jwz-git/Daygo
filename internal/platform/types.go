@@ -224,6 +224,43 @@ type ApplicationMenuLabels struct {
 	FullScreen    string `json:"fullScreen"`
 }
 
+// UpdateWindowLabels is the copy of the window an UpdateWindowSink draws. The
+// native driver (darwin/sparkle/updater_user_driver.m) reads the same keys.
+type UpdateWindowLabels struct {
+	WindowTitle      string `json:"windowTitle"`
+	PermissionTitle  string `json:"permissionTitle"`
+	PermissionBody   string `json:"permissionBody"`
+	PermissionAllow  string `json:"permissionAllow"`
+	PermissionDeny   string `json:"permissionDeny"`
+	CheckingTitle    string `json:"checkingTitle"`
+	AvailableTitle   string `json:"availableTitle"`
+	AvailableBody    string `json:"availableBody"`
+	DownloadedBody   string `json:"downloadedBody"`
+	ManualBody       string `json:"manualBody"`
+	ReleaseNotes     string `json:"releaseNotes"`
+	AutoDownload     string `json:"autoDownload"`
+	Download         string `json:"download"`
+	Install          string `json:"install"`
+	InstallRelaunch  string `json:"installRelaunch"`
+	Later            string `json:"later"`
+	InstallOnQuit    string `json:"installOnQuit"`
+	Skip             string `json:"skip"`
+	DownloadingTitle string `json:"downloadingTitle"`
+	ExtractingTitle  string `json:"extractingTitle"`
+	ReadyTitle       string `json:"readyTitle"`
+	ReadyBody        string `json:"readyBody"`
+	InstallingTitle  string `json:"installingTitle"`
+	UpToDateTitle    string `json:"upToDateTitle"`
+	UnavailableTitle string `json:"unavailableTitle"`
+	ErrorTitle       string `json:"errorTitle"`
+	ErrorBody        string `json:"errorBody"`
+	// SaveFailedBody explains a restart that was called off because the
+	// recording in progress could not be finalized.
+	SaveFailedBody string `json:"saveFailedBody"`
+	Cancel         string `json:"cancel"`
+	Close          string `json:"close"`
+}
+
 type StatusMessage struct {
 	Title   string `json:"title"`
 	Message string `json:"message"`

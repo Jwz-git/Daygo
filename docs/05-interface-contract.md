@@ -374,6 +374,7 @@ vue-i18n 保留该字面 token，再由 Go 替换为本地 `HH:mm`。`GetRecordi
 - `applicationPickerTitle`：原生应用选择面板标题
 - `applicationPickerFilter`：面板的可执行文件过滤器名称
 - `updateOwnerRequired`：更新弹窗：本实例不是捕获所有者，拒绝安装
+- `updateWindow`：macOS 更新窗口的全部文案
 - `applicationMenu`：macOS 应用 / 编辑 / 窗口菜单
 - `journalReminderTitle`：日记提醒通知标题
 - `journalReminderBody`：日记提醒通知正文
@@ -388,6 +389,8 @@ vue-i18n 保留该字面 token，再由 Go 替换为本地 `HH:mm`。`GetRecordi
   过滤器只是可用性提示，权威校验始终在 `ApplicationInspector`。
 - `updateOwnerRequired` 转发给实现 `platform.UpdateCopySink` 的更新适配器（§5.7）；由平台
   自行渲染安装提示的适配器不实现该端口，下发被跳过。
+- `updateWindow` 转发给实现 `platform.UpdateWindowSink` 的更新适配器（目前只有 macOS），30 个字段须全部非空
+  （完整字段见 `internal/platform/types.go`）：`windowTitle` 为空时 Go 改发 zh-CN 默认值，其余字段有缺时适配器保留上一套。
 - `applicationMenu` 经可选 `ApplicationMenuCopySink` 下发 20 个标题（完整字段见
   `internal/platform/types.go`），仅替换既有菜单项文案，保留 selector、快捷键和 responder chain。
   Cmd+Q 的应用菜单标题为“退出 Daygo”（`quit`）；Dock 的“退出”由 macOS 渲染。
@@ -402,8 +405,8 @@ vue-i18n 保留该字面 token，再由 Go 替换为本地 `HH:mm`。`GetRecordi
 与状态栏文案一样：后端只存 bundle 并按表面路由，不持有 locale，也不做翻译。每个字段在后端
 都有一份 zh-CN 默认值——这些表面除下发外没有第二个文案来源，空值会渲染出无标题或无说明的
 原生对话框。默认值在 `newBackend` 里随状态栏文案一起种下，`configureUpdateInstall` 另在
-安装回调接入时补推一次更新文案：拒绝安装可能早于前端的首次下发。下游对空值的处理不同：
-面板标题为空即不渲染标题，而更新文案为空时适配器**保留上一份**而不是清空 Sparkle 的错误
+安装回调接入时补推一次更新文案与已保存的主题：更新器启动和拒绝安装都可能早于前端的首次下发。下游对空值的处理不同：
+面板标题为空即不渲染标题，而拒绝安装的文案为空时适配器**保留上一份**而不是清空错误
 说明。**平台完全自行渲染的文案（系统授权框、钥匙串授权、WinSparkle 的安装提示）不在本通道
 内，也不做应用内语言适配**——它们的语言只由系统决定。
 
@@ -579,9 +582,9 @@ Linux 没有 System：`GetPermissionState` 只在 Capture 的权限报告成功�
 直接执行「收尾录制 → 调度自重启 → 真退出」，供引导层的「重启使授权生效」按钮调用；无桌面外壳时返回
 `native_unavailable`。macOS 在启动时缓存 TCC 授权，只有完全重启才能让新授权生效，这两个方法即为此存在。
 
-更新弹窗中**属于我们的**那句文案（本实例不是捕获所有者，因此拒绝安装）由前端经
-`SetNativeUiLabels` 下发（§5.5.1），适配器经 `UpdateCopySink` 接收；Sparkle 与 WinSparkle
-自己的对话框文案不由本应用提供，跟随系统语言。
+拒绝安装的文案（本实例不是捕获所有者）由前端经 `SetNativeUiLabels` 下发（§5.5.1），适配器经
+`UpdateCopySink` 接收。macOS 的更新窗口由 Daygo 自绘，全部文案同样由此下发并跟随应用语言，外观跟随
+`appearance.theme`；只有 Sparkle 给出的失败原因仍由框架本地化。WinSparkle 的对话框文案不由本应用提供，跟随系统语言。
 
 检查与下载更新期间继续录制，真正请求安装重启前才复查所有权并收尾，见
 [macOS 更新决策](decisions/delivery-auto-update.md#4-生命周期更新重启前的收尾硬约束)。
@@ -1306,6 +1309,7 @@ frontend/
 | `ApplicationMenuCopySink` / `StatusMessagePresenter` | System | 原生菜单文案与非阻塞提示；业务错误先映射为本地化文案再传入 |
 | `UpdateInstallCoordinator` / `UpdateRelaunchAuthorizer` | Updater | 安装时保住 recorder 与锁的不变量；Sparkle 自行终止进程时只放行被授权的那一次退出 |
 | `UpdateCopySink` | Updater | 接收前端经 `SetNativeUiLabels` 下发的更新弹窗文案，空串保留上一份；弹窗完全由系统渲染的适配器不实现 |
+| `UpdateWindowSink` | Updater | 由 Daygo 自绘更新窗口的适配器接收整套文案与 `appearance.theme`；macOS 实现，缺失时沿用框架自带界面 |
 
 **macOS System ABI（现为 1.10）与状态栏。** 改动任何原生 ABI 时，Go 桥与对应静态库 / DLL 必须一起重建。
 

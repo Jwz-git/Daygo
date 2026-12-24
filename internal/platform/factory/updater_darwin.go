@@ -6,11 +6,11 @@ import (
 	"log"
 
 	"github.com/Jwz-git/Daygo/internal/platform"
-	"github.com/Jwz-git/Daygo/internal/platform/darwin"
+	"github.com/Jwz-git/Daygo/internal/platform/darwin/sparkle"
 )
 
 func NewUpdater() platform.Updater {
-	updater, err := darwin.NewUpdater()
+	updater, err := sparkle.NewUpdater()
 	if err != nil {
 		log.Printf("platform/factory: Sparkle updater unavailable: %v", err)
 		return nil

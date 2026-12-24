@@ -921,10 +921,15 @@ func (b *Backend) shutdown() {
 }
 
 func (b *Backend) configureUpdateInstall(requestShutdown func()) {
-	// The refusal copy has to exist before the first install can be attempted,
-	// which can be earlier than the frontend's label push. The sink is a
-	// separate capability from install coordination, so it is pushed first.
+	// The update copy has to exist before the updater starts, which is earlier
+	// than the frontend's label push. The sinks are separate capabilities from
+	// install coordination, so they are fed first.
 	b.pushUpdateCopy()
+	ctx, cancel := context.WithTimeout(context.Background(), settingsTimeout)
+	defer cancel()
+	if snapshot, err := b.loadSettings(ctx); err == nil {
+		b.pushUpdateTheme(snapshot.Theme)
+	}
 	coordinator, ok := b.updater.(platform.UpdateInstallCoordinator)
 	if !ok {
 		return

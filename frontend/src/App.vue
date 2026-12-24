@@ -46,8 +46,8 @@ const stopWindowRelease = onWindowRelease(() => uiVisibility.visible, (snapshot)
 ))
 onBeforeUnmount(stopWindowRelease)
 
-// Native surfaces (the menu-bar item, the application picker, the updater's
-// install refusal) render outside the webview, so vue-i18n cannot reach them.
+// Native surfaces (the menu-bar item, the application picker, the update
+// window) render outside the webview, so vue-i18n cannot reach them.
 // Push the translated bundles to the backend on load and whenever the locale
 // changes, so they follow the app's language. The shell never unmounts, so the
 // watcher needs no teardown.
@@ -106,6 +106,38 @@ watch(
       applicationPickerTitle: t('native.applicationPicker.title'),
       applicationPickerFilter: t('native.applicationPicker.filterExecutable'),
       updateOwnerRequired: t('native.updater.ownerRequired'),
+      updateWindow: {
+        windowTitle: t('native.updater.window.windowTitle'),
+        permissionTitle: t('native.updater.window.permissionTitle'),
+        permissionBody: t('native.updater.window.permissionBody'),
+        permissionAllow: t('native.updater.window.permissionAllow'),
+        permissionDeny: t('native.updater.window.permissionDeny'),
+        checkingTitle: t('native.updater.window.checkingTitle'),
+        availableTitle: t('native.updater.window.availableTitle'),
+        availableBody: t('native.updater.window.availableBody'),
+        downloadedBody: t('native.updater.window.downloadedBody'),
+        manualBody: t('native.updater.window.manualBody'),
+        releaseNotes: t('native.updater.window.releaseNotes'),
+        autoDownload: t('native.updater.window.autoDownload'),
+        download: t('native.updater.window.download'),
+        install: t('native.updater.window.install'),
+        installRelaunch: t('native.updater.window.installRelaunch'),
+        later: t('native.updater.window.later'),
+        installOnQuit: t('native.updater.window.installOnQuit'),
+        skip: t('native.updater.window.skip'),
+        downloadingTitle: t('native.updater.window.downloadingTitle'),
+        extractingTitle: t('native.updater.window.extractingTitle'),
+        readyTitle: t('native.updater.window.readyTitle'),
+        readyBody: t('native.updater.window.readyBody'),
+        installingTitle: t('native.updater.window.installingTitle'),
+        upToDateTitle: t('native.updater.window.upToDateTitle'),
+        unavailableTitle: t('native.updater.window.unavailableTitle'),
+        errorTitle: t('native.updater.window.errorTitle'),
+        errorBody: t('native.updater.window.errorBody'),
+        saveFailedBody: t('native.updater.window.saveFailedBody'),
+        cancel: t('native.updater.window.cancel'),
+        close: t('native.updater.window.close'),
+      },
       journalReminderTitle: t('native.journalReminder.title'),
       journalReminderBody: t('native.journalReminder.body'),
       // Plan notifications: each placeholder is passed its own name so the

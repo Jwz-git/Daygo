@@ -24,7 +24,7 @@ function residentMenuLabels(): Plugin {
           },
           native: {
             applicationPickerTitle: applicationPicker.title, applicationPickerFilter: applicationPicker.filterExecutable,
-            updateOwnerRequired: updater.ownerRequired, applicationMenu,
+            updateOwnerRequired: updater.ownerRequired, updateWindow: updater.window, applicationMenu,
             journalReminderTitle: journalReminder.title, journalReminderBody: journalReminder.body,
             planStartTitle: plan.startTitle, planStartBody: plan.startBody,
             planDistractionTitle: plan.distractionTitle, planDistractionBody: plan.distractionBody,

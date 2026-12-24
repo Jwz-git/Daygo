@@ -1,18 +1,23 @@
 //go:build darwin && cgo && daygo_updater
 
-package darwin
+package sparkle
 
 /*
-#cgo CFLAGS: -F${SRCDIR}/../../../build/deps/Sparkle-2.10.0
-#cgo LDFLAGS: -F${SRCDIR}/../../../build/deps/Sparkle-2.10.0 -Wl,-rpath,${SRCDIR}/../../../build/deps/Sparkle-2.10.0 -framework Sparkle -framework Foundation -framework AppKit
+#cgo CFLAGS: -fobjc-arc -F${SRCDIR}/../../../../build/deps/Sparkle-2.10.0 -I${SRCDIR}/../../../../native/include
+#cgo LDFLAGS: -F${SRCDIR}/../../../../build/deps/Sparkle-2.10.0 -Wl,-rpath,${SRCDIR}/../../../../build/deps/Sparkle-2.10.0 -framework Sparkle -framework Foundation -framework AppKit
+#cgo LDFLAGS: ${SRCDIR}/../../../../build/native/darwin/universal/libdaygo_capture.a -framework SwiftUI -Wl,-rpath,/usr/lib/swift
 #include <stdlib.h>
+#include "daygo_update_window.h"
 #include "updater_bridge.h"
 */
 import "C"
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"log"
 	"sync"
 	"time"
 	"unsafe"
@@ -38,6 +43,7 @@ var activeUpdaterMu sync.RWMutex
 var _ platform.Updater = (*Updater)(nil)
 var _ platform.UpdateInstallCoordinator = (*Updater)(nil)
 var _ platform.UpdateCopySink = (*Updater)(nil)
+var _ platform.UpdateWindowSink = (*Updater)(nil)
 var _ platform.UpdateRelaunchAuthorizer = (*Updater)(nil)
 
 func NewUpdater() (*Updater, error) {
@@ -59,7 +65,9 @@ func (u *Updater) CheckForUpdates(ctx context.Context, interactive bool) error {
 	if interactive {
 		flag = 1
 	}
-	C.dg_updater_check(flag)
+	if C.dg_updater_check(flag) != 0 {
+		return errors.New("Sparkle updater did not start")
+	}
 	return nil
 }
 
@@ -131,6 +139,33 @@ func (u *Updater) SetInstallRefusedMessage(message string) {
 	defer C.free(unsafe.Pointer(c))
 	C.dg_updater_set_install_refused_message(c)
 }
+
+// SetUpdateWindowLabels implements platform.UpdateWindowSink.
+func (u *Updater) SetUpdateWindowLabels(labels platform.UpdateWindowLabels) {
+	data, err := json.Marshal(labels)
+	if err != nil {
+		log.Printf("update window labels unavailable: %v", err)
+		return
+	}
+	c := C.CString(string(data))
+	defer C.free(unsafe.Pointer(c))
+	if C.dg_updater_set_window_labels(c) != 0 {
+		log.Printf("update window labels incomplete; keeping the previous copy")
+	}
+}
+
+// SetUpdateWindowTheme implements platform.UpdateWindowSink.
+func (u *Updater) SetUpdateWindowTheme(theme string) {
+	value := C.uint32_t(C.DG_UPDATE_WINDOW_THEME_SYSTEM)
+	switch theme {
+	case "light":
+		value = C.DG_UPDATE_WINDOW_THEME_LIGHT
+	case "dark":
+		value = C.DG_UPDATE_WINDOW_THEME_DARK
+	}
+	C.dg_updater_set_window_theme(value)
+}
+
 func (u *Updater) Close() error {
 	u.closeOnce.Do(func() {
 		C.dg_updater_stop()
