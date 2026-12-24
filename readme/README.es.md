@@ -75,7 +75,7 @@ Analiza tu semana con el flujo semanal, mapa de calor de enfoque y distracción,
 | Captura y almacenamiento | Intervalo de 1 / 5 / 10 / 20 / 30 / 60 s (10 s por defecto); altura de 720 / 1080 px (1080 por defecto); límite de disco con limpieza por segmentos completos; Windows permite mover la carpeta de grabaciones |
 | IA multiprotocolo y respaldo | API Key compatible con OpenAI Chat Completions, OpenAI Responses, Anthropic Messages y Google Gemini (prioriza envío directo de segmentos MP4 finalizados elegibles y recurre a capturas si no aplica); también admite suscripción de ChatGPT vía OAuth, varios modelos por proveedor y cadena de respaldo ordenada |
 | Planes y notificaciones | Bloques de plan de hoy con estado completado; notificaciones nativas en macOS y Windows para recordatorio de diario, inicio de plan y alertas de distracción |
-| Apariencia, categorías e idioma | Claro / Oscuro / Sistema; preajustes de categorías por perfil en la guía inicial con nombre, orden y color editables; inicio automático con el sistema; 9 idiomas de interfaz |
+| Apariencia, categorías e idioma | Claro / Oscuro / Sistema; preajustes de categorías por perfil en la guía inicial con nombre, orden y color editables; inicio automático con el sistema (macOS / Windows); 9 idiomas de interfaz |
 
 > **Día lógico a las 4:00 AM**: la línea de tiempo, los planes, el diario y los objetivos dividen cada día a las **4:00 AM hora local**, mientras que el resumen de standup agrupa por día natural. La actividad nocturna puede asignarse de forma distinta entre vistas.
 
@@ -120,7 +120,7 @@ La grabación usa **capturas discretas** en lugar de un flujo continuo de grabac
 
 ## Contribuir
 
-El desarrollo activo transcurre en la rama `test` con **Go 1.26.10 + Wails v3.1.0 + Vue 3**; `main` es la rama estable (ver [registro de migración a Wails v3 GA](../docs/decisions/wails-v3-migration.md)). Go gestiona la lógica de producto y las escrituras en SQLite, las capacidades del sistema se aíslan tras interfaces y Vue accede a Go mediante bindings TypeScript generados.
+El desarrollo activo transcurre en la rama `test` con **Go 1.26.10 + Wails v3.1.0 + Vue 3**; `main` es la rama estable. Go gestiona la lógica de producto y las escrituras en SQLite, las capacidades del sistema se aíslan tras interfaces y Vue accede a Go mediante bindings TypeScript generados.
 
 ### Requisitos
 

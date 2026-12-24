@@ -75,7 +75,7 @@ Step back with a weekly workflow overview, focus vs. distraction heatmap, catego
 | Capture & storage | Intervals: 1 / 5 / 10 / 20 / 30 / 60 s (default 10 s); height: 720 / 1080 px (default 1080); configurable disk cap with full-segment cleanup; Windows supports relocating the recordings folder |
 | Multi-protocol AI & fallback | API Key supports OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, and Google Gemini (prefers direct upload of eligible finalized MP4 segments for timeline analysis, falling back to screenshots); also supports ChatGPT subscription OAuth; multi-model providers and ordered fallback chains |
 | Plans & notifications | Today's plan blocks with completion tracking; native macOS / Windows notifications for daily journal reminders, plan start, and distraction alerts |
-| Theme, categories & i18n | Light / Dark / System; onboarding career category presets with editable names, order, and colors; launch at login; 9 UI languages |
+| Theme, categories & i18n | Light / Dark / System; onboarding career category presets with editable names, order, and colors; launch at login (macOS / Windows); 9 UI languages |
 
 > **4 AM logical day**: Timeline, plans, journal, and goals split days at **4:00 AM local time**, while standup recaps group by calendar day. Late-night work can therefore appear under different days across these views.
 
@@ -120,7 +120,7 @@ Capture uses **discrete screenshots** rather than a continuous screen-recording 
 
 ## Contributing
 
-Active development happens on `test` with **Go 1.26.10 + Wails v3.1.0 + Vue 3**; `main` is the stable branch (see the [Wails v3 GA migration record](../docs/decisions/wails-v3-migration.md)). Go owns product logic and SQLite writes, platform adapters sit behind ports, and Vue talks to Go through generated TypeScript bindings.
+Active development happens on `test` with **Go 1.26.10 + Wails v3.1.0 + Vue 3**; `main` is the stable branch. Go owns product logic and SQLite writes, platform adapters sit behind ports, and Vue talks to Go through generated TypeScript bindings.
 
 ### Prerequisites
 

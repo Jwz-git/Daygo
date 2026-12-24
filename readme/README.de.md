@@ -75,7 +75,7 @@ Analysieren Sie Ihre Woche mit Wochenverlauf, Fokus-/Ablenkungs-Heatmap, Kategor
 | Aufnahme & Speicher | Intervall 1 / 5 / 10 / 20 / 30 / 60 s (Standard 10 s); Höhe 720 / 1080 px (Standard 1080); konfigurierbares Speicherlimit mit Segment-Bereinigung; unter Windows lässt sich der Aufnahmeordner verschieben |
 | Multi-Protokoll-KI & Fallback | API Key unterstützt OpenAI Chat Completions, OpenAI Responses, Anthropic Messages und Google Gemini (bevorzugt direkten Upload geeigneter abgeschlossener MP4-Segmente, sonst Fallback auf Screenshots); außerdem ChatGPT-Abo per OAuth, mehrere Modelle pro Anbieter und geordnete Fallback-Ketten |
 | Pläne & Benachrichtigungen | Heutige Planblöcke mit Erledigt-Markierung; native macOS-/Windows-Benachrichtigungen für Journal-Erinnerungen, Planstart und Ablenkungshinweise |
-| Design, Kategorien & Sprachen | Hell / Dunkel / System; Berufskategorie-Vorlagen beim Erststart mit frei anpassbaren Namen, Reihenfolge und Farben; Autostart beim Anmelden; 9 UI-Sprachen |
+| Design, Kategorien & Sprachen | Hell / Dunkel / System; Berufskategorie-Vorlagen beim Erststart mit frei anpassbaren Namen, Reihenfolge und Farben; Autostart beim Anmelden (macOS / Windows); 9 UI-Sprachen |
 
 > **Logischer Tag ab 4:00 Uhr**: Zeitachse, Pläne, Journal und Ziele trennen Tage um **4:00 Uhr Ortszeit**, während Standup-Zusammenfassungen nach Kalendertagen gruppieren. Spätabendliche Arbeit kann daher unterschiedlich zugeordnet sein.
 
@@ -120,7 +120,7 @@ Die Erfassung nutzt **einzelne Screenshots** statt eines dauerhaften Aufnahme-St
 
 ## Mitwirken
 
-Die laufende Entwicklung erfolgt im Branch `test` mit **Go 1.26.10 + Wails v3.1.0 + Vue 3**; `main` ist der stabile Branch (siehe [Wails v3 GA Migrationsprotokoll](../docs/decisions/wails-v3-migration.md)). Go übernimmt Geschäftslogik und SQLite-Schreibzugriffe, Plattformfunktionen sind über Schnittstellen entkoppelt, und Vue kommuniziert über generierte TypeScript-Bindings mit Go.
+Die laufende Entwicklung erfolgt im Branch `test` mit **Go 1.26.10 + Wails v3.1.0 + Vue 3**; `main` ist der stabile Branch. Go übernimmt Geschäftslogik und SQLite-Schreibzugriffe, Plattformfunktionen sind über Schnittstellen entkoppelt, und Vue kommuniziert über generierte TypeScript-Bindings mit Go.
 
 ### Voraussetzungen
 

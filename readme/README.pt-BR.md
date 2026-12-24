@@ -75,7 +75,7 @@ Revise a semana com fluxo semanal, mapa de calor de foco e distração, distribu
 | Captura e armazenamento | Intervalos de 1 / 5 / 10 / 20 / 30 / 60 s (padrão 10 s); altura de 720 / 1080 px (padrão 1080); limite de disco com limpeza por segmentos completos; Windows permite mover a pasta de gravações |
 | IA multiprotocolo e fallback | API Key compatível com OpenAI Chat Completions, OpenAI Responses, Anthropic Messages e Google Gemini (prioriza envio direto de segmentos MP4 finalizados elegíveis, com fallback para capturas); também suporta assinatura ChatGPT via OAuth, vários modelos por provedor e cadeia ordenada de fallback |
 | Planos e notificações | Blocos de plano do dia com marcação de concluído; notificações nativas no macOS e Windows para lembrete do diário, início de plano e alertas de distração |
-| Aparência, categorias e idioma | Claro / Escuro / Sistema; predefinições de categorias por profissão na integração inicial com nome, ordem e cor editáveis; iniciar com o sistema; 9 idiomas de interface |
+| Aparência, categorias e idioma | Claro / Escuro / Sistema; predefinições de categorias por profissão na integração inicial com nome, ordem e cor editáveis; iniciar com o sistema (macOS / Windows); 9 idiomas de interface |
 
 > **Dia lógico às 4h00**: linha do tempo, planos, diário e metas dividem o dia às **4h00 no horário local**, enquanto o resumo de standup agrupa por dia civil. Atividades de madrugada podem aparecer em dias diferentes nessas visões.
 
@@ -120,7 +120,7 @@ A gravação utiliza **capturas discretas** em vez de um fluxo contínuo de grav
 
 ## Como contribuir
 
-O desenvolvimento ativo ocorre na branch `test` com **Go 1.26.10 + Wails v3.1.0 + Vue 3**; `main` é a branch estável (veja o [registro de migração Wails v3 GA](../docs/decisions/wails-v3-migration.md)). Go cuida da lógica de produto e das escritas no SQLite, recursos de plataforma ficam atrás de interfaces e Vue conversa com Go via bindings TypeScript gerados.
+O desenvolvimento ativo ocorre na branch `test` com **Go 1.26.10 + Wails v3.1.0 + Vue 3**; `main` é a branch estável. Go cuida da lógica de produto e das escritas no SQLite, recursos de plataforma ficam atrás de interfaces e Vue conversa com Go via bindings TypeScript gerados.
 
 ### Pré-requisitos
 

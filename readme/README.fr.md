@@ -75,7 +75,7 @@ Prenez du recul grâce au flux hebdomadaire, à la carte thermique focus/distrac
 | Capture et stockage | Intervalle 1 / 5 / 10 / 20 / 30 / 60 s (10 s par défaut) ; hauteur 720 / 1080 px (1080 par défaut) ; quota disque avec nettoyage par segment complet ; déplacement du dossier d’enregistrement pris en charge sous Windows |
 | IA multi-protocoles et repli | Clé API compatible OpenAI Chat Completions, OpenAI Responses, Anthropic Messages et Google Gemini (envoi direct prioritaire des segments MP4 finalisés éligibles, sinon repli sur captures d’écran) ; prise en charge de l’abonnement ChatGPT via OAuth, multi-modèles par fournisseur et chaîne de repli ordonnée |
 | Planning et notifications | Blocs de planning du jour avec suivi d’achèvement ; notifications natives macOS / Windows pour le rappel de journal, le début d’un bloc et les alertes de distraction |
-| Apparence, catégories et langues | Clair / Sombre / Système ; préréglages de catégories métier au premier lancement (noms, ordre et couleurs modifiables) ; lancement à la session ; 9 langues d’interface |
+| Apparence, catégories et langues | Clair / Sombre / Système ; préréglages de catégories métier au premier lancement (noms, ordre et couleurs modifiables) ; lancement à la session (macOS / Windows) ; 9 langues d’interface |
 
 > **Journée logique à 4 h 00** : la chronologie, le planning, le journal et les objectifs changent de jour à **4 h 00 heure locale**, tandis que la synthèse de standup suit le jour calendaire. Le travail nocturne peut donc être rattaché différemment selon la vue.
 
@@ -120,7 +120,7 @@ L’enregistrement repose sur des **captures discrètes** plutôt qu’un flux v
 
 ## Contribuer
 
-Le développement actif se fait sur la branche `test` avec **Go 1.26.10 + Wails v3.1.0 + Vue 3** ; `main` est la branche stable (voir le [journal de migration Wails v3 GA](../docs/decisions/wails-v3-migration.md)). Go porte la logique métier et les écritures SQLite, les capacités système passent par des interfaces, et Vue appelle Go via les bindings TypeScript générés.
+Le développement actif se fait sur la branche `test` avec **Go 1.26.10 + Wails v3.1.0 + Vue 3** ; `main` est la branche stable. Go porte la logique métier et les écritures SQLite, les capacités système passent par des interfaces, et Vue appelle Go via les bindings TypeScript générés.
 
 ### Prérequis
 

@@ -75,7 +75,7 @@ Daygo 是面向 **macOS**、**Windows** 與 **Linux** 的本地優先工作記�
 | 截圖與儲存 | 間隔 1 / 5 / 10 / 20 / 30 / 60 秒（預設 10 秒）；高度 720 / 1080 px（預設 1080）；支援磁碟佔用上限與整段清理，Windows 支援遷移錄製目錄 |
 | 多協議 AI 與回退 | API Key 支援 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Google Gemini（符合條件的完整已收尾 MP4 分段優先直傳，否則回退截圖）；另支援 ChatGPT 訂閱授權；單服務多模型與有序回退鏈 |
 | 計畫與系統通知 | 支援今日計畫時間區塊與完成標記；macOS / Windows 支援每日日記提醒、計畫開始與分心系統通知 |
-| 外觀、分類與語言 | 淺色 / 深色 / 跟隨系統；首次引導內建職業分類預設，分類名稱、順序與配色可自由編輯；支援開機自啟與 9 種介面語言 |
+| 外觀、分類與語言 | 淺色 / 深色 / 跟隨系統；首次引導內建職業分類預設，分類名稱、順序與配色可自由編輯；支援開機自啟（macOS / Windows）與 9 種介面語言 |
 
 > **關於凌晨 4 點邏輯日**：時間軸、計畫、日記與目標以本機時間凌晨 **4:00** 劃分一天，站會摘要按日曆日彙整，深夜工作的歸屬可能因此不同。
 
@@ -120,7 +120,7 @@ Daygo 是面向 **macOS**、**Windows** 與 **Linux** 的本地優先工作記�
 
 ## 參與開發
 
-日常開發分支 `test` 基於 **Go 1.26.10 + Wails v3.1.0 + Vue 3**，`main` 為穩定分支（遷移範圍見 [Wails v3 GA 遷移記錄](../docs/decisions/wails-v3-migration.md)）。Go 負責業務邏輯與 SQLite 寫入，平台能力透過介面隔離，Vue 透過產生的 TypeScript 綁定存取 Go。
+日常開發分支 `test` 基於 **Go 1.26.10 + Wails v3.1.0 + Vue 3**，`main` 為穩定分支。Go 負責業務邏輯與 SQLite 寫入，平台能力透過介面隔離，Vue 透過產生的 TypeScript 綁定存取 Go。
 
 ### 環境需求
 
