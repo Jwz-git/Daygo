@@ -108,8 +108,8 @@ Windows 录制目录迁移另需匿名分段夹具（复制取消、满盘或权
 
 见 [05 §5.10.3](05-interface-contract.md#5103-接口测试门禁) 的完整表。要点：
 
-- **DTO 形状**用黄金 JSON 快照锁定字段名、可空性、枚举取值；
-- **错误码**遍历绑定方法的错误路径，断言全部是 `*apperr.Error` 且 code 在封闭表内；
+- **DTO 形状**用黄金 JSON 快照锁定核心 DTO 的字段名、可空性、枚举取值，其余由各功能测试覆盖；
+- **错误码**封闭集、编码与静态策略由 `apperr` 测试锁定，各绑定的错误路径由各功能测试断言，没有统一遍历；
 - **事件名**集中在 `internal/app/events.go`，前端只在 `api/` 的薄 wrapper 中订阅；
 - **platform 端口**用同一套 `platformtest` 跑 fake 与真实适配层，逐条断言见
   [05 §5.7.4](05-interface-contract.md#574-fake-实现与契约测试)。目前只有 fake 接入并四套全绿；真实适配层没有
@@ -339,8 +339,8 @@ Linux 资源采样须纳入 Daygo、编码 FFmpeg、临时解码 FFmpeg / ffprob
 ./scripts/gate.sh
 ```
 
-它依次执行引导、Go 格式 / vet / 测试、Linux / Darwin / Windows 的无 cgo 核心交叉构建、前端单测 / 类型检查 / 构建、
-`git diff --check HEAD` 与 Python 文档 / 入口 / 安装器夹具。分层命令见 [AGENTS.md §5](../AGENTS.md#5-构建测试与验证门禁)。
+它依次执行引导、Go 构建 / 测试 / vet / 格式、Linux / Darwin / Windows 的无 cgo 核心交叉构建、GNOME 扩展策略测试、
+前端单测 / 类型检查 / 构建、`git diff --check HEAD` 与 Python 文档 / 入口 / 安装器夹具。分层命令见 [AGENTS.md §5](../AGENTS.md#5-构建测试与验证门禁)。
 
 - **跳过不等于通过。** 缺 `python3` 时，脚本跳过 Python 检查并在末行输出 `gate: passed with skipped checks` 和检查名。
   缺 NSIS 或非 Windows 导致的安装器用例跳过只出现在 Python 测试摘要中，末行仍可能显示 `gate: passed`。

@@ -14,7 +14,7 @@
 ├── daygo.sqlite (+ -wal, -shm)   业务数据库
 ├── daygo.sqlite.lock             写入锁（flock / LockFileEx）
 ├── capture.lock                  捕获所有者锁，与写入锁相互独立
-├── recordings-location.guard     录制目录迁移的互斥标记
+├── recordings-location.guard     录制目录迁移后，阻止自动恢复更早的数据库备份
 ├── recordings/segments/          活跃帧段与已收尾不可变段
 ├── recordings/staging/           legacy JPEG 与旧 pending 兼容路径
 ├── recordings/timelapses/        每张卡片的时间压缩视频（目标，未实现）
@@ -431,8 +431,10 @@ CREATE TABLE providers (
 - 模型没有独立身份，只是附在 provider 上的有序字符串列表；`max_images` 与具体模型无关，按 provider 计
   （[决策](decisions/providers-multi-model.md)）。
 
-`app_settings` 的键空间与 `SettingsDTO` 的分组一一对应
-（结构见 [`internal/app/settings_dto.go`](../internal/app/settings_dto.go)，语义见 [05 §5.5.2](05-interface-contract.md#552-dto-目录)）：
+`app_settings` 的键按 `SettingsDTO` 分组命名
+（结构见 [`internal/app/settings_dto.go`](../internal/app/settings_dto.go)，语义见 [05 §5.5.2](05-interface-contract.md#552-dto-目录)）。
+`providers.routing` 与 `storage.recordingsDirectory` 不在该 DTO 里，分别经路由和录制位置绑定读写；
+录制目录迁移的中间状态另存于内部键 `storage.recordingsMigration`：
 
 | 键 | 类型 | 默认 |
 |----|------|------|
