@@ -256,8 +256,8 @@ func TestWeekStart(t *testing.T) {
 	}
 }
 
-// Sunday before 4 AM belongs to the previous week because its logical day is
-// Saturday — the direct consequence of the 4 AM alignment.
+// Sunday before 4 AM has Saturday as its logical day, which is still in the
+// same Monday-based week, so crossing 4 AM on Sunday does not change the week.
 func TestWeekStartFourAMAlignment(t *testing.T) {
 	loc := mustLocation(t, "Asia/Shanghai")
 	before := LogicalDay(time.Date(2026, time.September, 13, 3, 59, 59, 0, loc), loc)
@@ -276,9 +276,9 @@ func TestWeekStartFourAMAlignment(t *testing.T) {
 	if weekBefore != "2026-09-07" || weekAfter != "2026-09-07" {
 		t.Fatalf("Sunday 03:59/04:00 weeks = %q, %q; both want 2026-09-07", weekBefore, weekAfter)
 	}
-	// The actual split is Saturday midnight..4 AM: Saturday 2026-09-12 is the
-	// last day of the week starting 2026-09-07 either way, so the alignment
-	// matters for days near the boundary, verified above via logical days.
+	// The week changes at Monday 4 AM: Monday before 4 AM has Sunday as its
+	// logical day and therefore belongs to the previous week. That boundary is
+	// covered by TestWeekWindowTotalityAndContainment.
 }
 
 func TestWeekWindowDSTAndOddZones(t *testing.T) {
