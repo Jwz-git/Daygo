@@ -51,8 +51,8 @@ flowchart LR
 第 2 层不是冗余：它是第 1 层的兜底。写占位帧而不是**跳过**这一帧，是为了时间线上仍能
 看到"这段时间有活动"，只是没有内容——跳过会让用户误以为那段时间没在工作。
 
-分段路径把占位帧标为 `screenshots.redacted = 1`。当前 `GetCardMedia` 的帧引用只有 `id` 和 `capturedAt`。
-`FrameRefDTO.redacted` 属于规划中的 `GetFrameStrip`，显式标注“内容已屏蔽”仍是界面要求。
+分段路径把占位帧标为 `screenshots.redacted = 1`。`GetCardMedia` 的帧引用只有 `id` 和 `capturedAt`，
+不带该标记；界面显式标注“内容已屏蔽”仍是要求，尚未实现。
 
 **无法安全排除时必须失败关闭**，不得退回未过滤的真实画面。`blocked` 表示隐私命中，分段写脱敏占位。
 `privacy_unsupported` 表示无法提供所需能力，本次捕获失败。名单非空时按以下顺序处理。

@@ -549,8 +549,7 @@ func (b *Backend) ApplyCategoryPreset(categories []CategoryPresetDTO) error {
 // RetryBatches requeues failed batches by explicit user action: status back
 // to pending with the failure info cleared and the attempt counter reset
 // (docs/05 §5.5.1). It returns immediately; the scheduler picks the batches
-// up on its next tick and progress arrives as batch:progress /
-// timeline:updated events.
+// up on its next tick and changes arrive as timeline:updated events.
 func (b *Backend) RetryBatches(batchIDs []int64) error {
 	b.timelineTaskMu.Lock()
 	defer b.timelineTaskMu.Unlock()
@@ -614,8 +613,7 @@ func (b *Backend) StopRetries(batchIDs []int64) error {
 // failed, failed_empty) for re-analysis — the explicit user path to rebuild
 // cards with an updated prompt. Dismissed and skipped-short batches stay as
 // they are. It returns immediately; the scheduler picks the pending batches
-// up on its next tick and progress arrives as batch:progress /
-// timeline:updated events.
+// up on its next tick and changes arrive as timeline:updated events.
 func (b *Backend) ReprocessDay(day string) error {
 	b.timelineTaskMu.Lock()
 	defer b.timelineTaskMu.Unlock()

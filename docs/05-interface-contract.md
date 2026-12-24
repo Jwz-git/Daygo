@@ -88,9 +88,9 @@ flowchart TD
 
 ### 5.3.3 可空、枚举、集合
 
-- 可空：Go 用指针，TS 侧为 `T | null`。**禁止 `0`、`""`、`-1` 哨兵值**。
-  唯一例外是 `AppearanceSettingsDTO.Language` 的空串——它表示"跟随系统"，是一个真实取值
-  而非缺失，并且在 §5.5.2 显式说明。
+- 可空：Go 用指针，TS 侧为 `T | null`。**不得用 `0`、`""`、`-1` 冒充缺失值**。
+  现有带特殊含义的零值须在 §5.5.2 写明，例如 `language` 空串（跟随系统）、`availableVersion` 空串
+  （有更新但版本号未知）、`peakHour = -1`（没有专注时段）；新增字段用指针。
 - 枚举：一律字符串常量，Go 侧 `type XxxState string`。跨界不使用整型枚举。
 
   | 枚举 | 取值 |
@@ -111,7 +111,6 @@ flowchart TD
   | Provider | `display_name ASC, id ASC` | 无 |
   | 搜索结果 | `startTs DESC, id DESC` | 默认 20，最大 50 |
   | 卡片帧引用（`GetCardMedia`） | `capturedAt ASC, id ASC` | 最大 600 |
-  | 帧条（`GetFrameStrip`，规划中） | `capturedAtTs ASC` | 最大 240 |
 
 ### 5.3.4 粒度与副作用
 
@@ -146,21 +145,13 @@ func (e *Error) Unwrap() error { return e.err }
 func E(code Code, msg string, err error) *Error
 ```
 
-前端薄 wrapper 解析首段，未匹配的一律降级为 `internal`：
-
-```ts
-const RE = /^daygo:([a-z_]+): ([\s\S]*)$/
-
-export function toApiError(e: unknown): ApiError {
-  const raw = e instanceof Error ? e.message : String(e)
-  const m = RE.exec(raw)
-  return m ? { code: m[1] as ApiErrorCode, message: m[2] } : { code: 'internal', message: raw }
-}
-```
+前端用 [`parseBindingErrorCode`](../frontend/src/lib/bindingError.ts) 只取错误码，匹配不到时返回 `null`，
+由调用方显示通用文案；`message` 不直接呈现给用户。
 
 ### 5.4.1 错误码表（封闭集合）
 
-`retryable` 与 `report` 是**静态映射**，两侧都按此表处理，不通过负载传递。
+“可重试”与“上报”是**静态映射**，由 `apperr.Code` 的 `Retryable()` / `Reportable()` 给出，不通过负载传递。
+两者目前只有契约测试，没有生产调用方：遥测上报未实现，前端也没有统一的自动重试。“前端处理”是各界面应遵循的处理方式。
 
 | code | 含义 | 可重试 | 上报 | 前端处理 |
 |------|------|:------:|:----:|----------|
@@ -241,13 +232,13 @@ Chat 方法见 §5.12。绑定随具体能力接入，不等待所属模块全�
 | `UpdateCardDetailedSummary` | timeline | 写·幂等（空串清除） | `timeline:updated` | `not_found` |
 | `DeleteCard` | timeline | 写·幂等（软删除） | `timeline:updated` | `not_found` |
 | `MergeCards` | timeline | 写·非幂等（与分析改写串行化；原 ID 重放返回 `not_found`） | `timeline:updated` | `invalid_argument` `not_found` `not_capture_owner` `database_error` |
-| `RetryBatches` | timeline | 写·非幂等 | `timeline:updated` `batch:failed`（`batch:progress` 规划中） | `not_found` `conflict` |
+| `RetryBatches` | timeline | 写·非幂等 | `timeline:updated` `batch:failed` | `not_found` `conflict` |
 | `StopRetries` | timeline | 写·幂等（封顶 attempts） | `timeline:updated` | `not_found` `invalid_argument` |
 | `SaveCategories` | timeline | 写·幂等（全量覆盖） | `timeline:updated`（仅改名触及的日期） | `invalid_argument` `not_capture_owner` |
 | `ApplyCategoryPreset` | timeline | 写·幂等（仅首次引导：按名更新 / 新建预设行，删除无引用的其余用户分类；引导完成后拒绝） | —（匹配保留存储名，不改写卡片） | `invalid_argument` `conflict` `not_capture_owner` |
 | `DeleteBatches` | timeline | 写·幂等（软删除） | `timeline:updated` | `not_found` `invalid_argument` |
 | `DeleteDayFailures` | timeline | 写·幂等（软删除） | `timeline:updated` | `invalid_argument` `not_capture_owner` `database_error` |
-| `ReprocessDay` | timeline | 写·非幂等（终态批次重置回 pending） | `timeline:updated` `batch:failed`（`batch:progress` 规划中） | `invalid_argument` `conflict` |
+| `ReprocessDay` | timeline | 写·非幂等（终态批次重置回 pending） | `timeline:updated` `batch:failed` | `invalid_argument` `conflict` |
 | `ReprocessCard` | timeline | 写·非幂等（短卡折叠时一并替换前驱） | `timeline:updated` | `invalid_argument` `conflict` `provider_failed` `provider_not_configured` `not_found` |
 | `GetCardVerdict` | timeline | 读 | — | `invalid_argument` `database_error` |
 | `SaveCardReview` | timeline | 写·幂等 | — | `invalid_argument` `not_capture_owner` |
@@ -265,7 +256,7 @@ Chat 方法见 §5.12。绑定随具体能力接入，不等待所属模块全�
   分类（`System` / `Idle`，由流水线赋值）时返回 `invalid_argument`，**不得**自动创建
   分类。
 - `DeleteCard` 是软删除并返回可清理的 timelapse 路径给内部维护；对前端只是 `error`。
-- `RetryBatches` / `ReprocessDay` 立即返回，结果经 `timeline:updated` / `batch:failed` 通知后重新拉取（`batch:progress` 规划中，当前不发送）：
+- `RetryBatches` / `ReprocessDay` 立即返回，结果经 `timeline:updated` / `batch:failed` 通知后重新拉取：
   `RetryBatches` 重置 `attempts` 并清空失败信息后回到 `pending`；调用方传入的
   id 里只要有一个不是失败终态的批次，整个调用返回 `invalid_argument` 且不落任何改动。
 - 真正退出（macOS Dock / Cmd+Q、状态栏退出、更新重启、系统退出）取消本次进程的手动 `RetryBatches` /
@@ -280,7 +271,7 @@ Chat 方法见 §5.12。绑定随具体能力接入，不等待所属模块全�
   否则返回 `invalid_argument` 且不落任何改动。
 - `ReprocessCard` 同步复用所选窗口的 observations 生成卡片。右边界固定，满足[短卡折叠规则](04-data-flow.md#435-单卡重写)
   且前驱跨度无在途批次时，左边界可扩展至前驱起点，跨分类替换前驱。显式替换不启用自动分析的人工区间保护。
-  不产生 `batch:progress`。调用方须按长任务设置超时
+  调用方须按长任务设置超时
   （绑定层 5 分钟）。卡片没有来源批次、或该窗内没有 observations 时返回 `invalid_argument`；
   该窗仍有批次在 `pending` / `processing` 时返回 `conflict`；模型三次都给不出合法输出、
   或 provider 调用失败时返回 `provider_failed` 且**不写入任何改动**。
@@ -301,13 +292,11 @@ Chat 方法见 §5.12。绑定随具体能力接入，不等待所属模块全�
 | 方法 | 负责模块 | 类型 | 事件 | 主要错误码 |
 |------|----------|------|------|-----------|
 | `GetCardMedia` | timeline | 读 | — | `invalid_argument` `not_found` `database_error` |
-| `GetFrameStrip`（规划中） | timeline | 读 | — | `invalid_argument` |
 
 `GetCardMedia` 返回**引用**而非像素：卡片时间窗内的帧列表（`CardMediaFrameDTO`：数字
 `id` + `capturedAt`），按时间升序，上限 600（与 storage 层一致）。像素在浏览器
 按预览或原帧资源请求时才解码（§5.5.4）；无帧的卡片返回空列表而不是错误，播放器
-渲染占位。规划中的 `GetFrameStrip` 是按时间窗（而非卡片）取帧引用的泛化形式，`count`
-上限 240，超出即 `invalid_argument`。
+渲染占位。
 
 #### 录制
 
@@ -634,7 +623,7 @@ UI 无能力时禁用日记 / 计划提醒，已有偏好保留；授权状态�
 **`DiagnosticsDTO`**
 
 - `recordingsBytes` 为有效帧的 `file_size` 之和，见 [03 §3.4](03-data-model.md#34-帧与分段)。
-- `nativeState`："ok" | "restarting" | "unavailable"
+- `nativeState`："ok" | "restarting" | "unavailable"；`restarting` 只有常量，目前不会返回
 - `skippedCardsToday` 沿用既有字段名，实际为进程启动以来解析失败或跨度无效的跳过总数，重启清零，不随逻辑日切换。
 - `storageHealth`：无计数 observer 时为 null
 - `dbStatus`："ok" | "read_only" | "unavailable"
@@ -741,12 +730,6 @@ CardMediaDTO 是一张卡片时间窗内的可回放帧引用，像素经 /media
 - `id`：screenshots.id，即 /media/frame?id=
 - `capturedAt`：Unix 秒
 
-**`FrameRefDTO`**
-
-FrameRefDTO 是规划中 GetFrameStrip 的引用形状（按时间窗取帧的泛化形式）。
-
-- `redacted`：隐私占位帧
-
 #### 录制
 
 **`RecordingStateDTO`**
@@ -792,7 +775,7 @@ Name 与 IconDataURL 是展示数据，不是产品状态：设置只持久化 I
 **`AppearanceSettingsDTO`**
 
 - `theme`："system"|"light"|"dark"
-- `language`：BCP 47；空串表示跟随系统（§5.3.3 的唯一哨兵例外）
+- `language`：BCP 47；空串表示跟随系统
 
 **`LLMSettingsDTO`**
 
@@ -801,8 +784,8 @@ Name 与 IconDataURL 是展示数据，不是产品状态：设置只持久化 I
 
 **`ChatSettingsDTO`**
 
-`chatMemory` 是全局聊天记忆（[决策](decisions/chat-session-model.md)）：用户自定义自由文本，
-非空时注入每个会话系统提示尾部。
+- `memory`：全局聊天记忆（[决策](decisions/chat-session-model.md)），用户自定义自由文本，非空时注入每个会话系统提示尾部
+- `editMode`：readonly | edits，chat 写入门禁，见 §5.12
 
 **`SystemSettingsDTO`**
 
@@ -1020,14 +1003,14 @@ Windows 的错误、取消与关闭更新弹窗回调均清除 `checking`。安�
 | `settings:changed` | 失效 | `{keys: string[]}` | 设置、分类或 provider 写入成功后 |
 | `chat:updated` | 失效 | `{conversationId: string}` | chat 会话或消息落库（新建 / 删除 / 回合内每条消息 / 回合结束） |
 | `recording:state` | 状态 | `{state, lastFrameAtTs?}` | 状态变动、错误及恢复时重读状态。健康帧只携带状态与最新帧时间戳 |
-| `batch:progress` | 状态 | `{batchId: number, step: string, day: string}` | 流水线阶段推进（**规划中，当前不发送**） |
+| `batch:progress` | 状态 | `{batchId: number, step: string, day: string}` | 流水线阶段推进（**规划中**：只有常量，没有发送方） |
 | `batch:failed` | 状态 | `TimelineFailureDTO` | 批次进入失败终态 |
 | `recording:warning` | 状态 | `{kind: string, sinceTs: number}` | 看门狗置位时发送一次，清除前不重复发送 |
 | `update:available` | 状态 | `UpdaterStateDTO` | 发现新版本 |
 | `ui:visibility-changed` | 状态 | `{visible: boolean}` | 有效可见性改变，见下文「UI 可见性」 |
 | `ui:prepare-window-release` | 回收请求 | 整数 token | 主窗口隐藏满 120 秒且允许回收，见下文「UI 可见性」 |
 
-不设 `capabilities:changed` / `permission:changed`：写入 / 捕获所有者锁只在启动时获取，运行期间能力不变，前端以 `Get*` 返回的 `CapabilitiesDTO` 为准；授权状态由前端在开始录制前经 `GetPermissionState` 主动查询；macOS 新授予的屏幕录制权限要重启进程才生效（`RelaunchForPermission`），会话内没有需要推送的授权变化。`batch:progress` 已定常量但尚无发送方，前端在收到 `timeline:updated` / `batch:failed` 后重新拉取。
+不设 `capabilities:changed` / `permission:changed`：写入 / 捕获所有者锁只在启动时获取，运行期间能力不变，前端以 `Get*` 返回的 `CapabilitiesDTO` 为准；授权状态由前端在开始录制前经 `GetPermissionState` 主动查询；macOS 新授予的屏幕录制权限要重启进程才生效（`RelaunchForPermission`），会话内没有需要推送的授权变化。
 
 捕获看门狗独立于捕获循环，只在 `capturing` 时计时。取最近一次提交帧与最近一次
 进入 `capturing` 两者中较晚的时间为 `anchor`。进入包括首次开始、用户暂停到期以及系统唤醒 /
@@ -1040,8 +1023,8 @@ Windows 的错误、取消与关闭更新弹窗回调均清除 `checking`。安�
 
 三条实现约束：
 
-1. **事件名是常量。** Go 侧集中定义在 `internal/app/events.go`，前端从单一常量模块引用；
-   字符串字面量不得散落在组件里（测试见 §5.10）。
+1. **事件名是常量。** Go 侧业务事件集中定义在 `internal/app/events.go`，窗口回收请求由桌面宿主单独发出；
+   前端只在 `src/api/` 的 wrapper 中写事件名，不得散落在组件里（测试见 §5.10）。
 2. **失效通知必须能合并。** 同一个 `day` 在 200 ms 内的多次通知折叠成一次，避免重处理
    一天时触发上百次全量重拉。
 3. **事件不是数据源。** 任何界面都必须能只靠 `Get*` 方法完成首屏渲染；断开事件后功能
@@ -1206,7 +1189,7 @@ frontend/
    名字可以变，**键名变更需要迁移**。
 2. 规范化与夹取发生在 `internal/settings`，不在绑定层也不在前端：`UpdateSettings` 返回的
    是**生效后**的值，可能与传入的不同。
-3. `Watch` 返回的 channel 由实现方在 `ctx` 结束时关闭；消费者必须 `select` 上 `ctx.Done()`。
+3. `SettingsRepo.Watch` 目前没有生产调用方。它返回的 channel 由实现方在 `ctx` 结束时关闭；消费者必须 `select` 上 `ctx.Done()`。
 
 ### 5.6.4 ai / analysis
 
@@ -1477,7 +1460,7 @@ Go 在关闭时取消会话查询，串行发布打开、文案更新和写入�
 | 约束 | 值 |
 |------|-----|
 | 命令名 | `daygo` |
-| 读命令 | `status` · `timeline [YYYY-MM-DD\|today\|yesterday]` · `card <id>` · `daily` · `weekly` · `categories` · `plan [YYYY-MM-DD\|today\|yesterday]`；`search <text>` 规划中 |
+| 读命令 | `status` · `timeline [YYYY-MM-DD\|today\|yesterday]` · `card <id>` · `daily` · `weekly` · `categories` · `plan [YYYY-MM-DD\|today\|yesterday]`；`search` 未实现，接入时复用[时间线搜索](decisions/timeline-search.md#匹配与分页)的查询语义 |
 | 写命令 | `write <operation> '<json arguments>'`（操作集同 §5.9.2）：经 `agent.sock`，不直连数据库；bridge 错误码按同名映射退出码（`invalid_argument`→2、`not_found`→3，其余→1），成功时 `--json` 输出 `{"schema_version":1,"data":...}` |
 | 退出码 | `0` 成功 · `1` 意外 · `2` 参数错误 · `3` 未找到 · `5` 无数据 |
 | 数据库路径覆盖 | `DAYGO_DB` |
@@ -1631,7 +1614,7 @@ CGO_ENABLED=0 go build ./... && CGO_ENABLED=0 go test ./internal/...
 
 ## 5.12 Chat：应用内对话式 Agent
 
-Chat 让用户在应用内用自然语言查询时间线 / 日报 / 周报 / 分类 / 搜索，并在沙箱授权内
+Chat 让用户在应用内用自然语言查询时间线 / 日报 / 周报 / 分类 / 计划，并在沙箱授权内
 完成增删改查。它**不属于 B6 对外接口**：不经 CLI、`agent.sock` 或 MCP，是宿主内功能
 （B1 绑定 + `internal/chat` 服务直接调用与绑定层同源的服务路径）。但工具面与 B6 **同源**：
 读面等于 §5.9.1 的读命令语义，写面不超出 §5.9.2 的十一个操作——三条通道共享一套查询与
@@ -1642,7 +1625,7 @@ Chat 让用户在应用内用自然语言查询时间线 / 日报 / 周报 / 分
 | 约束 | 值 | 理由 |
 |------|-----|------|
 | 形态 | 宿主内 chat 服务（`internal/chat`）+ B1 绑定 | 用户在应用内发起，无需外部进程或第二条协议 |
-| 工具读面 | timeline / card / daily / weekly / categories / plan；search 未实现，语义随 §5.9.1 一并定案 | 与 CLI / MCP 一套查询语义 |
+| 工具读面 | timeline / card / daily / weekly / categories / plan；search 未实现（§5.9.1） | 与 CLI / MCP 一套查询语义 |
 | 工具写面 | 恰为 §5.9.2 的十一个操作 | 不为 chat 引入绑定层没有的写能力 |
 | 写入路径 | 与绑定层同一条服务路径：同校验、同事件；实例不持写入锁时写工具一律拒绝 | 同源；只读实例不因 chat 破坏 |
 | 沙箱门禁 | 设置 `chat.editMode`：`readonly`（默认）/ `edits`；**服务端独立校验**，UI 不承担门禁 | 与 `system.agentEditsEnabled` 分离——那是 `agent.sock` 外部通道的开关，两者独立生效 |
