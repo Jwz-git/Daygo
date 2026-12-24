@@ -20,7 +20,7 @@
 
 | 能力 | 当前实现 | 验证与未验证边界 |
 |---|---|---|
-| db-core | `internal/storage` 的连接、固定 PRAGMA、迁移链（当前 v28；v2、v12 没有独立的旧库夹具，由 v1、v11 夹具连续迁移经过，其余各版都有）、可观测读写封装、只读降级与实例锁（POSIX `flock` / Windows `LockFileEx`）；`canWrite` / `isCaptureOwner` 来自实例锁；空闲连接上限与四连接上限对齐 | DB-1/2/4/6/7/8、IT-13 有自动化；用户确认 |
+| db-core | `internal/storage` 的连接、固定 PRAGMA、迁移链（当前 v28；v18–v27 各有匿名旧库夹具，更早版本未公开发布，不设夹具）、可观测读写封装、只读降级与实例锁（POSIX `flock` / Windows `LockFileEx`）；`canWrite` / `isCaptureOwner` 来自实例锁；空闲连接上限与四连接上限对齐 | DB-1/2/4/6/7/8、IT-13 有自动化；用户确认 |
 | 启动所有权 | 连接层只读的第二实例与未取得捕获锁的写实例都跳过迁移收尾、录制对账、分析与提醒；只有写实例启动数据库维护 | 匿名夹具；未在 Windows 双实例验证 |
 | settings-store | `SettingsRepo` 往返、单事务批量写、错误路径与 `Watch`（ctx 结束关闭）；规范化留给 `internal/settings` | 用户确认 |
 | 维护 | `Checkpoint`（WAL，300 秒）、每日 `VACUUM INTO` 备份保留 7 份并轮换、`IntegrityCheck`；`Maintainer` 由 app 生命周期持有，ctx 取消即退出 | 用户确认 |

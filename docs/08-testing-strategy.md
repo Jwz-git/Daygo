@@ -15,6 +15,7 @@
 夹具放在使用它的包旁边。小型输入直接写在 `_test.go` 的表驱动用例里；需要二进制产物时放
 `internal/<pkg>/testdata/`，例如 [`internal/storage/testdata/`](../internal/storage/testdata/) 的历史版本数据库与损坏库，
 连同 `//go:build ignore` 的生成器 `gen.go` 一起入库——“由上一版本写出的库”无法由本版本的 DDL 重建（DB-2）。
+最早的 v18 夹具是固定基线，生成器只读取它，丢失时从 git 恢复。
 `.gitignore` 用 `!**/testdata/**` 放行这些文件。
 
 **改夹具的期望值必须是一次显式决定**，写进提交说明。"测试挂了就改期望"是本策略要防的主要失效模式。
@@ -88,7 +89,7 @@ LLM 的**输出**不确定，所以不比较端到端文本。LLM 输出的**解
 | ID | 测试 | 断言 |
 |----|------|------|
 | DB-1 | schema 幂等 | 对全新库执行迁移两次，第二次产生零 DDL 变更 |
-| DB-2 | 迁移链 | 每个版本都有"旧库 → 新库"夹具，逐版本升级后结构与数据均符合期望 |
+| DB-2 | 迁移链 | 从首个公开版本的 v18 起，每个版本都有"旧库 → 新库"夹具，升级后结构与数据均符合期望 |
 | DB-3 | 读遍每张表 | 每个只读 repository 方法在所有夹具上返回非错误 |
 | DB-4 | 往返完整性 | 打开、全读、关闭后 `PRAGMA integrity_check` 仍为 `ok` |
 | DB-5 | metadata JSON 解码 | 每个 `timeline_cards.metadata` 都能解码，且 `distractions`、`appSites` 往返一致 |

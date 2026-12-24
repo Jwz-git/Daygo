@@ -22,7 +22,9 @@ var ErrPragmaMismatch = errors.New("storage: pragma mismatch")
 // database" fixture under testdata/ (docs/05 §5.6.2 rule 3). A version without
 // a fixture is not mergeable, because the only way to prove a migration
 // preserves data is to run it against a database written by the previous
-// version.
+// version. Fixtures start at v18, the schema of the first public release
+// (v0.1.0); no released build ever wrote an older database, so the earlier
+// steps only run when a new database is created.
 //
 // Migrations are append-only. An already-released version must never be edited:
 // users' databases are already at that version, so an edit would be applied to

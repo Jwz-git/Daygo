@@ -62,6 +62,6 @@ Linux 的匿名实测与限制见[量化证据与对外口径](recording-linux-s
 
 ## 6. 验证边界
 
-原生 smoke 覆盖追加 / 解码往返、段滚动、尺寸变化与 legacy 读取；v14→v15 迁移夹具、整段清理与崩溃对账有自动化测试。
+原生 smoke 覆盖追加 / 解码往返、段滚动、尺寸变化与 legacy 读取；整段清理与崩溃对账有自动化测试。
 各平台复用 repository 与 recorder 契约测试，替换 Capture / Media 适配器验证追加、对账和整段清理。
 真机磁盘曲线、文字可读性、CPU 与内存须在同一素材和可接受画质下另行对照，macOS 结果不能替代 Windows 或 Linux 验收。

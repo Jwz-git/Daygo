@@ -1185,8 +1185,8 @@ frontend/
 1. **`internal/storage` 是 Go 侧唯一包含 SQL、唯一打开业务数据库连接的包。** 其它包看不到
    `*sql.DB`。
 2. PRAGMA 组合固定为 `journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5000`。
-3. Schema 演进走版本化迁移链（`PRAGMA user_version` 从 1 起），每次迁移必须有
-   "旧库 → 新库"的夹具测试。
+3. Schema 演进走版本化迁移链（`PRAGMA user_version` 从 1 起），从 v18 的库开始，每次迁移必须有
+   "旧库 → 新库"的夹具测试（[03 §3.3](03-data-model.md#33-表结构)）。
 4. **调用方必须处理 `ReplaceResult.SkippedCards`**。存储层在事务成功后按跳过数累加诊断，调用方不再重复计数。
    常规批次还会报告输出无效，单卡重写与空闲短路目前只检查写入错误。计数字段的实际周期见 §5.5.2。
 5. 错误映射：`SQLITE_BUSY` → `conflict`（可重试）；`SQLITE_CORRUPT` / `SQLITE_NOTADB` →
@@ -1602,7 +1602,7 @@ MCP 让外部 LLM 客户端（Claude Desktop、Claude Code 等）把 Daygo 当�
 | 错误码封闭集 | 错误码、编码、解包、未知码回退及静态策略。各绑定的错误路径由各功能测试覆盖 | `internal/app/apperr/apperr_test.go` |
 | 事件 | Go 事件名称契约。负载与前端处理另见各功能测试 | `internal/app/events_test.go` + 前端单测 |
 | 时间表示 | `day` 边界、DST、半小时/45 分钟时区夹具 | `internal/timeutil` |
-| schema 迁移 | 每个版本的"旧库 → 新库"夹具 | `internal/storage/migrate_test.go` |
+| schema 迁移 | v18 起每个版本的"旧库 → 新库"夹具 | `internal/storage` 的迁移测试 |
 | platform 端口 | 同一套 `platformtest.Suite`；目前只有 fake 接入（§5.7.4） | `internal/platform/platformtest` |
 | 资源处理器 | 路径穿越、400 / 403 / 404、缓存头 | `internal/app/media_binding_test.go` |
 | Agent bridge | 双端协议测试：操作 + 错误码 + 大小上限 + 门禁 | `internal/agentbridge` |

@@ -165,7 +165,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File native\windows\build.ps1 [-A
 
 ## 7. 不可破坏的行为与数据契约
 
-- **数据库所有权与锁**：恰好一个进程持写入锁、恰好一个进程持捕获所有者锁；取不到锁的实例以**连接层只读**（`SQLITE_OPEN_READONLY` + `PRAGMA query_only`）启动，绑定层写方法返回 `not_capture_owner`。PRAGMA 固定 `journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5000`。`PRAGMA user_version` 从 1 起走版本化迁移链，**每个版本须有“旧库 → 新库”匿名夹具测试**。所有读写经 `internal/storage` 统一可观测封装（不暴露在 repository 签名上）。
+- **数据库所有权与锁**：恰好一个进程持写入锁、恰好一个进程持捕获所有者锁；取不到锁的实例以**连接层只读**（`SQLITE_OPEN_READONLY` + `PRAGMA query_only`）启动，绑定层写方法返回 `not_capture_owner`。PRAGMA 固定 `journal_mode=WAL`、`synchronous=NORMAL`、`busy_timeout=5000`。`PRAGMA user_version` 从 1 起走版本化迁移链，**从首个公开版本 v0.1.0 的 schema v18 起，每个版本须有“旧库 → 新库”匿名夹具测试**（更早版本未公开发布，不设夹具）。所有读写经 `internal/storage` 统一可观测封装（不暴露在 repository 签名上）。
 - **凌晨 4 点逻辑日**：一天从本地凌晨 4:00 开始，禁止用 `time.Truncate(24*time.Hour)` 或午夜计算替代，必须覆盖 DST、半小时与 45 分钟时区。逻辑日 `day`（4 点边界）与日历日 `standupDay`（午夜边界）不可混用；**前端不得自行推算逻辑日**。
 - **时间线卡片改写（[`docs/03-data-model.md §3.5`](docs/03-data-model.md#35-时钟串派生)）**：`ReplaceCardsInRange` 在单事务内解析 `start`/`end` → `start_ts`/`end_ts`：从前一天 / 当天 / 后一天候选中选最接近窗口中点者；解析后 `end <= start` 或跨度超过 4 小时计入 `SkippedCards`（不得盲目加一天）；用 4 点边界算 `day`；吸收范围内旧卡（含 `System` 回退卡，失败态归 `analysis_batches`）。**`ReplaceResult.SkippedCards` 不得静默丢弃**，必须消费并记入诊断指标。
 - **帧与分段**：像素写入分段文件，按 `(segment_path, frame_index)` 寻址（macOS 为 HEVC 分段；Windows 按探测顺序 HEVC → H.264 → 单帧 JPEG；Linux 按 VAAPI HEVC → VAAPI H.264 → libx264 探测，不可用时回退单帧 JPEG；降级不放宽隐私保护，保留 legacy JPEG 读取）。读取像素必经 `platform.Media`。睡眠、锁屏、屏保、更新重启、退出与关机都必须收尾或安全移交当前分段。**清理以完整分段为单位，从不删除活跃分段**，也不删单帧。`screenshots.file_size` 为分段总大小均摊到每帧，逐行求和还原总占用。

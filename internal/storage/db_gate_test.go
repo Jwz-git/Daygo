@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -59,10 +60,17 @@ func TestReadEveryTableOnEmptyDatabase(t *testing.T) {
 }
 
 func TestReadEveryTableOnMigratedFixture(t *testing.T) {
-	for _, fixture := range []string{"v0-with-settings.db", "v1-with-settings.db"} {
-		t.Run(fixture, func(t *testing.T) {
+	fixtures, err := filepath.Glob(filepath.Join("testdata", "v*.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fixtures) == 0 {
+		t.Fatal("no old-version fixtures found")
+	}
+	for _, fixture := range fixtures {
+		t.Run(filepath.Base(fixture), func(t *testing.T) {
 			dir := newDir(t)
-			copyFile(t, "testdata/"+fixture, dir+"/"+DatabaseFileName)
+			copyFile(t, fixture, filepath.Join(dir, DatabaseFileName))
 			store := openWriter(t, dir)
 			readEveryTable(t, store)
 		})
